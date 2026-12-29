@@ -13,6 +13,7 @@ import { gradeOf } from '../../engine/items.js';
 import { gradeClass } from '../fancy.js';
 import { subnav } from '../subnav.js';
 import { mountHouse } from './house.js';
+import { mountClans } from '../clanpage.js';
 import warPage from './war.js';
 import { dialog } from '../overlay.js';
 
@@ -54,7 +55,7 @@ export default {
     const evSect = h('section.sect', {}, h('h2', {}, 'Events'), h('div.well', {}, h('div.row.gap', {}, kind, evName, len, h('label.check', {}, rep, 'Repeat')), crew, h('div.row.spread', {}, oddsText, go)), evNow);
     const memSect = h('section.sect', {}, memHead, memNone, mems), logSect = h('section.sect', {}, h('h2', {}, 'Guild log'), log);
     const hall = h('div', {}, h('section.guildhead', {}, head, h('div', {}, level, perks)), navBox, houseBox, warBox, appSect, memSect, evSect, logSect);
-    root.append(start, hall);
+    const realBox = h('div'), real = mountClans(realBox, g), ownHead = h('p.dim', { style: { margin: '12px 0' } }, 'Your own band of imaginary adventurers. They earn gold, go on raids and fight guild wars for you.'), sides = subnav([['real', 'Guilds of players', [realBox]], ['own', 'My adventurers', [ownHead, start, hall]]], () => view?.update()); root.append(sides.el, realBox, ownHead, start, hall);
 
     /* ---------- Interview ---------- */
     function interview(a) {
@@ -76,10 +77,10 @@ export default {
 
     let drawn = '';
     const view = {
-      open() { drawn = ''; house?.open(); war?.open(); },
-      show(id) { if (nav) { nav.pick(id); view.update(); } },
+      open() { drawn = ''; house?.open(); war?.open(); real.open(); },
+      show(id) { sides.pick(id === 'real' ? 'real' : 'own'); if (nav && !['real', 'own'].includes(id)) nav.pick(id); view.update(); },
       update() {
-        const { s, sim } = g, gu = s.guild, now = Date.now();
+        const { s, sim } = g, gu = s.guild, now = Date.now(); sides.badge('own', gu?.applicants.length || 0); if (sides.open === 'real') { real.update(); return; }
         show(start, !gu); show(hall, gu);
         if (!gu) return;
         if (!house) {

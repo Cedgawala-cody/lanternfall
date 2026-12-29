@@ -14,7 +14,8 @@ import { PARTS, PART_KEYS, SHAPES, KINDS, gearLook, lookOf, shapeName } from '..
 import { classFor, masteryNeed } from '../config/classes.js';
 import { CALAMITY_KEYS, bossFor, nextBossFloor } from '../config/bosses.js';
 import { makeId } from '../config/collect.js';
-import { TITLES, titleOf, foundTitle } from '../config/titles.js';
+import { TITLES, titleOf, foundTitle, addFound, wearTitle, cleanFx, fxText } from '../config/titles.js';
+import { fxEditor } from './titles.js';
 import { PARTY, partySize, PLACES, person } from '../config/people.js';
 import { GUILD, guildName } from '../config/guild.js';
 import { ROOM_KEYS, RAIDS } from '../config/house.js';
@@ -155,13 +156,13 @@ function build(g) {
   /* ---------- Collection and titles ---------- */
   const what = pick('Kind', [['relics', 'Relics'], ['companions', 'Companions']]), tier = pick('Rarity', GACHA_TIERS.map((t, i) => [i, t.name]), 3), colGrade = gradePick('Grade', 8.4), many = field('How many', 5);
   const after = (b) => slotStrongest(s(), b);
-  const own = field('Title', 'Queen of the Stairs', '.long'), ownGrade = gradePick('How ornate', 9.4), fam = pick('Family', Object.entries(TITLES).map(([k, t]) => [k, t.feat])), famRank = field('Rank', 5), titleN = field('How many', 10);
+  const ownFx = fxEditor(), own = field('Title', 'Queen of the Stairs', '.long'), ownGrade = gradePick('How ornate', 9.4), fam = pick('Family', Object.entries(TITLES).map(([k, t]) => [k, t.feat])), famRank = field('Rank', 5), titleN = field('How many', 10);
   const collect = h('div', {},
     part('Relics and companions', line(what, tier, colGrade), line(many, btn('Give', () => { const n = whole(many, 1, 200); if (n === null) return; for (let i = 0; i < n; i++) grant(s(), what.value, makeId(Number(tier.value), Number(colGrade.value), Math.random)); after(what.value); done(`${n} new ${what.value}. The strongest are slotted.`); }, '.go')),
       line(btn('One of every named one', () => { for (const [b, all] of [['relics', RELICS], ['companions', COMPANIONS]]) { for (const id of Object.keys(all)) if (!s()[b][id]) grant(s(), b, id); after(b); } done('Every named relic and companion is yours.'); }), btn(`${GACHA.maxStars} stars on everything`, () => { for (const b of ['relics', 'companions']) { for (const x of Object.values(s()[b])) { x.stars = GACHA.maxStars; x.copies = 0; } after(b); } done('Everything shines.'); }))),
-    part('Write your own title', line(own, ownGrade), line(btn('Wear it', () => { const t = own.value.trim().slice(0, 32); if (!t) return say('Write some words first.', false); const f = { s: seed(), r: Number(ownGrade.value), t }; s().title.found.unshift(f); s().title.found.length = Math.min(300, s().title.found.length); s().title.pick = `f:${f.s}`; done(`You are now \u201c${foundTitle(f).text}\u201d. Press again for another frame.`); }, '.go'))),
+    part('Write your own title', line(own, ownGrade), h('p.dim.small', {}, 'Fill in any attributes you like, in percent. Leave all of them empty for random ones.'), ownFx.el, line(btn('Wear it', () => { const t = own.value.trim().slice(0, 32); if (!t) return say('Write some words first.', false); const b = cleanFx(ownFx.read()), f = { s: seed(), r: Number(ownGrade.value), t, ...(b ? { b } : {}) }; addFound(s(), f); wearTitle(s(), `f:${f.s}`, true); g.sim.recompute(); done(`You now wear \u201c${t}\u201d: ${fxText(foundTitle(f).fx)}. Press again for another frame.`); }, '.go'))),
     part('Other titles', line(titleN, btn('Give one-of-a-kind titles', () => { const n = whole(titleN, 1, 100); if (n === null) return; for (let i = 0; i < n; i++) s().title.found.unshift({ s: seed(), r: Number(ownGrade.value) }); s().title.found.length = Math.min(300, s().title.found.length); done(`${n} titles, as ornate as chosen above.`); })),
-      line(fam, famRank, btn('Unlock and wear', () => { const n = whole(famRank, 1, 1e4); if (n === null) return; s().title.seen[fam.value] = Math.max(n, s().title.seen[fam.value] || 0); s().title.pick = `${fam.value}:${n}`; done(`You are now ${titleOf(s(), fam.value, n).text}.`); }))),
+      line(fam, famRank, btn('Unlock and wear', () => { const n = whole(famRank, 1, 1e4); if (n === null) return; s().title.seen[fam.value] = Math.max(n, s().title.seen[fam.value] || 0); wearTitle(s(), `${fam.value}:${n}`, true); g.sim.recompute(); done(`You are now ${titleOf(s(), fam.value, n).text}.`); }))),
     part('Monster book', line(btn('Mark every wanderer as beaten', () => { for (const id of g.library.names.keys()) s().met[id] = s().met[id] || 1; done('The book is complete.'); }))));
 
   /* ---------- Fights ---------- */

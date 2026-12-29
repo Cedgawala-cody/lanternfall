@@ -6,7 +6,7 @@ import { personLook } from '../config/cosmetics.js';
 import { PLACES } from '../config/people.js';
 import { dialog } from './overlay.js';
 import { paintName } from './paint.js';
-import { plate } from './titles.js';
+import { plates } from './titles.js';
 import { gradeTier } from './fancy.js';
 import { ELEMENTS, GACHA_TIERS, rarity } from '../config/balance.js';
 import { info } from '../config/collect.js';
@@ -36,7 +36,7 @@ export function profile(p) {
     kv('Enemies defeated', n(m.deeds.kills)); kv('Bosses defeated', n(m.deeds.bosses)); kv('Mount', m.mount?.name); kv('Pet', m.pal && petInfo(m.pal).name); kv('Time played', m.deeds.hours && `${n(m.deeds.hours)} hours`);
   }
   const small = (title, items) => items.length > 0 && h('section', {}, h('h4', {}, title), h('div.pficons', {}, items)), F = m?.found;
-  return h('div.profile', {}, h('div.pfside', {}, m?.title && plate(m.title), fig, nameOf(p, 'h3'), m?.guild && h('div.pfguild', {}, art.apply(h('img', { alt: '' }), 'crest', m.guild.emblem, { color: m.guild.color }), h('span', {}, m.guild.name, h('span.dim.small', {}, ` level ${n(m.guild.level)}`)))),
+  return h('div.profile', {}, h('div.pfside', {}, m?.title && plates([m.title, ...(m.more || [])]), fig, nameOf(p, 'h3'), m?.guild && h('div.pfguild', {}, art.apply(h('img', { alt: '' }), 'crest', m.guild.emblem, { color: m.guild.color }), h('span', {}, m.guild.name, h('span.dim.small', {}, ` level ${n(m.guild.level)}`)))),
     h('div.pfmain', {}, h('dl.kv', {}, rows),
       m && small('Squad', m.line.map((id) => { const d = heroInfo(id); return h('span', { title: `${d.name}, ${d.stars} stars` }, art.bust(h('img', { alt: d.name }), d)); })),
       m && small('Relics and companions', [...m.relics.map((id) => ['relics', id]), ...m.companions.map((id) => ['companions', id])].map(([b, id]) => { const d = info(b, id); return h('span', { title: d.name, style: { '--c': GACHA_TIERS[d.tier].color } }, art.own(h('img', { alt: d.name }), b, id)); })),

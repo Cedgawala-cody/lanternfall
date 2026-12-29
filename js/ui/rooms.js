@@ -16,7 +16,7 @@ import { find, petArt, petInfo } from '../features/pets.js';
 import { Q } from './quality.js';
 
 const hex = (c) => `#${rgb(c).slice(0, 3).map((v) => v.toString(16).padStart(2, '0')).join('')}`, SPEED = 30;
-/** A clan's hall furnishes itself as the clan grows. The same clan has the same things for everybody. */
+/** A clan's hall furnishes itself as the guild grows. The same clan has the same things for everybody. */
 function hall(c) { let seed = hash(...[...c.id].map((x) => x.charCodeAt(0))); const items = Home.SPOTS.map((p) => { let f; do { seed = hash(seed, 7); f = Home.furniture({ seed, score: 3 + Math.min(12, c.level * 0.4) }); } while (f.where !== p.on); return { ...p, x: { 30: 22, 74: 60, 126: 140, 170: 178 }[p.x] || p.x, f }; }); return items.filter((p, i) => [6, 9, 0, 5, 7, 8, 1, 4, 2, 3].indexOf(i) < 3 + c.level); }
 
 export function setupRooms(g) {
@@ -33,7 +33,7 @@ export function setupRooms(g) {
       const hub = g.cloud.hub, me = p.me || talk().here[p.uid]?.me || (await g.cloud.board?.one(p.uid).catch(() => null))?.me;
       enter({ id: `h:${p.uid}`, title: `The house of ${v.name}`, sub: () => `Comfort ${fmt(v.comfort)}, ${fmt(v.likes + (hub.liked(p.uid) ? 1 : 0))} hearts`, url: bed({ wall: v.wall, floor: v.floor, items: v.items }), folk: petsOf([me?.pal, me?.ride]), acts: [!hub.liked(p.uid) && ['Leave a heart', async (b) => { b.disabled = true; try { if (await hub.like(p.uid)) { g.toast('You left a heart: +5 gems', { color: 'var(--gold)' }); g.chimes.play('rare'); } b.remove(); } catch (e) { b.disabled = false; g.toast('That did not work. Try again in a moment.'); console.warn(e); } }]] }); return true;
     },
-    clan() { const c = g.cloud?.hub?.clan; if (!c) return; enter({ id: `c:${c.id}`, title: `${c.name}: clan house`, sub: () => `Clan level ${c.level}. Better furniture comes as the clan grows.`, url: bed({ wall: hex(mix(c.color, '#3a3358', 0.55)), floor: '#8a6a48', items: hall(c) }), crest: art.procedural('crest', c.emblem, { color: c.color }), folk: [], acts: [] }); },
+    clan() { const c = g.cloud?.hub?.clan; if (!c) return; enter({ id: `c:${c.id}`, title: `${c.name}: guild house`, sub: () => `Guild level ${c.level}. Better furniture comes as the guild grows.`, url: bed({ wall: hex(mix(c.color, '#3a3358', 0.55)), floor: '#8a6a48', items: hall(c) }), crest: art.procedural('crest', c.emblem, { color: c.color }), folk: [], acts: [] }); },
     guild() { const gu = g.s.guild; if (!gu) return; enter({ id: '', title: gu.name, sub: () => `Guild house, ${gu.members.length} members`, url: art.procedural('place', 'house', { color: gu.color, emblem: gu.emblem }), w: 320, h: 80, top: 69, bottom: 79, folk: gu.members.slice(0, 9).map((m) => ({ m, p: person(m) })), acts: [] }); },
   };
 
@@ -55,15 +55,15 @@ export function setupRooms(g) {
       text(sub, real.size ? `${real.size + 1} players here. ${o.sub()}` : o.sub());
     }
     function dress() { const L = heroLook(g.s, g.sim.st.cls), sc = gearScore(g.s.equipped), id = JSON.stringify([L, sc]); if (id !== wore) { wore = id; art.hero(me.im, L, gradeTier(sc), Math.floor(sc)); } }
-    function fit() { const cw = el.clientWidth, ch = el.clientHeight, nu = Math.max(1.5, Math.min(ch * 0.94 / hh, Math.max(cw / w, cw / 96))), nw = Math.ceil(cw / nu), nh = Math.ceil(ch / nu); if (nu === u && nw === W && nh === H) return; u = nu; W = nw; H = nh; cv.width = W * 3; cv.height = H * 3; oy = Math.round((H - hh) * 0.5); }
+    function fit() { const cw = el.clientWidth, ch = el.clientHeight, nu = Math.max(1.5, Math.min(ch * 0.94 / hh, Math.max(cw / w, cw / 96))), nw = Math.ceil(cw / nu), nh = Math.ceil(ch / nu); if (nu === u && nw === W && nh === H) return; u = nu; W = nw; H = nh; cv.width = W * 4; cv.height = H * 4; oy = Math.round((H - hh) * 0.5); }
     function step(a, dt) { const d = far(a), s = SPEED * dt * (a.pet ? 0.6 : a.npc ? 0.7 : 1); if (d > 0.5) { if (Math.abs(a.tx - a.x) > 0.5) a.left = a.tx < a.x; const k = Math.min(1, s / d); a.x += (a.tx - a.x) * k; a.y += (a.ty - a.y) * k; a.go = true; } else { a.go = false; if (a.npc && (a.wait -= dt) < 0) { a.wait = 2 + Math.random() * 6; a.tx = w * (0.08 + Math.random() * 0.84); a.ty = top + Math.random() * (bottom - top); } } }
     function draw(a, t) {
-      const im = a.im; if (!im.complete || !im.naturalWidth) return; const k = a.half ? 1 / 3 : 2 / 3, iw = im.naturalWidth * k, ih = im.naturalHeight * k, x = a.x - cam, y = a.y + oy, hop = a.go ? Math.abs(Math.sin(t * 9 + a.x * 0.05)) * 2 : 0; c.fillStyle = 'rgba(15,10,35,.35)'; const sw = a.half ? 6 : 8; c.fillRect(x - sw, y - 1, sw * 2, 3); c.fillRect(x - sw + 2, y - 2, sw * 2 - 4, 5);
-      c.save(); c.translate(x, y); if (a.left !== !!a.half) c.scale(-1, 1); c.drawImage(im, -iw / 2, -ih + (a.half ? 1 : 2) - hop, iw, ih); c.restore(); const tx = `translate(${Math.round(Math.max(50, Math.min(el.clientWidth - 50, x * u)))}px, ${Math.round((y - (a.half ? ih : 25) - hop) * u)}px) translate(-50%, -100%)`; if (a.at !== tx) { a.at = tx; a.box.style.transform = tx; }
+      const im = a.im; if (!im.complete || !im.naturalWidth) return; const k = a.half ? 1 / 4 : 1 / 2, iw = im.naturalWidth * k, ih = im.naturalHeight * k, x = a.x - cam, y = a.y + oy, hop = a.go ? Math.abs(Math.sin(t * 9 + a.x * 0.05)) * 2 : 0; c.fillStyle = 'rgba(15,10,35,.35)'; const sw = a.half ? 5 : 6; c.fillRect(x - sw, y - 1, sw * 2, 3); c.fillRect(x - sw + 2, y - 2, sw * 2 - 4, 5);
+      c.save(); c.translate(x, y); if (a.left !== !!a.half) c.scale(-1, 1); c.drawImage(im, -iw / 2, -ih + (a.half ? 1 : 2) - hop, iw, ih); c.restore(); const tx = `translate(${Math.round(Math.max(50, Math.min(el.clientWidth - 50, x * u)))}px, ${Math.round((y - (a.half ? ih : 19) - hop) * u)}px) translate(-50%, -100%)`; if (a.at !== tx) { a.at = tx; a.box.style.transform = tx; }
     }
     function frame(now) {
       if (closed) return; raf = requestAnimationFrame(frame); if (g.dark || document.hidden || now - last < Math.max(33, Math.min(Q.frame, 120)) - 4) return; const dt = Math.min(0.2, (now - last) / 1000), all = [me, ...folk, ...real.values()]; last = now; fit(); if (!W) return; for (const a of all) step(a, dt);
-      const want = W >= w ? (w - W) / 2 : Math.max(0, Math.min(w - W, me.x - W / 2)); cam = Math.abs(want - cam) > W ? want : cam + (want - cam) * Math.min(1, dt * 5); c.setTransform(3, 0, 0, 3, 0, 0); c.imageSmoothingEnabled = false; c.fillStyle = '#15122a'; c.fillRect(0, 0, W, H); if (bg.complete && bg.naturalWidth) c.drawImage(bg, -cam, oy, w, hh); if (crest?.complete && crest.naturalWidth) c.drawImage(crest, w / 2 - 14 - cam, oy + 14, 28, 28);
+      const want = W >= w ? (w - W) / 2 : Math.max(0, Math.min(w - W, me.x - W / 2)); cam = Math.abs(want - cam) > W ? want : cam + (want - cam) * Math.min(1, dt * 5); c.setTransform(4, 0, 0, 4, 0, 0); c.imageSmoothingEnabled = false; c.fillStyle = '#15122a'; c.fillRect(0, 0, W, H); if (bg.complete && bg.naturalWidth) c.drawImage(bg, -cam, oy, w, hh); if (crest?.complete && crest.naturalWidth) c.drawImage(crest, w / 2 - 14 - cam, oy + 14, 28, 28);
       all.sort((a, b) => a.y - b.y).forEach((a, i) => { draw(a, now / 1000); if (a.z !== i) { a.z = i; a.box.style.zIndex = i; } });
     }
     cv.addEventListener('pointerdown', (e) => {

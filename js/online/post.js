@@ -28,7 +28,7 @@ export function createPost(g, link) {
       } catch (e) { console.warn('Presents could not be opened', e); } finally { busy = false; if (again) { const b = again; again = null; this.open(b); } }
     },
     /** Owners only. */
-    async send(uid, p) { const ok = check(p); if (!ok) throw new Error('Not something that can be given'); if (!link.live) throw new Error('No live line'); await link.live.give(uid, { kind: ok.good.kind, id: ok.good.id, n: ok.n, ...(ok.text ? { text: ok.text } : {}) }); },
+    async send(uid, p) { const ok = check(p); if (!ok) throw new Error('Not something that can be given'); if (!link.live) throw new Error('No live line'); await link.live.give(uid, { kind: ok.good.kind, id: ok.good.id, n: ok.n, ...(ok.text ? { text: ok.text } : {}), ...(ok.fx ? { b: Object.entries(ok.fx).map(([k, v]) => `${k}:${v}`).join() } : {}) }); },
     /** Everyone on the leaderboards. */
     async people(fresh = false) {
       if (!folk || fresh || Date.now() - folkAt > 30e3) { folk = (await api.top('floor', PEOPLE)).map((x) => ({ uid: String(x.uid), name: cleanName(x.name) || 'Traveller', floor: Number(x.floor) || 0, level: Number(x.level) || 0, me: x.uid === me.uid })); folkAt = Date.now(); }

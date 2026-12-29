@@ -26,7 +26,7 @@ body.phone .newsbar { height: 68px; top: 27%; } body.phone .newsstrip { top: 15p
 .dark .chatbtn, .dark .chatbox, body.popwin .chatbtn { display: none; } @media (prefers-reduced-motion: reduce) { .painted.flowing { animation: none; } }
 
 /* ---------- Players in town: title, mount and pet ---------- */
-.scene .local.real.real { --k: .82; z-index: 6; } .scene .local.real.up { --k: .6; } .scene .local.real > img:not(.lride):not(.lpet) { width: calc(48px * var(--u) * var(--k)); position: relative; z-index: 1; translate: 0 calc(-1px * max(0, var(--lift, 0) - 5) * var(--u) * var(--k)); }
+.scene .local.real.real { --k: .82; z-index: 6; } .scene .local.real.up { --k: .6; } .scene .local.real.steedy { --k: .5; } .scene .local.real > img:not(.lride):not(.lpet) { width: calc(48px * var(--u) * var(--k)); position: relative; z-index: 1; translate: 0 calc(-1px * max(0, var(--lift, 0) - 5) * var(--u) * var(--k)); }
 .scene .local.real > .lride { position: absolute; z-index: 0; left: 50%; bottom: calc(-4px * var(--u) * var(--k)); width: calc(56px * var(--u) * var(--k)); max-width: none; translate: -50% 0; } .scene .local.real.steedy > .lride { width: calc(103px * var(--u) * var(--k)); } .scene .local.real > .lpet { position: absolute; z-index: 2; left: 62%; bottom: 0; width: calc(24px * var(--u) * .8); max-width: none; } .scene .local.real > .lride[hidden], .scene .local.real > .lpet[hidden], .ltitle[hidden] { display: none; }
 .scene .local.real .nametag { bottom: calc((33px + max(0, var(--lift, 0) - 5) * 1px) * var(--u) * var(--k)); z-index: 5; font-size: 13px; } .ltitle { position: absolute; z-index: 5; left: 50%; bottom: calc((33px + max(0, var(--lift, 0) - 5) * 1px) * var(--u) * var(--k) + 15px); translate: -50% 0; scale: .74; transform-origin: bottom; width: max-content; }
 .scene .local.real .bubble { bottom: calc((33px + max(0, var(--lift, 0) - 5) * 1px) * var(--u) * var(--k) + 48px); }
@@ -53,4 +53,17 @@ body.focus:not(.phone) .evchip { left: calc(50% - 50vw + 14px); } .evveil { posi
 
 /* ---------- Walking in town ---------- */
 .actor.faceleft:not(.ally, .local) { scale: -1 1; } .faceleft:is(.ally, .local) > :is(img, canvas) { scale: -1 1 !important; } #arena-scene.in-town { cursor: pointer; }
-#arena-scene.in-town .hero-actor.faceleft { scale: -1.17 1.17; } #arena-scene.in-town .actor.pal.faceleft, #arena-scene.in-town .actor.comp.faceleft { scale: -1 1; }
+#arena-scene .hero-actor.hero-actor.faceleft { scale: calc(-1 * var(--me)) var(--me); } #arena-scene.in-town .actor.pal.faceleft, #arena-scene.in-town .actor.comp.faceleft { scale: -1 1; }
+
+/* ---------- Several titles ---------- */
+.platestack { display: grid; justify-items: center; gap: 1px; } .platestack .plate.sub { --k: .62; } .platestack .plate.sub .pw { padding: 2px 9px 3px; } .platestack .plate.sub .pw b { font-size: 15px; } .platestack.all { justify-items: start; gap: 6px; } .platestack.all .titlepick, .platefx { display: grid; gap: 3px; justify-items: start; } .platestack.all .plate { --k: 1; } .platestack.all .pw b { font-size: 22px; } .good_ { color: var(--good); text-align: left; } .titleside { display: grid; gap: 12px; flex: 1 1 300px; max-width: 520px; } .titlefx { color: var(--good); }
+.titlefam .row { align-items: flex-start; } .titlefam .platefx .small, .foundgrid .platefx .small { font-size: 13px; } .fxedit { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 12px; margin: 10px 0; } .fxedit label { display: grid; gap: 3px; font-size: 13px; } .fxin { display: flex; align-items: center; gap: 5px; } .fxin input { width: 100%; min-width: 0; padding: 5px 8px; background: var(--night); border: 1px solid var(--line); }
+
+/* You are as small as everybody else, on every map, and smaller still on a mount. The writing above your head keeps its size. */
+#arena-scene :is(.hero-actor, .signpost) { --me: .58; transform-origin: 50% 100%; } #arena-scene :is(.hero-actor, .signpost).riding { --me: .44; }
+#arena-scene.in-town :is(.hero-actor, .signpost) { --me: .82; } #arena-scene.in-town :is(.hero-actor, .signpost).riding { --me: .5; }
+#arena-scene:is(.in-town, :not(.in-town)) :is(.hero-actor, .signpost):not(.faceleft) { scale: var(--me); } #arena-scene .signpost .herosign { scale: calc(.74 / var(--me)); transform-origin: 50% 100%; }
+#arena-scene .pal.pal > img { width: calc(20px * var(--u)); }
+.in-town .platestack .sub { display: none; }   /* the square gets crowded: only the first title is shown there, the rest are on the player's card */
+#arena-scene.in-town :is(.ally, .comp, .mate) { display: none; }   /* in town you walk alone: the party waits on the stairs */
+#arena-scene.in-town:not(.in-house) .local[data-i='4'] { left: 43%; } #arena-scene.in-town:not(.in-house) .local[data-i='5'] { left: 55%; } #arena-scene.in-town:not(.in-house) .local[data-i='6'] { left: 67%; } #arena-scene.in-town:not(.in-house) .local[data-i='7'] { left: 79%; } 

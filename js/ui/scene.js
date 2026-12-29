@@ -9,7 +9,7 @@ import { paintName } from './paint.js';
 import { meet } from './chat.js';
 import { RAIDS, RAID, VOICES } from '../config/house.js';
 import { duration } from '../core/bignum.js';
-import { createSign, plate } from './titles.js';
+import { createSign, plates } from './titles.js';
 import { createFx } from './fx.js';
 import { createPuppets } from './puppets.js';
 import { createSparks } from './sparks.js';
@@ -155,7 +155,7 @@ export function createScene(g, root) {
   function dressReal(el, p) {
     if (!el.own) { const lt = h('div.ltitle'), lr = h('img.lride', { alt: '' }), lp = h('img.lpet', { alt: '' }); el.append(lt, lp); el.prepend(lr); el.own = { lt, lr, lp }; }
     const { lt, lr, lp } = el.own, m = p?.me, up = m && (m.mount || (m.ride && stageOf(m.ride) > 0)); show(lt, m?.title); show(lr, up); show(lp, m?.pal); el.classList.toggle('up', !!up); el.classList.toggle('steedy', !!(up && m.mount));
-    if (m?.title) lt.replaceChildren(plate(m.title)); if (m?.pal) art.pet(lp, petArt(m.pal));
+    if (m?.title) lt.replaceChildren(plates([m.title, ...(m.more || [])])); if (m?.pal) art.pet(lp, petArt(m.pal));
     if (up) { if (m.mount) art.mount(lr, m.mount.id); else art.pet(lr, petArt(m.ride), true); el.style.setProperty('--lift', (m.mount ? (m.mount.sit || steedSeat(m.mount.id)) * 0.86 - 5 : seatOf(petInfo(m.ride).body)).toFixed(1)); } else el.style.setProperty('--lift', '0');
   }
   function people() {
@@ -163,7 +163,7 @@ export function createScene(g, root) {
     const mine = new Set(g.s.party.map((m) => m.seed)), known = [...g.s.party.slice(party.length), ...[...(g.s.guild?.members || []), ...g.s.friends].filter((m) => !mine.has(m.seed))]; const friends = stage && !g.sim.raid && !g.s.place && root.ownerDocument === document ? (g.cloud?.squad?.online() || []).slice(0, 3) : [];           // mates from the online squad stand in front
     fans.forEach((el, i) => { const p = friends[i]; toggle(el, 'real', !!p); el.onclick = p ? (e) => { e.stopPropagation(); meet(g, p); } : null; if (p) return real_(el, p); paintName(el.tag, null); wear(el, stage && !g.sim.raid && !g.s.place ? known[i - friends.length] : null); });
     const team = g.sim.raid ? g.sim.raid.crew : []; raidTeam.forEach((el, i) => wear(el, team[i] && g.s.guild.members.find((m) => m.seed === team[i].seed)));
-    const here = g.sim.raid ? [] : crowd(g.s), real = g.sim.raid || root.ownerDocument !== document ? [] : (g.cloud?.talk?.around() || []).slice(0, 4);     // other players first, then the locals
+    const here = g.sim.raid || g.s.place !== 'house' ? [] : crowd(g.s), real = g.sim.raid || root.ownerDocument !== document ? [] : (g.cloud?.talk?.around() || []).slice(0, 8);     // in town only players who are online now; people to recruit are on the Town page
     locals.forEach((el, i) => { const p = real[i]; toggle(el, 'real', !!p); el.onclick = p ? (e) => { e.stopPropagation(); meet(g, p); } : null; if (!p) { paintName(el.tag, null); if (el.own) dressReal(el, null); return wear(el, here[i - real.length]); } if (real_(el, p)) dressReal(el, p); });
     locals.forEach((el, i) => { const m = real[i]?.me, x = m?.x; if (Number.isFinite(x) && stage) { const was = parseFloat(el.dataset.x || 'NaN'), sec = Number.isFinite(was) && !calm() ? Math.max(0.3, Math.abs(x - was) / 100 * root.clientWidth / (unit() * 34)) : 0; if (was !== x) { el.style.transition = sec ? `left ${sec}s linear, bottom ${sec}s linear` : 'none'; el.dataset.x = x; el.style.left = `calc(${x}% - ${el.offsetWidth / 2}px)`; el.style.translate = `0 ${-(m.y || 0) * unit()}px`; if (sec) { el.classList.toggle('faceleft', x < was); el.fig.rest ??= el.fig.base; el.fig.base = 'walk'; setTimeout(() => { el.fig.base = el.fig.rest; }, sec * 1000 + 200); } } } else if (el.dataset.x) { delete el.dataset.x; el.style.left = el.style.translate = el.style.transition = ''; el.classList.remove('faceleft'); } });
   }

@@ -88,7 +88,7 @@ class Game {
     if (dropped.length) { this.chimes.play('legendary'); this.toast(dropped.length > 1 ? `${dropped.length} one-of-a-kind titles found, among them \u201c${dropped[0].text}\u201d` : `A boss left behind a title: ${dropped[0].text}`, { color: dropped[0].color, ms: 8000 }); this.changed(true); }
     const seen = this.s.title.seen, fresh = TITLE_KEYS.filter((id) => rankOf(this.s, id) > (seen[id] || 0));
     if (!fresh.length) return;
-    for (const id of fresh) seen[id] = rankOf(this.s, id);
+    for (const id of fresh) seen[id] = rankOf(this.s, id); this.sim.recompute();
     const t = titleOf(this.s, fresh[0], seen[fresh[0]]);
     this.toast(fresh.length > 1 ? `${fresh.length} new titles earned. See them under Titles.` : `New title: ${t.text}`, { color: t.color, ms: 7000 }); this.changed(true);
   }

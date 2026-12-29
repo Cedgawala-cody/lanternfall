@@ -4,13 +4,17 @@ import { D, fmt } from '../core/bignum.js';
 import { dialog } from './overlay.js';
 import * as Give from '../features/give.js';
 import { PAINTS } from './paint.js';
+import { readFx, cleanFx } from '../config/titles.js';
+import { fxEditor } from './titles.js';
+import { AFFIXES } from '../config/balance.js';
 import { EVENTS, EVENT_KEYS, findEvent, comingUp } from '../config/events.js';
 import { banner } from './chat.js';
 import { colours } from '../online/talk.js';
 import { heroLook } from '../config/cosmetics.js';
 
+const ATTRS = Object.values(AFFIXES).map((a) => a.name.toLowerCase()).join(', '), packFx = (b) => Object.entries(b).map(([k, v]) => `${k}:${v}`).join();
 const HELP = [
-  ['/give ITEM PLAYER AMOUNT', 'Send something, for example /give gems Ced 500'], ['/announce WORDS', 'A banner across everyone\u2019s screen'], ['/event NAME MINUTES', 'Start a world event for everyone, for example /event Blood Moon 10'], ['/event stop', 'End the one you started'], ['/boss MINUTES', 'Call the world boss for everyone, right now'], ['/code NAME ITEM AMOUNT', 'Make a gift code, for example /code XMAS2026 gems 500'], ['/code delete NAME', 'Stop a gift code'], ['/codes', 'All gift codes'], ['/events', 'All events, and what comes next'], ['/mute PLAYER', 'They can no longer write in the chat'], ['/unmute PLAYER', 'They can again'], ['/title PLAYER WORDS', 'Give someone a title of your own'], ['/items WORD', 'What can be given'], ['/players', 'Who can be given something'],
+  ['/give ITEM PLAYER AMOUNT', 'Send something, for example /give gems Ced 500'], ['/announce WORDS', 'A banner across everyone\u2019s screen'], ['/event NAME MINUTES', 'Start a world event for everyone, for example /event Blood Moon 10'], ['/event stop', 'End the one you started'], ['/boss MINUTES', 'Call the world boss for everyone, right now'], ['/code NAME ITEM AMOUNT', 'Make a gift code, for example /code XMAS2026 gems 500'], ['/code delete NAME', 'Stop a gift code'], ['/codes', 'All gift codes'], ['/events', 'All events, and what comes next'], ['/title PLAYER WORDS with ATTRIBUTES', 'Give a title, for example /title Ced Gold King with gold 200, luck 50'], ['/attributes', 'What a title can give'], ['/mute PLAYER', 'They can no longer write in the chat'], ['/unmute PLAYER', 'They can again'], ['/items WORD', 'What can be given'], ['/players', 'Who can be given something'],
   ['/floor N', 'Go to a floor'], ['/level N', 'Set my level'], ['/speed N', 'Game speed, 1 to 50'], ['/skip HOURS', 'Let time pass'], ['/god', 'I cannot be hurt, on or off'], ['/onehit', 'One hit defeats anything, on or off'],
   ['/heal', 'Full health'], ['/kill', 'Defeat the enemy'], ['/undo', 'Back to the last checkpoint'], ['/clear', 'Empty this window'],
 ];
@@ -40,8 +44,8 @@ export function consolePage(g, { btn, field, line, part, say, done, busy, jump, 
     if (l.length > 1 && !(await new Promise((yes) => dialog(`Send to all ${l.length} players?`, h('p', {}, `Everyone on the leaderboards gets ${Give.describe(p)}. It cannot be taken back.`), [{ label: 'Cancel', run: () => yes(false) }, { label: 'Send', kind: 'go', run: () => yes(true) }], { locked: true })))) return put('Nothing was sent.');
     let sent = 0, last = '';
     for (const x of l) {
-      if (x.me) { keep('Before a present to yourself'); const t = Give.hand(g.sim, { kind: p.good.kind, id: p.good.id, n: p.n, text: p.text }); done('Done.'); ok(`You got ${t}.`); continue; }
-      try { await post.send(x.uid, { kind: p.good.kind, id: p.good.id, n: p.n, text: p.text }); sent++; last = x.name; } catch (e) { console.warn(e); bad(e.code === 'permission-denied' ? 'Not allowed: this account may not send presents.' : `Could not send to ${x.name}. Check your internet.`); if (e.code === 'permission-denied') break; }
+      if (x.me) { keep('Before a present to yourself'); const t = Give.hand(g.sim, { kind: p.good.kind, id: p.good.id, n: p.n, text: p.text, b: present.b }); done('Done.'); ok(`You got ${t}.`); continue; }
+      try { await post.send(x.uid, { kind: p.good.kind, id: p.good.id, n: p.n, text: p.text, b: present.b }); sent++; last = x.name; } catch (e) { console.warn(e); bad(e.code === 'permission-denied' ? 'Not allowed: this account may not send presents.' : `Could not send to ${x.name}. Check your internet.`); if (e.code === 'permission-denied') break; }
     }
     if (sent) ok(`Sent ${Give.describe(p)} to ${sent > 1 ? `${sent} players` : last}. It arrives at once if they are playing, or when they next open the game.`);
   }
@@ -56,7 +60,11 @@ export function consolePage(g, { btn, field, line, part, say, done, busy, jump, 
       if (r.n > r.good.max) put(`At most ${fmt(D(r.good.max))} at a time, so that is what goes out.`);
       await give({ kind: r.good.kind, id: r.good.id, n: r.n }, r.who);
     },
-    async title(rest) { const w = Give.words(rest); if (w.length < 2) return bad('Like this: /title Ced King of the Stairs'); await give({ kind: 'title', id: '', n: 1, text: w.slice(1).map((x) => x.t).join(' ') }, w[0].t); },
+    async title(rest) {
+      const w = Give.words(rest); if (w.length < 2) return bad('Like this: /title Ced King of the Stairs with attack 50, gold 100'); let words = w.slice(1).map((x) => x.t).join(' '), b; const m = /^(.*\S)\s+(?:with\s|\|)\s*(.*\d.*)$/i.exec(words);
+      if (m) { const r = readFx(m[2]); if (r.bad) return bad(`I do not know the attribute in \u201c${r.bad}\u201d. There are: ${ATTRS}, or all.`); words = m[1]; b = packFx(r.fx); } await give({ kind: 'title', id: '', n: 1, text: words, b }, w[0].t);
+    },
+    attributes: () => put(`${ATTRS}, or all. For example: /title Ced Gold King with gold 200, luck 50`),
     async announce(rest) { if (!rest) return bad('Like this: /announce Double gold tonight!'); if (!talk()) return bad('Announcements need the online version, signed in with the admin account.'); if (!talk().named()) return bad('Choose a name for yourself first, under Titles or Leaderboards.'); if (!talk().online) return bad('No connection right now. Try again in a moment.'); await talk().announce(rest); ok('Announced to everyone.'); },
     async event(rest) {
       if (!talk()) return bad('Starting an event needs the online version, signed in with the admin account.'); if (!talk().named()) return bad('Choose a name for yourself first.'); if (!talk().online) return bad('No connection right now. Try again in a moment.');
@@ -119,11 +127,13 @@ export function consolePage(g, { btn, field, line, part, say, done, busy, jump, 
   const shoutOut = async () => { const t = newsF.value.trim(); if (!t) return say('Write the message first.', false); say(''); await run(`/announce ${t}`); newsF.value = ''; preview(); };
   newsF.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); shoutOut(); } }); preview();
 
+  const tFx = fxEditor(), tTo = field('Player', '', '.long'), tText = field('Title', '', '.long'); tTo.setAttribute('list', 'admin-folk'); tTo.placeholder = 'Name, me or everyone'; tText.setAttribute('maxlength', '32');
   const evP = h('select', { 'aria-label': 'Event' }, EVENT_KEYS.map((k) => h('option', { value: k }, EVENTS[k].name))), evM = field('Minutes', '10'); evP.named = 'Event';
   const el = h('div', {},
     part('Console', log, h('div.conrow', {}, box, btn('Run', () => { const t = box.value; box.value = ''; draw(); run(t); }, '.go')), hints),
     part('Announce to everyone', line(newsF, btn('Announce', shoutOut, '.go')), view, h('p.dim.small', {}, 'Colours of your name, in announcements, in the chat and in town:'), line(...Object.entries(PAINTS).map(([n, p]) => btn(n, () => preset(p)))), line(many, ...dots, h('label.check', {}, move, 'Moving'))),
     part('Start a world event', line(evP, evM, btn('Start for everyone', () => run(`/event ${evP.value} ${evM.value.trim() || 5}`), '.go'), btn('End it', () => run('/event stop'))), h('p.dim.small', {}, 'On top of the ones that come by themselves every 20 minutes.')),
+    part('Give a title', line(tTo, tText), h('p.dim.small', {}, 'Fill in any attributes you like, in percent. Leave all of them empty for random ones.'), tFx.el, line(btn('Give the title', () => { const words = tText.value.trim(), b = cleanFx(tFx.read()); if (!tTo.value.trim() || !words) return say('Choose a player and write a title first.', false); say(''); give({ kind: 'title', id: '', n: 1, text: words, ...(b ? { b: packFx(b) } : {}) }, tTo.value.trim()).catch((e) => { console.error(e); bad('That did not work.'); }); }, '.go'))),
     part('Give to a player', line(toF, whatF, nF, btn('Give', send, '.go')), h('p.dim.small', {}, post ? 'The list holds everyone on the leaderboards. For anybody else, use the Player ID from their Settings page.' : 'Other players are only there online, with the admin account. Until then this gives things to you.'), names, stuff));
   if (!shown.length) shown.push(['Type /help to see every command.', 'dim']);
   log.append(...shown.map(([t, k]) => h(`p${k ? `.${k}` : ''}`, {}, t)));

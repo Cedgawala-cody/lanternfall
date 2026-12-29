@@ -12,6 +12,7 @@ import { EVENTS, QUESTIONS, EMBLEMS } from '../config/guild.js';
 import { ROOM_KEYS, RAIDS, MATTERS } from '../config/house.js';
 import { newHouse } from '../engine/house.js';
 import { CONTRACTS } from '../config/quests.js';
+import { cleanFx } from '../config/titles.js';
 import * as Heroes from '../features/heroes.js';
 import * as Wish from '../features/wish.js';
 import * as Pets from '../features/pets.js';
@@ -51,7 +52,7 @@ export function newState(now = Date.now()) {
     party: [], friends: [], encounter: null,   // people: { seed, score, bond, liking, talked }
     town: { city: '', at: 0, tavern: [], square: [], food: [], fortuneAt: 0 },
     looks: { own: Object.fromEntries(PART_KEYS.map((k) => [k, []])), worn: {}, dyes: {}, outfits: [] },   // see config/cosmetics.js
-    title: { name: 'Lamplighter', pick: 'auto', seen: {}, found: [], bosses: 0 },   // see config/titles.js; seen = ranks already earned
+    title: { name: 'Lamplighter', pick: 'auto', more: [], places: 0, seen: {}, found: [], bosses: 0 },   // see config/titles.js; seen = ranks already earned
     guild: null,                       // your own guild, see engine/guild.js
     heroes: Heroes.fresh(), wish: Wish.fresh(), pets: Pets.fresh(), mounts: Mounts.fresh(), skills: Skills.fresh(), cards: Skills.freshCards(), ...Trials.fresh(),
     war: War.fresh(), craft: Craft.fresh(), home: Home.fresh(), fishing: Fishing.fresh(), mining: Mining.fresh(), farm: Farm.fresh(), league: League.fresh(), fest: Season.freshFest(), daily: Season.freshDaily(),
@@ -184,7 +185,7 @@ export function hydrate(raw) {
   s.looks.outfits = (Array.isArray(raw.looks?.outfits) ? raw.looks.outfits : []).filter((o) => o && typeof o.name === 'string').map((o) => ({ name: o.name.slice(0, 30), worn: wear(o.worn), dyes: dye(o.dyes) }));
   const tt = raw.title || {};
   const got = new Set();
-  s.title = { found: (Array.isArray(tt.found) ? tt.found : []).filter((f) => f && Number.isFinite(f.s) && !got.has(f.s) && got.add(f.s)).slice(0, 300).map((f) => ({ s: int(f.s, 1, 1, 4294967295), r: num(f.r, 0, 0, 1e6), ...(typeof f.t === 'string' && f.t.trim() ? { t: f.t.trim().slice(0, 32) } : {}) })), bosses: num(tt.bosses, s.stats.bosses), name: (typeof tt.name === 'string' && tt.name.trim().slice(0, 20)) || 'Lamplighter', pick: typeof tt.pick === 'string' && /^(auto|none|[a-z]+:\d+)$/.test(tt.pick) ? tt.pick : 'auto',
+  s.title = { found: (Array.isArray(tt.found) ? tt.found : []).filter((f) => f && Number.isFinite(f.s) && !got.has(f.s) && got.add(f.s)).slice(0, 300).map((f) => ({ s: int(f.s, 1, 1, 4294967295), r: num(f.r, 0, 0, 1e6), ...(typeof f.t === 'string' && f.t.trim() ? { t: f.t.trim().slice(0, 32) } : {}), ...(cleanFx(f.b) ? { b: cleanFx(f.b) } : {}) })), places: int(tt.places, 0, 0, 200), more: (Array.isArray(tt.more) ? tt.more : []).filter((p) => typeof p === 'string' && /^[a-z]+:\d+$/.test(p)).slice(0, 220), bosses: num(tt.bosses, s.stats.bosses), name: (typeof tt.name === 'string' && tt.name.trim().slice(0, 20)) || 'Lamplighter', pick: typeof tt.pick === 'string' && /^(auto|none|[a-z]+:\d+)$/.test(tt.pick) ? tt.pick : 'auto',
     seen: Object.fromEntries(Object.entries(tt.seen || {}).filter(([k, v]) => /^[a-z]+$/.test(k) && Number.isFinite(v)).map(([k, v]) => [k, int(v, 0, 0, 1e6)])) };
   const gd = raw.guild;
   if (gd && typeof gd.name === 'string') {

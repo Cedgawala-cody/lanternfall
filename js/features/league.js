@@ -4,6 +4,7 @@
 import { D, curve } from '../core/bignum.js';
 import { CURVE, COMBAT, ELEMENT_KEYS } from '../config/balance.js';
 import { bossFor } from '../config/bosses.js';
+import { addFound } from '../config/titles.js';
 import { int, num, list, map, str, hash, newSeed, picker } from './clean.js';
 import { RULES } from './trials.js';
 import { addEgg } from './pets.js';
@@ -38,7 +39,7 @@ export function prize(s, id, place) {
   s.league.owed = s.league.owed.filter((x) => x !== id); delete s.league.best[id]; s.gems += gems * big; s.wish.comets += comets * big; const k = id.split('-')[0], what = k === 'season' ? seasonName(id.slice(7)) : k === 'duel' ? 'the Duelists' : CONTESTS[k]?.name || 'the week';
   if (name) title(s, k === 'season' ? `${name}, ${what}` : `${name} of ${{ fish: 'the Big Catch', ore: 'the Finest Gem', crop: 'the Strangest Crop', dung: 'the Dungeon', duel: 'the Duelists' }[k]}`, place === 1 ? 11 : 8); return { id, place, gems: gems * big, comets: comets * big, what };
 }
-export function title(s, text, r = 8) { s.title.found.unshift({ s: newSeed(), r, t: text.slice(0, 32) }); s.title.found.length = Math.min(300, s.title.found.length); }
+export function title(s, text, r = 8) { addFound(s, { s: newSeed(), r, t: text.slice(0, 32) }); }
 
 /* ---------- The season track: free, thirty steps, then on for ever ---------- */
 export const STEPS = 30, needFor = (n) => (n <= STEPS ? Math.round(120 * n ** 1.5) : Math.round(120 * STEPS ** 1.5 + (n - STEPS) * 2500));

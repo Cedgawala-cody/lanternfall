@@ -5,7 +5,7 @@ import { CURRENCIES } from '../config/shops.js';
 import { SLOTS, SLOT_KEYS, GACHA_TIERS, RELICS, COMPANIONS, RARITIES, LOOT } from '../config/balance.js';
 import { BUFFS, BUFF_KEYS } from '../config/buffs.js';
 import { makeId, info } from '../config/collect.js';
-import { foundTitle } from '../config/titles.js';
+import { addFound, wearTitle, cleanFx, fxText } from '../config/titles.js';
 import { bossFor } from '../config/bosses.js';
 import { makeItem } from '../engine/items.js';
 import { grant } from '../engine/gacha.js';
@@ -65,11 +65,11 @@ export function parse(text) {
 /** A present is only data from outside: null unless it is something real, and never more than allowed. */
 export function check(p) {
   const good = byKey.get(`${p?.kind}|${p?.id}`), n = Math.floor(Number(p?.n)); if (!good || !Number.isFinite(n) || n < 1) return null;
-  if (good.kind === 'title') { const text = String(p.text || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f]/g, '').trim().slice(0, 32); return text ? { good, n: 1, text } : null; }
+  if (good.kind === 'title') { const text = String(p.text || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f]/g, '').trim().slice(0, 32); const fx = typeof p.b === 'string' ? cleanFx(Object.fromEntries(p.b.slice(0, 400).split(',').map((x) => x.split(':')))) : null; return text ? { good, n: 1, text, ...(fx ? { fx } : {}) } : null; }
   return { good, n: Math.min(good.max, n) };
 }
 export const count = (n) => (n < 1e6 ? Number(n).toLocaleString('en-US') : fmt(D(n)));
-export function describe({ good, n, text }) { return good.kind === 'title' ? `the title \u201c${text}\u201d` : good.kind === 'buff' ? `${good.name}, ${count(n)} minute${n > 1 ? 's' : ''}` : `${count(n)} \u00d7 ${good.name}`; }
+export function describe({ good, n, text, fx }) { return good.kind === 'title' ? `the title \u201c${text}\u201d${fx ? ` (${fxText(fx)})` : ''}` : good.kind === 'buff' ? `${good.name}, ${count(n)} minute${n > 1 ? 's' : ''}` : `${count(n)} \u00d7 ${good.name}`; }
 
 /** Hand it over. Returns what it was, or null when it was nothing real. */
 export function hand(sim, present, rng = Math.random) {
@@ -91,7 +91,7 @@ export function hand(sim, present, rng = Math.random) {
   else if (kind === 'card') { name = each(() => { const c = findCard(s, { ...bossFor(65 + Math.floor(rng() * 4000) * 5), boss: true }, rng); c.score = GRADES[id]; return c; }).name; sortCards(s); }
   else if (kind === 'home') { name = each(() => newFurniture(s, GRADES[id], rng)).name; decorate(s); }
   else if (kind === 'buff') for (const k of id === 'all' ? BUFF_KEYS : [id]) addBuff(s, k, 1, n);
-  else if (kind === 'title') { const f = { s: newSeed(rng), r: 9.4, t: p.text }; s.title.found.unshift(f); s.title.found.length = Math.min(300, s.title.found.length); s.title.pick = `f:${f.s}`; foundTitle(f); }
+  else if (kind === 'title') { const f = { s: newSeed(rng), r: 9.4, t: p.text, ...(p.fx ? { b: p.fx } : {}) }; addFound(s, f); wearTitle(s, `f:${f.s}`, true); }
   sim.recompute(); sim.dirty.inventory = true;
   return describe(p) + (name && n === 1 && plain(name) !== plain(p.good.name) ? ` (${name})` : '');
 }

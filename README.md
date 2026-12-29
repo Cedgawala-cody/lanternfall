@@ -79,11 +79,11 @@ corner of the battle.
 **Fishing, mining and the garden** are full-screen modes, opened from Explore. Waters, mine layers and seeds never end.
 Rules: `js/features/fishing.js`, `mining.js`, `farm.js`. The kitchen in the Workshop turns fish and crops into long boosts.
 
-**World > Online** holds the season, weekly contests, duels with other players' heroes, the weekly dungeon, treasure maps, the
-market, clans and visits (`js/features/league.js`, `js/online/hub.js`). A world boss for everybody comes at ten and at forty past
+Guilds of real players are on World > Guild (`js/ui/clanpage.js`). **World > Online** holds the season, weekly contests, duels with other players' heroes, the weekly dungeon, treasure maps, the
+market and visits (`js/features/league.js`, `js/online/hub.js`). A world boss for everybody comes at ten and at forty past
 every hour. The season, dungeon and maps also work without an account.
 
-**In town**, tap anywhere to walk there. **Houses** (yours, other players', the guild's and the clan's) are rooms to walk around in: `js/ui/rooms.js`.
+**In town**, tap anywhere to walk there. **Houses** (yours, other players', both guilds') are rooms to walk around in: `js/ui/rooms.js`.
 The Explore button on the battle screen, or World > Explore, leads to all of this.
 
 **Changing things**

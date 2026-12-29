@@ -18,6 +18,7 @@ import { petFx } from '../features/pets.js';
 import { mountFx } from '../features/mounts.js';
 import { treeFx, cardsFx, skillsInUse, rankOf } from '../features/skills.js';
 import { homeBoost } from '../features/home.js';
+import { titlesFx } from '../config/titles.js';
 
 export const rank = (s, node) => s.constellation[node] || 0;
 export const relicSlotCount = (s) => RELIC_SLOTS + rank(s, 'keyring');
@@ -53,6 +54,7 @@ export function derive(s, equipped = s.equipped) {
   for (const f of friends) add(f.fx, f.b);
   const team = squad(s, 1 + rankOf(s, 'squad') * 0.06, 1 - rankOf(s, 'spark') * 0.02);
   for (const [fx, n] of [...team.fx, ...petFx(s, 1 + rankOf(s, 'beast') * 0.05), ...mountFx(s), ...cardsFx(s, 1 + rankOf(s, 'cards') * 0.05), ...treeFx(s)]) add(fx, n);
+  add(titlesFx(s));
   const mult = { atk: D(1), hp: D(1), def: D(1), gold: D(1), xp: D(1) };
   for (const k in s.constellation) {
     const node = CONSTELLATION[k], lv = s.constellation[k];
