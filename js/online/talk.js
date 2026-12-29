@@ -6,6 +6,7 @@ import { PLACES } from '../config/people.js';
 import { cleanName, readLook } from './board.js';
 import { tierOf } from '../config/nametier.js';
 import { createSquad } from './squad.js';
+import { checkEvent } from '../config/events.js';
 import { pack, wrap, still } from './profile.js';
 
 export const LONGEST = 200, KEEP = 50;
@@ -29,7 +30,9 @@ export function createTalk(g, link, live) {
       try { await live.say(uid, { ...mine(), text: t }); return 'ok'; } catch (e) { console.warn(e); return 'refused'; }
     },
     /** Owners only: a banner for everybody, which also stays in the chat. */
-    async announce(text) { const t = cleanText(text); if (!t) return false; said = Date.now(); await live.say(uid, { ...mine(), text: t, news: true }, { ...mine(), text: t }); return true; },
+    async announce(text, ev = g.eventByHand) { const t = cleanText(text); if (!t) return false; said = Date.now(); await live.say(uid, { ...mine(), text: t, news: true }, { ...mine(), text: t, ...(ev && ev.until > live.time() ? { ev } : {}) }); return true; },
+    /** Owners only: an event for everybody, starting now. It travels with the announcement; null ends it. */
+    event(id, minutes, words) { const from = Math.floor(live.time()); return talk.announce(words, id ? { id, from, until: from + minutes * 60e3 } : null); },
     unsay: (key) => live.unsay(key), mute: (who, on) => live.mute(who, on),
     hides: (who) => hidden.has(who),
     hide(who, on) { on ? hidden.add(who) : hidden.delete(who); store(HIDE, [...hidden].slice(-500)); bus.emit('chat'); bus.emit('here'); },
@@ -60,7 +63,7 @@ export function createTalk(g, link, live) {
     talk.list.push(x); if (talk.list.length > KEEP) talk.list.shift(); const fresh = live.time() - x.at < 15e3 && x.uid !== uid && !hidden.has(x.uid);
     bus.emit('chat', fresh ? x : null); if (live.time() - x.at < 15e3 && !hidden.has(x.uid)) bus.emit('say', { seed: `u:${x.uid}`, text: x.text });
   }, (key) => { const n = talk.list.length; talk.list = talk.list.filter((m) => m.key !== key); if (talk.list.length !== n) bus.emit('chat'); });
-  live.news((n) => { const at = whole(n.at); if (!OWNERS.includes(n.uid) || at <= stored(NEWS, 0) || live.time() - at > DAY) return; const text = cleanText(n.text); if (!text) return; bus.emit('news', { ...person(n), text, at, seen: () => store(NEWS, at) }); });
+  live.news((n) => { const at = whole(n.at); if (OWNERS.includes(n.uid)) { g.eventByHand = checkEvent(n.ev); bus.emit('worldEvent'); } if (!OWNERS.includes(n.uid) || at <= stored(NEWS, 0) || live.time() - at > DAY) return; const text = cleanText(n.text); if (!text) return; bus.emit('news', { ...person(n), text, at, seen: () => store(NEWS, at) }); });
   link.squad = createSquad(g, link, live, readCard);
   live.gifts(uid, (box) => link.post.open(box));
   live.line((on) => { open = on; last = ''; if (on) { talk.be(true); link.squad.listen(); if (Math.random() < 0.3) live.sweep().catch(() => {}); } bus.emit('here'); });

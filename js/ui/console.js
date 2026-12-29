@@ -4,12 +4,13 @@ import { D, fmt } from '../core/bignum.js';
 import { dialog } from './overlay.js';
 import * as Give from '../features/give.js';
 import { PAINTS } from './paint.js';
+import { EVENTS, EVENT_KEYS, findEvent, comingUp } from '../config/events.js';
 import { banner } from './chat.js';
 import { colours } from '../online/talk.js';
 import { heroLook } from '../config/cosmetics.js';
 
 const HELP = [
-  ['/give ITEM PLAYER AMOUNT', 'Send something, for example /give gems Ced 500'], ['/announce WORDS', 'A banner across everyone\u2019s screen'], ['/mute PLAYER', 'They can no longer write in the chat'], ['/unmute PLAYER', 'They can again'], ['/title PLAYER WORDS', 'Give someone a title of your own'], ['/items WORD', 'What can be given'], ['/players', 'Who can be given something'],
+  ['/give ITEM PLAYER AMOUNT', 'Send something, for example /give gems Ced 500'], ['/announce WORDS', 'A banner across everyone\u2019s screen'], ['/event NAME MINUTES', 'Start a world event for everyone, for example /event Blood Moon 10'], ['/event stop', 'End the one you started'], ['/events', 'All events, and what comes next'], ['/mute PLAYER', 'They can no longer write in the chat'], ['/unmute PLAYER', 'They can again'], ['/title PLAYER WORDS', 'Give someone a title of your own'], ['/items WORD', 'What can be given'], ['/players', 'Who can be given something'],
   ['/floor N', 'Go to a floor'], ['/level N', 'Set my level'], ['/speed N', 'Game speed, 1 to 50'], ['/skip HOURS', 'Let time pass'], ['/god', 'I cannot be hurt, on or off'], ['/onehit', 'One hit defeats anything, on or off'],
   ['/heal', 'Full health'], ['/kill', 'Defeat the enemy'], ['/undo', 'Back to the last checkpoint'], ['/clear', 'Empty this window'],
 ];
@@ -57,6 +58,13 @@ export function consolePage(g, { btn, field, line, part, say, done, busy, jump, 
     },
     async title(rest) { const w = Give.words(rest); if (w.length < 2) return bad('Like this: /title Ced King of the Stairs'); await give({ kind: 'title', id: '', n: 1, text: w.slice(1).map((x) => x.t).join(' ') }, w[0].t); },
     async announce(rest) { if (!rest) return bad('Like this: /announce Double gold tonight!'); if (!talk()) return bad('Announcements need the online version, signed in with the admin account.'); if (!talk().named()) return bad('Choose a name for yourself first, under Titles or Leaderboards.'); if (!talk().online) return bad('No connection right now. Try again in a moment.'); await talk().announce(rest); ok('Announced to everyone.'); },
+    async event(rest) {
+      if (!talk()) return bad('Starting an event needs the online version, signed in with the admin account.'); if (!talk().named()) return bad('Choose a name for yourself first.'); if (!talk().online) return bad('No connection right now. Try again in a moment.');
+      if (/^(stop|end|off)$/i.test(rest)) { const e = g.eventByHand; if (!e) return bad('You have not started one. The ones on the clock end by themselves.'); await talk().event(null, 0, `${EVENTS[e.id].name} is over. Thank you for playing!`); return ok('Ended for everyone.'); }
+      const w = rest.split(/\s+/), n = Give.amount(w.at(-1)), id = findEvent(n ? w.slice(0, -1).join(' ') : rest); if (!id) return bad(`Which one? ${Object.values(EVENTS).map((e) => e.name).join(', ')}`);
+      const min = Math.max(1, Math.min(360, Math.floor(n || 5))); await talk().event(id, min, `${EVENTS[id].name} has begun! ${EVENTS[id].text} for ${min} minute${min > 1 ? 's' : ''}.`); ok(`${EVENTS[id].name} runs for everyone, ${min} minute${min > 1 ? 's' : ''}.`);
+    },
+    events() { const t = g.cloud?.live?.time() ?? Date.now(); for (const e of Object.values(EVENTS)) put(`${e.name}: ${e.text}`); put(`Next on the clock: ${comingUp(t, 5).map((e) => `${EVENTS[e.id].name} in ${Math.ceil((e.from - t) / 60e3)} min`).join(', ')}`); },
     async mute(rest, on = true) { if (!rest) return bad('Who? For example /mute Ced'); if (!talk()) return bad('That needs the online version.'); const l = await who(rest); if (typeof l === 'string') return bad(l); if (l.length > 1 || l[0].me) return bad('Choose one other player.'); await talk().mute(l[0].uid, on); ok(on ? `${l[0].name} can no longer write.` : `${l[0].name} can write again.`); },
     unmute: (rest) => DO.mute(rest, false),
     items(rest) { const l = rest ? Give.suggest(rest, 60) : null; if (l) return put(l.length ? l.map((x) => x.name).join(', ') : 'Nothing like that.'); const kinds = {}; for (const x of Give.GOODS) (kinds[x.kind] ??= []).push(x.name); for (const [k, t] of [['coin', 'Currency'], ['stock', 'Supplies'], ['gear', 'Gear'], ['hero', 'Heroes'], ['relics', 'Relics'], ['companions', 'Companions'], ['mount', 'Mounts'], ['pet', 'Pets'], ['buff', 'Buffs, in minutes']]) put(`${t}: ${kinds[k].slice(0, 14).join(', ')}${kinds[k].length > 14 ? ` and ${kinds[k].length - 14} more` : ''}`); put('Also levels, party places, gear sets, eggs, cards and furniture. Type /items dragon to search.'); },
@@ -77,6 +85,7 @@ export function consolePage(g, { btn, field, line, part, say, done, busy, jump, 
   /* ---------- Suggestions: [what to show, the whole line it makes] ---------- */
   const guess = () => {
     const t = box.value, m = /^\/(\S*)$/.exec(t); if (m) return NAMES.filter((c) => c.startsWith(t)).map((c) => [c, `${c} `]);
+    const ev = /^\/?event\s+(.*)$/i.exec(t); if (ev) return Object.values(EVENTS).map((e) => e.name).concat('stop').filter((x) => x.toLowerCase().startsWith(ev[1].toLowerCase())).map((x) => [x, `/event ${x}${x === 'stop' ? '' : ' 10'}`]);
     const v = /^\/?(give|title|mute|unmute)\s+(.*)$/i.exec(t); if (!v) return [];
     const people = (part, lead) => [...folk.filter((p) => !p.me).map((p) => (folk.some((x) => x !== p && x.name === p.name) ? short(p) : p.name)), 'me', 'everyone'].filter((n) => n.toLowerCase().startsWith(part.toLowerCase().replace(/"/g, ''))).slice(0, 8).map((n) => [n, `${lead}${n === 'me' || n === 'everyone' ? n : quote(n)} `]);
     if (v[1].toLowerCase() !== 'give') return /\s/.test(v[2]) ? [] : people(v[2], `/${v[1].toLowerCase()} `);
@@ -104,9 +113,11 @@ export function consolePage(g, { btn, field, line, part, say, done, busy, jump, 
   const shoutOut = async () => { const t = newsF.value.trim(); if (!t) return say('Write the message first.', false); say(''); await run(`/announce ${t}`); newsF.value = ''; preview(); };
   newsF.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); shoutOut(); } }); preview();
 
+  const evP = h('select', { 'aria-label': 'Event' }, EVENT_KEYS.map((k) => h('option', { value: k }, EVENTS[k].name))), evM = field('Minutes', '10'); evP.named = 'Event';
   const el = h('div', {},
     part('Console', log, h('div.conrow', {}, box, btn('Run', () => { const t = box.value; box.value = ''; draw(); run(t); }, '.go')), hints),
     part('Announce to everyone', line(newsF, btn('Announce', shoutOut, '.go')), view, h('p.dim.small', {}, 'Colours of your name, in announcements, in the chat and in town:'), line(...Object.entries(PAINTS).map(([n, p]) => btn(n, () => preset(p)))), line(many, ...dots, h('label.check', {}, move, 'Moving'))),
+    part('Start a world event', line(evP, evM, btn('Start for everyone', () => run(`/event ${evP.value} ${evM.value.trim() || 5}`), '.go'), btn('End it', () => run('/event stop'))), h('p.dim.small', {}, 'On top of the ones that come by themselves every 20 minutes.')),
     part('Give to a player', line(toF, whatF, nF, btn('Give', send, '.go')), h('p.dim.small', {}, post ? 'The list holds everyone on the leaderboards. For anybody else, use the Player ID from their Settings page.' : 'Other players are only there online, with the admin account. Until then this gives things to you.'), names, stuff));
   if (!shown.length) shown.push(['Type /help to see every command.', 'dim']);
   log.append(...shown.map(([t, k]) => h(`p${k ? `.${k}` : ''}`, {}, t)));

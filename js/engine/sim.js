@@ -58,6 +58,8 @@ export class Sim {
     if (C.power > 1) { this.st.atk = this.st.atk.mul(C.power); this.st.dps = this.st.dps.mul(C.power); } if (C.life > 1) this.st.hp = this.st.hp.mul(C.life);
     const alone = rating(this.st), M = this.mates;                    // M: help from the online squad, set by online/squad.js, never saved
     if (M) { this.st.atk = this.st.atk.mul(M.atk); this.st.dps = this.st.dps.mul(M.atk); this.st.hp = this.st.hp.mul(M.hp); }
+    const E = this.event;                                             // the world event of the moment, set by ui/events.js, never saved
+    if (E?.atk) { this.st.atk = this.st.atk.mul(E.atk); this.st.dps = this.st.dps.mul(E.atk); } if (E?.luck) this.st.luck += E.luck;
     this.buffEnd = this.s.buffs.reduce((m, b) => (b.until > this.s.stats.playTime ? Math.min(m, b.until) : m), Infinity);
     this.heroHp = Decimal.min(this.st.hp, this.st.hp.mul(frac));
     this.rating = alone;                                              // gear is compared without the squad's help
@@ -378,16 +380,16 @@ export class Sim {
 
     s.cls.kills++; this.keepsakes(e);
     if (e.elite) {
-      s.stats.elites++; s.gems += GEMS.elite;
+      s.stats.elites++; s.gems += GEMS.elite * (this.event?.gems || 1);
       if (this.rng() < SHRINE.chance) { const b = randomBuff(this.rng); this.gainBuff(b.k, b.p, SHRINE.minutes, `${e.name} left behind`); }
     }
-    const drops = e.calamity ? CALAMITY.drops : e.boss ? LOOT.bossDrops : e.elite ? LOOT.eliteDrop : this.cheat.loot || this.rng() < LOOT.dropChance * (1 + this.st.luck / 200) ? 1 : 0;
+    const drops = e.calamity ? CALAMITY.drops : e.boss ? LOOT.bossDrops : e.elite ? LOOT.eliteDrop : this.cheat.loot || this.rng() < LOOT.dropChance * (1 + this.st.luck / 200) * (this.event?.loot || 1) ? 1 : 0;
     for (let i = 0; i < drops; i++) this.drop(e.calamity ? CALAMITY.minRarity : e.boss && i === 0 ? 1 : 0);
 
     if (e.boss) {
       s.stats.bosses++;
       const first = f > s.bestBoss;
-      const gems = e.calamity ? (first ? CALAMITY.gems : CALAMITY.repeatGems) : first ? GEMS.firstBoss : GEMS.repeatBoss;
+      const gems = (e.calamity ? (first ? CALAMITY.gems : CALAMITY.repeatGems) : first ? GEMS.firstBoss : GEMS.repeatBoss) * (this.event?.gems || 1);
       if (first) s.bestBoss = f;
       s.gems += gems;
       let extra = '';
@@ -408,7 +410,9 @@ export class Sim {
 
   /** Small extras from every enemy: pet experience, cards, eggs and festival tokens. */
   keepsakes(e) {
-    const s = this.s, more = this.cheat.loot ? 40 : 1;
+    const s = this.s, more = (this.cheat.loot ? 40 : 1) * (this.event?.egg || 1), E = this.event;
+    if (E?.bits && this.rng() < E.bits) s.gems += 3;
+    if (E?.comet && this.rng() < E.comet) { s.wish.comets++; this.log('A Comet Ticket fell from the sky', '#e0a8ff'); }
     for (const id of new Set([s.pets.pal, s.pets.ride])) { const p = id && findPet(s, id); if (p) p.xp += e.boss ? 6 : e.elite ? 3 : 1; }
     { const m = s.mounts.own[s.mounts.ride]; if (m) m.xp += e.boss ? 6 : e.elite ? 3 : 1; }
     if (this.rng() < (e.boss ? CARDS.boss : CARDS.drop) * Math.min(2.5, 1 + this.st.luck / 300) * more) {
@@ -487,10 +491,10 @@ export class Sim {
   }
 
   /* ---------- Rewards ---------- */
-  addGold(g) { g = g.mul((this.cheat.gold || 1) * (this.mates?.gain || 1)).ceil(); this.s.gold = this.s.gold.add(g); this.s.stats.goldEarned = this.s.stats.goldEarned.add(g); }
+  addGold(g) { g = g.mul((this.cheat.gold || 1) * (this.mates?.gain || 1) * (this.event?.gold || 1)).ceil(); this.s.gold = this.s.gold.add(g); this.s.stats.goldEarned = this.s.stats.goldEarned.add(g); }
   addXp(x) {
     const s = this.s;
-    s.xp = s.xp.add(this.cheat.xp || this.mates ? x.mul((this.cheat.xp || 1) * (this.mates?.gain || 1)) : x);
+    s.xp = s.xp.add(this.cheat.xp || this.mates || this.event ? x.mul((this.cheat.xp || 1) * (this.mates?.gain || 1) * (this.event?.xp || 1)) : x);
     let ups = 0;
     for (let need = xpNeed(s.level); s.xp.gte(need) && ups < 1000; need = xpNeed(s.level)) { s.xp = s.xp.sub(need); s.level++; s.stats.levels++; ups++; }
     if (ups) { this.recompute(); this.bus.emit('level', s.level); }
@@ -646,6 +650,7 @@ export class Sim {
 
   /* ---------- Offline and long gaps ---------- */
   fastForward(seconds) {
+    if (this.event && seconds > 300) { const e = this.event; this.event = null; this.recompute(); try { return this.fastForward(seconds); } finally { this.event = e; this.recompute(); } }      // hours away do not count as event time
     if (this.trial) { this.trial = null; this.enemy = null; this.bus.emit('trialEnd', null); }
     if (this.duel || this.raid) { this.duel = this.raid = null; this.enemy = null; this.bus.emit('raidEnd', null); }   // slept through it: no result, no cooldown
     if (this.s.place) {                            // offline in town: rest up, then walk back and fight

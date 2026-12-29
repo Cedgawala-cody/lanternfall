@@ -1,4 +1,5 @@
 /* main.js - boots the game and connects engine, storage and interface. */
+import { setupEvents } from './ui/events.js';
 import { Bus } from './core/events.js';
 import { SaveManager } from './core/storage.js';
 import { newState } from './core/state.js';
@@ -150,7 +151,7 @@ async function boot() {
   game.last = Date.now();
 
   game.taskbar = new Taskbar(game);
-  game.renderer = new Renderer(game);
+  game.renderer = new Renderer(game); setupEvents(game);
   game.renderer.layoutChanged();
   game.black = createBlack(game); setupPhone(game);
   connectFeedback(game);
