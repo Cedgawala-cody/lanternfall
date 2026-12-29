@@ -25,7 +25,7 @@ export default {
     const card = (ref, buttons, cls = '') => {
       const c = classFor(ref), gr = gradeOf(ref.score);
       return h('article.classcard' + cls, { style: { '--c': gr.color } },
-        h('div.row.gap', { style: { 'flex-wrap': 'nowrap' } }, portrait(c, 84), h('div', {}, h('div.gradebig' + gradeClass(ref.score), { style: { color: gr.color } }, gr.text), h('h3', {}, c.name), h('div.dim.small', {}, ref.seed !== 0 && [h('b', { style: { color: classRarity(ref.score).color } }, classRarity(ref.score).name), '. '], `${verdict(ref.score)}. ${ELEMENTS[c.el].name}`))),
+        h('div.row.gap', { style: { 'flex-wrap': 'nowrap' } }, portrait(c, 84), h('div', {}, h('div.gradebig' + gradeClass(ref.score), { style: { color: gr.color } }, gr.text), h('h3', {}, c.name), h('div.dim.small', {}, c.note ? [h('b', { style: { color: 'var(--gold)' } }, 'Exclusive'), '. '] : ref.seed !== 0 && [h('b', { style: { color: classRarity(ref.score).color } }, classRarity(ref.score).name), '. '], `${verdict(ref.score)}. ${ELEMENTS[c.el].name}`))),
         h('ul.small', {}, h('li', {}, h('b', {}, `Attack ${times(c.atk)}, life ${times(c.hp)}`)), Object.entries(c.fx).map(line)),
         c.skills.map((k) => skillRow(k, c)), buttons.length > 0 && h('div.acts.fill', {}, buttons));
     };

@@ -1,5 +1,6 @@
 /* renderer.js - owns the dashboard. Bars refresh about 10x a second, the open tab
    4x a second, and nothing at all runs while the page is out of sight. */
+import { openCodes } from './codes.js';
 import { h, text, bar, icon, show, attr } from './dom.js';
 import { createScene } from './scene.js';
 import { fmt, ratio } from '../core/bignum.js';
@@ -86,7 +87,8 @@ export class Renderer {
     this.menuDot = h('span.dot', { hidden: true }, '!');
     this.menuBtn = h('button.btn.slim.menubtn', { type: 'button', 'aria-haspopup': 'true', 'aria-expanded': 'false', onclick: () => this.menu(this.menuBox.hidden) }, 'Menu', this.menuDot);
     this.menuBox = h('div.menubox', { hidden: true }, sound(this.pause, 'moon'), sound(this.music, 'note'), (this.popItem = item('window', 'Pop out', () => this.g.taskbar.popOut(), '.desk')), item('moon', matchMedia('(pointer: coarse)').matches ? 'Black screen' : 'Black screen (B)', () => this.g.black.on()), item('strip', 'Taskbar mode', () => this.g.taskbar.setMini(true), '.desk'),
-      item('hat', 'Wardrobe', go('wardrobe')), item('crown', 'Titles', go('titles')), item('camera', 'Photo', go('photo')), item('auto', 'Autopilot chores', go('autopilot')), item('gear', 'Settings', go('settings')), item('scroll', 'Wiki', 'wiki.html', '', 'a'), this.saveEl);
+      item('hat', 'Wardrobe', go('wardrobe')), item('crown', 'Titles', go('titles')), item('camera', 'Photo', go('photo')), item('auto', 'Autopilot chores', go('autopilot')), item('gear', 'Settings', go('settings')), item('gift', 'Codes', () => openCodes(this.g)), item('scroll', 'Wiki', 'wiki.html', '', 'a'), this.saveEl);
+    this.addMenu = (...x) => this.saveEl.before(item(...x));
     document.getElementById('topbar').append(h('h1.brand', {}, 'Lanternfall'), purse, h('div.topright', {}, this.pilot, h('div.menuwrap', {}, this.menuBtn, this.menuBox)));
     document.addEventListener('pointerdown', (e) => { if (!this.menuBox.hidden && !e.target.closest('.menuwrap')) this.menu(false); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !this.menuBox.hidden) { this.menu(false); this.menuBtn.focus(); } });

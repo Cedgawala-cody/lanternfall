@@ -13,7 +13,8 @@ import { Music } from './core/music.js';
 import { biomeOf } from './engine/sim.js';
 import { petInfo } from './features/pets.js';
 import { raidReport } from './ui/tabs/house.js';
-import { listen } from './ui/admin.js';
+import { listen, toggle } from './ui/admin.js';
+import { greetClasses } from './ui/codes.js';
 import { TITLE_KEYS, rankOf, titleOf, bossTitles, findTitle, FOUND } from './config/titles.js';
 import { person, line } from './config/people.js';
 import { visit, leave } from './engine/town.js';
@@ -188,6 +189,7 @@ async function boot() {
   addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
   if (channel) channel.onmessage = (e) => { if (e.data !== me) game.yieldTo(); };
   follow(game, link);
+  greetClasses(game); if (link?.owner) game.renderer.addMenu('hammer', 'Admin', () => toggle(game));      // only on the owner's own account
   if (!link?.api || link.owner) listen(game);          // online, the hidden tools are for the owners only
   window.lanternfall = game;          // handy in the browser console
 }

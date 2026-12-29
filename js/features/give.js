@@ -9,7 +9,8 @@ import { addFound, wearTitle, cleanFx, fxText } from '../config/titles.js';
 import { bossFor } from '../config/bosses.js';
 import { makeItem } from '../engine/items.js';
 import { grant } from '../engine/gacha.js';
-import { addBuff } from '../engine/kit.js';
+import { addBuff, grantClass } from '../engine/kit.js';
+import { SPECIAL, classFor } from '../config/classes.js';
 import { addHero, heroId, heroInfo } from './heroes.js';
 import { hatch, addEgg, petInfo, PETS } from './pets.js';
 import { findCard, sortCards } from './skills.js';
@@ -45,6 +46,7 @@ for (const n of [5, 4, 3]) add('hero', n, `${n}-Star Hero`, 100, `${n}star hero`
 for (const k of BUFF_KEYS) add('buff', k, `${BUFFS[k].name} Buff`, 1e5, BUFFS[k].name, k); add('buff', 'all', 'All Buffs', 1e5);
 for (const k of BREEDS) add('mount', k, MOUNTS[k].name, 100, k);
 for (const [b, all, w] of [['relics', RELICS, 'relic'], ['companions', COMPANIONS, 'companion']]) for (const [k, d] of Object.entries(all)) add(b, k, byName.has(plain(d.name)) ? `${d.name} the ${w}` : d.name, 100, `${d.name} ${w}`);
+for (const k in SPECIAL) add('class', k, `${classFor(SPECIAL[k]).name} Class`, 1, classFor(SPECIAL[k]).name, k);
 byKey.set('title|', { kind: 'title', id: '', name: 'Title', max: 1 });
 
 export const find = (text) => { const w = plain(text); return byName.get(w) || byName.get(w.replace(/s$/, '')) || null; };
@@ -69,7 +71,7 @@ export function check(p) {
   return { good, n: Math.min(good.max, n) };
 }
 export const count = (n) => (n < 1e6 ? Number(n).toLocaleString('en-US') : fmt(D(n)));
-export function describe({ good, n, text, fx }) { return good.kind === 'title' ? `the title \u201c${text}\u201d${fx ? ` (${fxText(fx)})` : ''}` : good.kind === 'buff' ? `${good.name}, ${count(n)} minute${n > 1 ? 's' : ''}` : `${count(n)} \u00d7 ${good.name}`; }
+export function describe({ good, n, text, fx }) { return good.kind === 'class' ? `the ${good.name}` : good.kind === 'title' ? `the title \u201c${text}\u201d${fx ? ` (${fxText(fx)})` : ''}` : good.kind === 'buff' ? `${good.name}, ${count(n)} minute${n > 1 ? 's' : ''}` : `${count(n)} \u00d7 ${good.name}`; }
 
 /** Hand it over. Returns what it was, or null when it was nothing real. */
 export function hand(sim, present, rng = Math.random) {
@@ -91,6 +93,7 @@ export function hand(sim, present, rng = Math.random) {
   else if (kind === 'card') { name = each(() => { const c = findCard(s, { ...bossFor(65 + Math.floor(rng() * 4000) * 5), boss: true }, rng); c.score = GRADES[id]; return c; }).name; sortCards(s); }
   else if (kind === 'home') { name = each(() => newFurniture(s, GRADES[id], rng)).name; decorate(s); }
   else if (kind === 'buff') for (const k of id === 'all' ? BUFF_KEYS : [id]) addBuff(s, k, 1, n);
+  else if (kind === 'class') { if (grantClass(s, id)) sim.bus.emit('newclass', SPECIAL[id]); else return `${describe(p)}, which you already had`; }
   else if (kind === 'title') { const f = { s: newSeed(rng), r: 9.4, t: p.text, ...(p.fx ? { b: p.fx } : {}) }; addFound(s, f); wearTitle(s, `f:${f.s}`, true); }
   sim.recompute(); sim.dirty.inventory = true;
   return describe(p) + (name && n === 1 && plain(name) !== plain(p.good.name) ? ` (${name})` : '');

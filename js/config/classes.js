@@ -64,11 +64,18 @@ const ARMS = ['sword', 'staff', 'axe', 'scythe', 'hammer', 'spear'];
 export const BOONS = [['haste', 25], ['crit', 12], ['critDmg', 60], ['elem', 40], ['boss', 45], ['comp', 90], ['gold', 60], ['xp', 45], ['luck', 35], ['regen', 1.5], ['defPct', 60]];
 export const BANES = [['haste', -15], ['crit', -4], ['critDmg', -30], ['boss', -20], ['comp', -50], ['gold', -30], ['xp', -20], ['luck', -20], ['defPct', -40]];
 
+/* Classes that never appear at the altar. Their seeds are above every seed the game can roll. They only have boons. */
+export const SPECIAL = { beta: { seed: 2147483101, score: 7 } };
+export const isSpecial = (seed) => Object.values(SPECIAL).some((x) => x.seed === seed);
+function beta() {
+  return { name: 'Beta Player', note: 'For those who played before it was finished. It cannot be found at the altar.', el: 'storm', lean: 1.1, hat: 'betacap', arm: 'hammer', color: '#5b4bd6', boons: [['xp', 45], ['gold', 60], ['luck', 35], ['boss', 45]], banes: [],
+    skills: [skill('slash', 'light', 'Bug Swatter', 5, 0.32), skill('chain', 'storm', 'Emergency Patch', 8, 0.34), skill('bloom', 'light', 'Hotfix', 13, 0.32)] };
+}
 const cache = new Map();
 export function classFor({ seed, score }) {
   const key = `${seed}|${score}`;
   if (cache.has(key)) return cache.get(key);
-  const c = seed === 0 ? starter() : grow(seed);
+  const c = seed === 0 ? starter() : seed === SPECIAL.beta.seed ? beta() : grow(seed);
   c.score = score;
   const m = CLASS.perLetter ** (score - CLASS.neutral);
   c.atk = m * c.lean; c.hp = m / c.lean;
