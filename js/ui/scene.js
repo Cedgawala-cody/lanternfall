@@ -9,7 +9,7 @@ import { paintName } from './paint.js';
 import { meet } from './chat.js';
 import { RAIDS, RAID, VOICES } from '../config/house.js';
 import { duration } from '../core/bignum.js';
-import { createSign } from './titles.js';
+import { createSign, plate } from './titles.js';
 import { createFx } from './fx.js';
 import { createPuppets } from './puppets.js';
 import { createSparks } from './sparks.js';
@@ -32,7 +32,7 @@ import { riding as mountOf, mountInfo, mountArt } from '../features/mounts.js';
 import { createWeather, weatherNow } from './weather.js';
 import { TOWER, RULES } from '../features/trials.js';
 
-const seats = new Map(), steedSeat = (id) => { if (!seats.has(id)) seats.set(id, steed(mountArt(mountInfo(id))).seat + 4); return seats.get(id); };
+const seats = new Map(); export const steedSeat = (id) => { if (!seats.has(id)) seats.set(id, steed(mountArt(mountInfo(id))).seat + 4); return seats.get(id); };
 
 export function createScene(g, root) {
   root.classList.add('scene');
@@ -146,12 +146,19 @@ export function createScene(g, root) {
     const p = person(who); el.seed = who.seed; text(el.tag, p.name);
     art.hero(el.im, p.look); pup.wear(el.fig, p.look, 0, rgb(ELEMENTS[p.cls?.el]?.color || '#fff3c4'));
   };
+  /** Another player brings a title, a mount and a pet along. */
+  function dressReal(el, p) {
+    if (!el.own) { const lt = h('div.ltitle'), lr = h('img.lride', { alt: '' }), lp = h('img.lpet', { alt: '' }); el.append(lt, lp); el.prepend(lr); el.own = { lt, lr, lp }; }
+    const { lt, lr, lp } = el.own, m = p?.me, up = m && (m.mount || (m.ride && stageOf(m.ride) > 0)); show(lt, m?.title); show(lr, up); show(lp, m?.pal); el.classList.toggle('up', !!up); el.classList.toggle('steedy', !!(up && m.mount));
+    if (m?.title) lt.replaceChildren(plate(m.title)); if (m?.pal) art.pet(lp, petArt(m.pal));
+    if (up) { if (m.mount) art.mount(lr, m.mount.id); else art.pet(lr, petArt(m.ride), true); el.style.setProperty('--lift', (m.mount ? (m.mount.sit || steedSeat(m.mount.id)) * 0.86 - 5 : seatOf(petInfo(m.ride).body)).toFixed(1)); } else el.style.setProperty('--lift', '0');
+  }
   function people() {
     party.forEach((el, i) => wear(el, g.s.party[i]));
     const mine = new Set(g.s.party.map((m) => m.seed)), known = [...g.s.party.slice(party.length), ...[...(g.s.guild?.members || []), ...g.s.friends].filter((m) => !mine.has(m.seed))]; fans.forEach((el, i) => wear(el, stage && !g.sim.raid && !g.s.place ? known[i] : null));
     const team = g.sim.raid ? g.sim.raid.crew : []; raidTeam.forEach((el, i) => wear(el, team[i] && g.s.guild.members.find((m) => m.seed === team[i].seed)));
     const here = g.sim.raid ? [] : crowd(g.s), real = g.sim.raid || root.ownerDocument !== document ? [] : (g.cloud?.talk?.around() || []).slice(0, 4);     // other players first, then the locals
-    locals.forEach((el, i) => { const p = real[i]; toggle(el, 'real', !!p); el.onclick = p ? (e) => { e.stopPropagation(); meet(g, p); } : null; if (!p) { paintName(el.tag, null); return wear(el, here[i - real.length]); } show(el, true); el.seed = `u:${p.uid}`; text(el.tag, p.name); paintName(el.tag, p.paint); const look = p.look || personLook(7, 3, { hat: 'hood', arm: 'sword', el: 'light', color: '#5d6b8c' }); try { art.hero(el.im, look); pup.wear(el.fig, look, 0, rgb('#fff3c4')); } catch { show(el, false); } });
+    locals.forEach((el, i) => { const p = real[i]; toggle(el, 'real', !!p); el.onclick = p ? (e) => { e.stopPropagation(); meet(g, p); } : null; if (!p) { paintName(el.tag, null); if (el.own) dressReal(el, null); return wear(el, here[i - real.length]); } show(el, true); el.seed = `u:${p.uid}`; text(el.tag, p.name); paintName(el.tag, p.paint); const look = p.look || personLook(7, 3, { hat: 'hood', arm: 'sword', el: 'light', color: '#5d6b8c' }); try { const gt = gradeTier(p.gear || 0); art.hero(el.im, look, gt, Math.floor(p.gear || 0)); pup.wear(el.fig, look, gt, rgb(ELEMENTS[p.me?.cls?.el]?.color || '#fff3c4')); dressReal(el, p); } catch (e) { console.warn(e); show(el, false); } });
   }
   function bubble(seed, words) {
     const el = [...party, ...locals, ...raidTeam, ...fans].find((x) => x.seed === seed && !x.hidden);

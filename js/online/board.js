@@ -4,6 +4,7 @@ import { D, fmt } from '../core/bignum.js';
 import { heroLook } from '../config/cosmetics.js';
 import { tierOf, tierPaint } from '../config/nametier.js';
 import { OWNERS } from '../config/online.js';
+import { pack, read, wrap } from './profile.js';
 
 /* How often my line goes up: while playing, and while the game runs in the background. The free Firebase plan allows
    20,000 writes and 50,000 reads a day for everybody together; the published rules allow one line a minute. */
@@ -21,14 +22,14 @@ export const cleanName = (v) => String(v || '').replace(/[\u0000-\u001f\u007f-\u
 export function myLine(g) {
   const { s, sim } = g, count = (o) => Object.keys(o).length, p = sim.power;
   return { name: cleanName(s.title.name), floor: Math.max(1, whole(s.bestFloor, 1e8)), level: Math.max(1, whole(s.level, 1e8)), power: Math.max(0, Math.round(D(p).max(1).log10() * 1000) / 1000), tower: whole(s.tower.best), climbs: whole(s.stats.ascensions + s.transcensions * 5),
-    found: whole(count(s.heroes.own) + s.pets.own.length + count(s.mounts.own) + count(s.relics) + count(s.companions)), look: JSON.stringify({ ...heroLook(s, sim.st.cls), tier: tierOf(s) }).slice(0, 4000) };
+    found: whole(count(s.heroes.own) + s.pets.own.length + count(s.mounts.own) + count(s.relics) + count(s.companions)), look: wrap(heroLook(s, sim.st.cls), tierOf(s), pack(s, sim)) };
 }
 /** How somebody looks, and the colours their floor and gear give their name. */
-export function readLook(v) { try { const l = JSON.parse(v); if (!l || typeof l !== 'object') return { look: null, paint: null }; const { tier, ...look } = l; return { look: Object.keys(look).length ? look : null, paint: tierPaint(tier) }; } catch { return { look: null, paint: null }; } }
+export function readLook(v) { try { const l = JSON.parse(v); if (!l || typeof l !== 'object') return { look: null, paint: null, me: null, gear: 0 }; const { tier, me, ...look } = l; return { look: Object.keys(look).length ? look : null, paint: tierPaint(tier), me: read(me), gear: Array.isArray(tier) && Number.isFinite(tier[1]) ? tier[1] : 0 }; } catch { return { look: null, paint: null, me: null, gear: 0 }; } }
 /** Other people's lines are only data: check every field before showing it. */
 function check(x) {
-  const n = (v) => (Number.isFinite(v) ? Math.max(0, v) : 0); const { look, paint } = readLook(x.look);
-  return { uid: String(x.uid), name: cleanName(x.name) || 'Traveller', owner: OWNERS.includes(x.uid), paint, level: n(x.level), look, ...Object.fromEntries(Object.keys(BOARDS).map((k) => [k, n(x[k])])) };
+  const n = (v) => (Number.isFinite(v) ? Math.max(0, v) : 0); const { look, paint, me, gear } = readLook(x.look);
+  return { uid: String(x.uid), name: cleanName(x.name) || 'Traveller', owner: OWNERS.includes(x.uid), paint, me, gear, level: n(x.level), look, ...Object.fromEntries(Object.keys(BOARDS).map((k) => [k, n(x[k])])) };
 }
 
 export function createBoard(g, link) {
@@ -41,6 +42,8 @@ export function createBoard(g, link) {
       sent = Date.now(); try { await api.putLine(me.uid, line); last = key; for (const k in seen) delete seen[k]; return true; } catch (e) { console.warn('Leaderboard line not sent', e); return false; }
     },
     async leave() { g.s.settings.board = false; g.changed(true); last = ''; sent = 0; for (const k in seen) delete seen[k]; await api.dropLine(me.uid); },
+    /** One player's line, for looking at somebody who is not here now. */
+    async one(uid) { const x = await api.line?.(uid); return x ? check({ ...x, uid }) : null; },
     /** The best fifty, and where I stand. Kept for a moment, so flipping between boards costs nothing. */
     async top(k) {
       if (seen[k] && Date.now() - seen[k].at < FRESH) return seen[k];

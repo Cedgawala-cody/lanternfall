@@ -14,6 +14,7 @@ export function connect(config) {
     read: async (uid) => { const s = await getDoc(at(uid)); return s.exists() ? s.data() : null; },
     /* Leaderboards: one line for each player who joined. */
     putLine: (uid, line) => setDoc(doc(db, 'board', uid), { ...line, at: serverTimestamp() }),
+    line: async (uid) => { const s = await getDoc(doc(db, 'board', uid)); return s.exists() ? s.data() : null; },
     dropLine: (uid) => deleteDoc(doc(db, 'board', uid)),
     top: async (key, n) => (await getDocs(query(collection(db, 'board'), orderBy(key, 'desc'), limit(n)))).docs.map((d) => ({ ...d.data(), uid: d.id })),
     above: async (key, value) => (await getCount(query(collection(db, 'board'), where(key, '>', value)))).data().count,

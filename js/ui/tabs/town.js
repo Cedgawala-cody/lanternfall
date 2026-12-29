@@ -13,6 +13,7 @@ import * as T from '../../engine/town.js';
 import { gradeOf } from '../../engine/items.js';
 import { gradeClass } from '../fancy.js';
 import { face, nameOf, meet } from '../chat.js';
+import { plate } from '../titles.js';
 
 export default {
   id: 'town', label: 'Town', icon: 'mug',
@@ -89,7 +90,7 @@ export default {
       list.sort((a, b) => near(b) - near(a) || !!b.place - !!a.place || b.floor - a.floor); show(realBox, talk); if (!talk) return;
       const key = JSON.stringify([at, talk.online, list.map((p) => [p.uid, p.name, p.place, p.level, p.at])]); if (key === met) return; met = key;
       text(realHead, 'Other players'); text(realNote, !talk.online ? 'Connecting\u2026' : list.length ? 'Real people who are playing right now. Go to the same place to stand together, and use the chat to talk.' : 'Nobody else is playing right now. When someone is, you can meet them here.');
-      real.replaceChildren(...list.slice(0, 60).map((p) => h('button.realone', { type: 'button', onclick: () => meet(g, p) }, face(p.look), h('span', {}, nameOf(p), p.title && h('span.small', { style: p.tc ? { color: p.tc } : {} }, p.title), h('span.small.dim', {}, near(p) ? 'Right here' : p.place ? `At: ${PLACES[p.place].name}` : `Floor ${fmt(p.floor)}`)))));
+      real.replaceChildren(...list.slice(0, 60).map((p) => h('button.realone', { type: 'button', onclick: () => meet(g, p) }, face(p.look, '', p.gear), h('span', {}, p.me?.title && plate(p.me.title), nameOf(p), h('span.small.dim', {}, near(p) ? 'Right here' : p.place ? `At: ${PLACES[p.place].name}` : `Floor ${fmt(p.floor)}`)))));
     }
 
     let drawn = '';

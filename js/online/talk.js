@@ -2,10 +2,10 @@
    written by somebody else, so it is checked here and only ever shown as plain text. */
 import { OWNERS } from '../config/online.js';
 import { heroLook } from '../config/cosmetics.js';
-import { worn } from '../config/titles.js';
 import { PLACES } from '../config/people.js';
 import { cleanName, readLook } from './board.js';
 import { tierOf } from '../config/nametier.js';
+import { pack, wrap, still } from './profile.js';
 
 export const LONGEST = 200, KEEP = 50;
 const NEWS = 'lanternfall.news', HIDE = 'lanternfall.hidden', GAP = 2100, DAY = 864e5, SLEEP = 5 * 60e3;
@@ -14,7 +14,7 @@ export const cleanText = (v, n = LONGEST) => String(v ?? '').replace(/[\u0000-\u
 /** "#ff0000,#00ff00~" -> { list, moving }; the ~ makes the colours run. */
 export function colours(v) { const m = /^(#[0-9a-f]{6}(?:,#[0-9a-f]{6}){0,6})(~?)$/i.exec(String(v || '')); return m ? { list: m[1].split(','), moving: !!m[2] } : null; }
 const whole = (v) => (Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0);
-const person = (x) => { const owner = OWNERS.includes(x.uid), { look, paint } = readLook(x.look); return { uid: String(x.uid), name: cleanName(x.name) || 'Traveller', look, owner, paint: (owner && colours(x.c)) || paint }; };
+const person = (x) => { const owner = OWNERS.includes(x.uid), { look, paint, me, gear } = readLook(x.look); return { uid: String(x.uid), name: cleanName(x.name) || 'Traveller', look, me, gear, owner, paint: (owner && colours(x.c)) || paint }; };
 
 export function createTalk(g, link, live) {
   const uid = link.me.uid, bus = g.bus; let open = false, last = '', said = 0, stop = null, asleep = 0, tag = {}, hidden = new Set(stored(HIDE, []));
@@ -34,9 +34,9 @@ export function createTalk(g, link, live) {
     hide(who, on) { on ? hidden.add(who) : hidden.delete(who); store(HIDE, [...hidden].slice(-500)); bus.emit('chat'); bus.emit('here'); },
     /** Tell the others where I am. */
     async be(force = false) {
-      if (!open || g.stopped) return; const s = g.s, t = worn(s);
-      const card = { ...mine(), level: whole(s.level), floor: whole(s.bestFloor), place: s.place && s.place !== 'house' ? s.place : '', ...(t ? { title: t.text.slice(0, 60), tc: t.color.slice(0, 40) } : {}), ...tag };
-      const key = JSON.stringify([card.name, card.look, card.c, card.place, card.title, card.wave, Math.floor(card.floor / 10)]); if (!force && key === last) return; last = key;
+      if (!open || g.stopped) return; const s = g.s, me = pack(s, g.sim);
+      const card = { ...mine(), level: whole(s.level), floor: whole(s.bestFloor), place: s.place && s.place !== 'house' ? s.place : '', ...tag }, plainLook = card.look; card.look = wrap(heroLook(s, g.sim.st.cls), tierOf(s), me);
+      const key = JSON.stringify([card.name, plainLook, still(me), card.c, card.place, card.wave, Math.floor(card.floor / 10)]); if (!force && key === last) return; last = key;
       try { await live.be(uid, card); } catch (e) { last = ''; console.warn('Could not say where I am', e.code || e); }
     },
     wave(name) { tag = { wave: `waves at ${name}`.slice(0, 60), waveAt: Math.floor(live.time()) }; return talk.be(true); },
@@ -48,7 +48,7 @@ export function createTalk(g, link, live) {
   let waves = {};
   function gather(all) {
     const out = {};
-    for (const [id, x] of Object.entries(all).slice(0, 300)) { if (!x || typeof x !== 'object') continue; out[id] = { ...person({ ...x, uid: id }), level: whole(x.level), floor: whole(x.floor), place: Object.hasOwn(PLACES, x.place || '') ? x.place : '', title: cleanText(x.title, 60), tc: /^(#[0-9a-f]{3,8}|hsl\([\d. %,deg]+\))$/i.test(x.tc || '') ? x.tc : '', at: whole(x.at) };
+    for (const [id, x] of Object.entries(all).slice(0, 300)) { if (!x || typeof x !== 'object') continue; out[id] = { ...person({ ...x, uid: id }), level: whole(x.level), floor: whole(x.floor), place: Object.hasOwn(PLACES, x.place || '') ? x.place : '', at: whole(x.at) };
       if (x.wave && whole(x.waveAt) > (waves[id] ?? 0)) { if (waves[id] !== undefined || live.time() - x.waveAt < 8000) setTimeout(() => bus.emit('say', { seed: `u:${id}`, text: cleanText(x.wave, 60) }), 300); waves[id] = whole(x.waveAt); } else waves[id] ??= 0; }
     talk.here = out; bus.emit('here');
   }
