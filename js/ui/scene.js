@@ -146,6 +146,11 @@ export function createScene(g, root) {
     const p = person(who); el.seed = who.seed; text(el.tag, p.name);
     art.hero(el.im, p.look); pup.wear(el.fig, p.look, 0, rgb(ELEMENTS[p.cls?.el]?.color || '#fff3c4'));
   };
+  /** A real player in one of the crowd's places. */
+  function real_(el, p) {
+    show(el, true); el.seed = `u:${p.uid}`; text(el.tag, p.name); paintName(el.tag, p.paint); const look = p.look || personLook(7, 3, { hat: 'hood', arm: 'sword', el: 'light', color: '#5d6b8c' });
+    try { const gt = gradeTier(p.gear || 0); art.hero(el.im, look, gt, Math.floor(p.gear || 0)); pup.wear(el.fig, look, gt, rgb(ELEMENTS[p.me?.cls?.el]?.color || '#fff3c4')); return true; } catch (e) { console.warn(e); show(el, false); return false; }
+  }
   /** Another player brings a title, a mount and a pet along. */
   function dressReal(el, p) {
     if (!el.own) { const lt = h('div.ltitle'), lr = h('img.lride', { alt: '' }), lp = h('img.lpet', { alt: '' }); el.append(lt, lp); el.prepend(lr); el.own = { lt, lr, lp }; }
@@ -155,10 +160,11 @@ export function createScene(g, root) {
   }
   function people() {
     party.forEach((el, i) => wear(el, g.s.party[i]));
-    const mine = new Set(g.s.party.map((m) => m.seed)), known = [...g.s.party.slice(party.length), ...[...(g.s.guild?.members || []), ...g.s.friends].filter((m) => !mine.has(m.seed))]; fans.forEach((el, i) => wear(el, stage && !g.sim.raid && !g.s.place ? known[i] : null));
+    const mine = new Set(g.s.party.map((m) => m.seed)), known = [...g.s.party.slice(party.length), ...[...(g.s.guild?.members || []), ...g.s.friends].filter((m) => !mine.has(m.seed))]; const friends = stage && !g.sim.raid && !g.s.place && root.ownerDocument === document ? (g.cloud?.squad?.online() || []).slice(0, 3) : [];           // mates from the online squad stand in front
+    fans.forEach((el, i) => { const p = friends[i]; toggle(el, 'real', !!p); el.onclick = p ? (e) => { e.stopPropagation(); meet(g, p); } : null; if (p) return real_(el, p); paintName(el.tag, null); wear(el, stage && !g.sim.raid && !g.s.place ? known[i - friends.length] : null); });
     const team = g.sim.raid ? g.sim.raid.crew : []; raidTeam.forEach((el, i) => wear(el, team[i] && g.s.guild.members.find((m) => m.seed === team[i].seed)));
     const here = g.sim.raid ? [] : crowd(g.s), real = g.sim.raid || root.ownerDocument !== document ? [] : (g.cloud?.talk?.around() || []).slice(0, 4);     // other players first, then the locals
-    locals.forEach((el, i) => { const p = real[i]; toggle(el, 'real', !!p); el.onclick = p ? (e) => { e.stopPropagation(); meet(g, p); } : null; if (!p) { paintName(el.tag, null); if (el.own) dressReal(el, null); return wear(el, here[i - real.length]); } show(el, true); el.seed = `u:${p.uid}`; text(el.tag, p.name); paintName(el.tag, p.paint); const look = p.look || personLook(7, 3, { hat: 'hood', arm: 'sword', el: 'light', color: '#5d6b8c' }); try { const gt = gradeTier(p.gear || 0); art.hero(el.im, look, gt, Math.floor(p.gear || 0)); pup.wear(el.fig, look, gt, rgb(ELEMENTS[p.me?.cls?.el]?.color || '#fff3c4')); dressReal(el, p); } catch (e) { console.warn(e); show(el, false); } });
+    locals.forEach((el, i) => { const p = real[i]; toggle(el, 'real', !!p); el.onclick = p ? (e) => { e.stopPropagation(); meet(g, p); } : null; if (!p) { paintName(el.tag, null); if (el.own) dressReal(el, null); return wear(el, here[i - real.length]); } if (real_(el, p)) dressReal(el, p); });
   }
   function bubble(seed, words) {
     const el = [...party, ...locals, ...raidTeam, ...fans].find((x) => x.seed === seed && !x.hidden);
@@ -167,7 +173,7 @@ export function createScene(g, root) {
     el.quiet = later(() => { el.say.hidden = true; }, 2600 + words.length * 45);
   }
   /** Someone in the party comments, if they are not too busy. */
-  let lastChat = 0, folkKey = '';
+  let lastChat = 0, folkKey = '', mateKey = '';
   function chatter(what, chance) {
     const now = performance.now();
     if (!live() || !g.s.party.length || now - lastChat < 9000 || Math.random() > chance) return;
@@ -270,6 +276,7 @@ export function createScene(g, root) {
       if (!calm()) { const at = spots(), u = unit(); const x = (el.offsetLeft + el.offsetWidth / 2) / u; if (x < at.fx) fx.play(c.skill.shape, c.el, { ...at, hx: x, hy: at.hy - 7 }, 0); else fx.play(c.skill.shape, c.el, { ...at, hx: at.fx, hy: at.fy, fx: x, fy: at.hy - 7 }, 0, null, true); }
     }),
     g.bus.on('here', () => { if (live()) { const k = (g.cloud?.talk?.around() || []).map((p) => `${p.uid}${p.name}${p.at}`).join(); if (k !== folkKey) { folkKey = k; people(); } } }),
+    g.bus.on('squad', () => { if (live()) { const k = (g.cloud?.squad?.online() || []).map((p) => `${p.uid}${p.name}${p.at}`).join(); if (k !== mateKey) { mateKey = k; people(); } } }),
     g.bus.on('say', ({ seed, text: t }) => { if (live()) bubble(seed, t); }),
     g.bus.on('place', () => { if (!live()) return; paintBiome(true); paintFoe(g.sim.enemy, false); dress(); fx.stop(); }),
     g.bus.on('spawn', (e) => { if (e.boss) chatter('boss', 0.8); else chatter('idle', 0.12); }),

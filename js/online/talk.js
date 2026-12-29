@@ -5,6 +5,7 @@ import { heroLook } from '../config/cosmetics.js';
 import { PLACES } from '../config/people.js';
 import { cleanName, readLook } from './board.js';
 import { tierOf } from '../config/nametier.js';
+import { createSquad } from './squad.js';
 import { pack, wrap, still } from './profile.js';
 
 export const LONGEST = 200, KEEP = 50;
@@ -45,10 +46,12 @@ export function createTalk(g, link, live) {
     /** Real players in the place where I am. */
     around() { return g.s.place && g.s.place !== 'house' ? Object.values(talk.here).filter((p) => p.place === g.s.place && p.uid !== uid && !hidden.has(p.uid)).sort((a, b) => b.owner - a.owner || a.at - b.at) : []; },
   };
+  const readCard = (id, x) => ({ ...person({ ...x, uid: id }), level: whole(x.level), floor: whole(x.floor), place: Object.hasOwn(PLACES, x.place || '') ? x.place : '', at: whole(x.at) });
+  talk.myLook = () => heroLook(g.s, g.sim.st.cls); talk.myGear = () => tierOf(g.s)[1];
   let waves = {};
   function gather(all) {
     const out = {};
-    for (const [id, x] of Object.entries(all).slice(0, 300)) { if (!x || typeof x !== 'object') continue; out[id] = { ...person({ ...x, uid: id }), level: whole(x.level), floor: whole(x.floor), place: Object.hasOwn(PLACES, x.place || '') ? x.place : '', at: whole(x.at) };
+    for (const [id, x] of Object.entries(all).slice(0, 300)) { if (!x || typeof x !== 'object') continue; out[id] = readCard(id, x);
       if (x.wave && whole(x.waveAt) > (waves[id] ?? 0)) { if (waves[id] !== undefined || live.time() - x.waveAt < 8000) setTimeout(() => bus.emit('say', { seed: `u:${id}`, text: cleanText(x.wave, 60) }), 300); waves[id] = whole(x.waveAt); } else waves[id] ??= 0; }
     talk.here = out; bus.emit('here');
   }
@@ -58,11 +61,12 @@ export function createTalk(g, link, live) {
     bus.emit('chat', fresh ? x : null); if (live.time() - x.at < 15e3 && !hidden.has(x.uid)) bus.emit('say', { seed: `u:${x.uid}`, text: x.text });
   }, (key) => { const n = talk.list.length; talk.list = talk.list.filter((m) => m.key !== key); if (talk.list.length !== n) bus.emit('chat'); });
   live.news((n) => { const at = whole(n.at); if (!OWNERS.includes(n.uid) || at <= stored(NEWS, 0) || live.time() - at > DAY) return; const text = cleanText(n.text); if (!text) return; bus.emit('news', { ...person(n), text, at, seen: () => store(NEWS, at) }); });
+  link.squad = createSquad(g, link, live, readCard);
   live.gifts(uid, (box) => link.post.open(box));
-  live.line((on) => { open = on; last = ''; if (on) { talk.be(true); if (Math.random() < 0.3) live.sweep().catch(() => {}); } bus.emit('here'); });
+  live.line((on) => { open = on; last = ''; if (on) { talk.be(true); link.squad.listen(); if (Math.random() < 0.3) live.sweep().catch(() => {}); } bus.emit('here'); });
   bus.on('place', () => { talk.watch(); setTimeout(() => talk.be(), 100); }); talk.watch();
   /* The free plan has room for 100 open lines, so a game nobody has looked at for five minutes hangs up. */
-  setInterval(() => { if (g.stopped) { live.close(); return; } const away = document.hidden || g.dark; if (!away) { if (asleep === -1) live.open(); asleep = 0; talk.be(); talk.watch(); } else if (!asleep) asleep = Date.now(); else if (asleep > 0 && Date.now() - asleep > SLEEP) { asleep = -1; live.close(); } }, 10e3);
+  setInterval(() => { if (g.stopped) { live.close(); return; } const away = document.hidden || g.dark; if (!away) { if (asleep === -1) live.open(); asleep = 0; talk.be(); talk.watch(); } else if (!asleep) asleep = Date.now(); else if (asleep > 0 && Date.now() - asleep > (link.squad.on ? SLEEP * 12 : SLEEP)) { asleep = -1; live.close(); } }, 10e3);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !g.dark && asleep === -1) { live.open(); asleep = 0; } });
   return talk;
 }

@@ -24,6 +24,11 @@ export function live(app, url) {
     gifts: (uid, fn) => onValue(at(`gifts/${uid}`), (s) => fn(Object.entries(s.val() || {}).map(([key, v]) => ({ ...v, key }))), oops('Presents')),
     give: (uid, present) => set(push(at(`gifts/${uid}`)), { ...present, at: now() }),
     taken: (uid, key) => remove(at(`gifts/${uid}/${key}`)),
+    /* Squads. patch() changes several places at once; null removes. */
+    now, key: (p) => push(at(p)).key, patch: (o) => update(ref(db), o),
+    squad: (id, fn) => onValue(at(`squads/${id}`), (s) => fn(s.val(), false), () => fn(null, true)),
+    invites: (uid, fn) => onValue(at(`invites/${uid}`), (s) => fn(s.val()), oops('Invitations')),
+    one: (uid, fn) => onValue(at(`here/${uid}`), (s) => fn(s.val()), oops('Mate')),
     mute: (uid, on) => (on ? set(at(`muted/${uid}`), true) : remove(at(`muted/${uid}`))),
   };
 }

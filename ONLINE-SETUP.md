@@ -42,7 +42,7 @@ service cloud.firestore {
    what protects the saves.
 
 6. **Realtime Database** > Create database > the location nearest to you > locked mode. This carries the chat, who is
-   online, announcements and presents. Copy its address into `databaseURL` in `js/config/online.js`, then open its **Rules**,
+   online, squads, announcements and presents. Copy its address into `databaseURL` in `js/config/online.js`, then open its **Rules**,
    replace everything with this (with your own Player ID, see part 3) and press Publish:
 
 ```json
@@ -52,18 +52,36 @@ service cloud.firestore {
     ".write": false,
     "chat": {
       ".read": "auth != null",
-      ".indexOn": ["at"],
+      ".indexOn": [
+        "at"
+      ],
       "$id": {
         ".write": "auth != null && (newData.exists() ? (!data.exists() && newData.child('uid').val() === auth.uid && (auth.uid === 'YOUR-PLAYER-ID' || (!root.child('muted').child(auth.uid).exists() && newData.parent().parent().child('talk').child(auth.uid).val() === now))) : (auth.uid === 'YOUR-PLAYER-ID' || data.child('uid').val() === auth.uid || data.child('at').val() < now - 86400000))",
         ".validate": "newData.hasChildren(['uid', 'name', 'text', 'look', 'at'])",
-        "uid": { ".validate": "newData.val() === auth.uid" },
-        "at": { ".validate": "newData.val() === now" },
-        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20" },
-        "text": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200" },
-        "look": { ".validate": "newData.isString() && newData.val().length <= 4000" },
-        "c": { ".validate": "auth.uid === 'YOUR-PLAYER-ID' && newData.isString() && newData.val().length <= 80" },
-        "news": { ".validate": "auth.uid === 'YOUR-PLAYER-ID' && newData.isBoolean()" },
-        "$other": { ".validate": false }
+        "uid": {
+          ".validate": "newData.val() === auth.uid"
+        },
+        "at": {
+          ".validate": "newData.val() === now"
+        },
+        "name": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20"
+        },
+        "text": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200"
+        },
+        "look": {
+          ".validate": "newData.isString() && newData.val().length <= 4000"
+        },
+        "c": {
+          ".validate": "auth.uid === 'YOUR-PLAYER-ID' && newData.isString() && newData.val().length <= 80"
+        },
+        "news": {
+          ".validate": "auth.uid === 'YOUR-PLAYER-ID' && newData.isBoolean()"
+        },
+        "$other": {
+          ".validate": false
+        }
       }
     },
     "talk": {
@@ -77,18 +95,42 @@ service cloud.firestore {
       "$uid": {
         ".write": "auth != null && auth.uid === $uid",
         ".validate": "newData.hasChildren(['name', 'look', 'level', 'floor', 'at'])",
-        "at": { ".validate": "newData.val() === now" },
-        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20" },
-        "look": { ".validate": "newData.isString() && newData.val().length <= 4000" },
-        "level": { ".validate": "newData.isNumber()" },
-        "floor": { ".validate": "newData.isNumber()" },
-        "place": { ".validate": "newData.isString() && newData.val().length <= 12" },
-        "title": { ".validate": "newData.isString() && newData.val().length <= 60" },
-        "tc": { ".validate": "newData.isString() && newData.val().length <= 40" },
-        "wave": { ".validate": "newData.isString() && newData.val().length <= 60" },
-        "waveAt": { ".validate": "newData.isNumber()" },
-        "c": { ".validate": "auth.uid === 'YOUR-PLAYER-ID' && newData.isString() && newData.val().length <= 80" },
-        "$other": { ".validate": false }
+        "at": {
+          ".validate": "newData.val() === now"
+        },
+        "name": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20"
+        },
+        "look": {
+          ".validate": "newData.isString() && newData.val().length <= 4000"
+        },
+        "level": {
+          ".validate": "newData.isNumber()"
+        },
+        "floor": {
+          ".validate": "newData.isNumber()"
+        },
+        "place": {
+          ".validate": "newData.isString() && newData.val().length <= 12"
+        },
+        "title": {
+          ".validate": "newData.isString() && newData.val().length <= 60"
+        },
+        "tc": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "wave": {
+          ".validate": "newData.isString() && newData.val().length <= 60"
+        },
+        "waveAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "c": {
+          ".validate": "auth.uid === 'YOUR-PLAYER-ID' && newData.isString() && newData.val().length <= 80"
+        },
+        "$other": {
+          ".validate": false
+        }
       }
     },
     "news": {
@@ -97,7 +139,10 @@ service cloud.firestore {
       ".validate": "newData.hasChildren(['uid', 'name', 'text', 'at']) && newData.child('text').isString() && newData.child('text').val().length <= 200 && newData.child('at').val() === now"
     },
     "muted": {
-      "$uid": { ".write": "auth != null && auth.uid === 'YOUR-PLAYER-ID'", ".validate": "newData.val() === true" }
+      "$uid": {
+        ".write": "auth != null && auth.uid === 'YOUR-PLAYER-ID'",
+        ".validate": "newData.val() === true"
+      }
     },
     "gifts": {
       "$uid": {
@@ -105,6 +150,57 @@ service cloud.firestore {
         "$id": {
           ".write": "auth != null && (auth.uid === 'YOUR-PLAYER-ID' || (auth.uid === $uid && !newData.exists()))",
           ".validate": "newData.hasChildren(['kind', 'id', 'n', 'at']) && newData.child('kind').isString() && newData.child('id').isString() && newData.child('n').isNumber() && newData.child('n').val() > 0"
+        }
+      }
+    },
+    "squads": {
+      "$sid": {
+        ".read": "auth != null && (data.child('seats').child('0').child('u').val() === auth.uid || data.child('seats').child('1').child('u').val() === auth.uid || data.child('seats').child('2').child('u').val() === auth.uid || data.child('seats').child('3').child('u').val() === auth.uid)",
+        ".write": "auth != null && ((!data.exists() && newData.child('lead').val() === auth.uid && newData.child('seats').child('0').child('u').val() === auth.uid && !newData.child('seats').child('1').exists() && !newData.child('seats').child('2').exists() && !newData.child('seats').child('3').exists() && !newData.child('stuck').exists() && !newData.child('help').exists()) || (data.exists() && !newData.exists() && data.child('lead').val() === auth.uid))",
+        "lead": {
+          ".write": "auth != null && data.exists() && (root.child('squads').child($sid).child('seats').child('0').child('u').val() === auth.uid || root.child('squads').child($sid).child('seats').child('1').child('u').val() === auth.uid || root.child('squads').child($sid).child('seats').child('2').child('u').val() === auth.uid || root.child('squads').child($sid).child('seats').child('3').child('u').val() === auth.uid) && (data.val() === auth.uid || !(root.child('squads').child($sid).child('seats').child('0').child('u').val() === data.val() || root.child('squads').child($sid).child('seats').child('1').child('u').val() === data.val() || root.child('squads').child($sid).child('seats').child('2').child('u').val() === data.val() || root.child('squads').child($sid).child('seats').child('3').child('u').val() === data.val()))",
+          ".validate": "newData.isString() && (newData.parent().child('seats').child('0').child('u').val() === newData.val() || newData.parent().child('seats').child('1').child('u').val() === newData.val() || newData.parent().child('seats').child('2').child('u').val() === newData.val() || newData.parent().child('seats').child('3').child('u').val() === newData.val())"
+        },
+        "seats": {
+          "$n": {
+            ".write": "auth != null && $n.matches(/^[0-3]$/) && ((!data.exists() && newData.child('u').val() === auth.uid && root.child('squads').child($sid).exists() && root.child('invites').child(auth.uid).child($sid).exists()) || (data.exists() && !newData.exists() && (data.child('u').val() === auth.uid || root.child('squads').child($sid).child('lead').val() === auth.uid)))",
+            ".validate": "newData.hasChildren(['u', 'n'])",
+            "u": {
+              ".validate": "newData.val() === auth.uid"
+            },
+            "n": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "stuck": {
+          "$u": {
+            ".write": "auth != null && auth.uid === $u && (root.child('squads').child($sid).child('seats').child('0').child('u').val() === auth.uid || root.child('squads').child($sid).child('seats').child('1').child('u').val() === auth.uid || root.child('squads').child($sid).child('seats').child('2').child('u').val() === auth.uid || root.child('squads').child($sid).child('seats').child('3').child('u').val() === auth.uid)",
+            ".validate": "newData.hasChildren(['f', 'at']) && newData.child('f').isNumber() && newData.child('at').val() === now"
+          }
+        },
+        "help": {
+          "$to": {
+            "$from": {
+              ".write": "auth != null && (root.child('squads').child($sid).child('seats').child('0').child('u').val() === auth.uid || root.child('squads').child($sid).child('seats').child('1').child('u').val() === auth.uid || root.child('squads').child($sid).child('seats').child('2').child('u').val() === auth.uid || root.child('squads').child($sid).child('seats').child('3').child('u').val() === auth.uid) && ((auth.uid === $from && $from !== $to && !data.exists() && newData.exists()) || (auth.uid === $to && !newData.exists()))",
+              ".validate": "newData.val() === now"
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "invites": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$sid": {
+          ".write": "auth != null && ((newData.exists() && (!data.exists() || data.child('at').val() < now - 60000) && newData.child('from').val() === auth.uid && (root.child('squads').child($sid).child('seats').child('0').child('u').val() === auth.uid || root.child('squads').child($sid).child('seats').child('1').child('u').val() === auth.uid || root.child('squads').child($sid).child('seats').child('2').child('u').val() === auth.uid || root.child('squads').child($sid).child('seats').child('3').child('u').val() === auth.uid)) || (!newData.exists() && (auth.uid === $uid || data.child('from').val() === auth.uid)))",
+          ".validate": "newData.hasChildren(['from', 'name', 'at']) && newData.child('name').isString() && newData.child('name').val().length <= 20 && newData.child('at').val() === now"
         }
       }
     }

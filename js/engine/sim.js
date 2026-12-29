@@ -56,9 +56,11 @@ export class Sim {
     const frac = this.st && this.heroHp ? this.heroHp.div(this.st.hp) : D(1);
     this.st = derive(this.s); const C = this.cheat;
     if (C.power > 1) { this.st.atk = this.st.atk.mul(C.power); this.st.dps = this.st.dps.mul(C.power); } if (C.life > 1) this.st.hp = this.st.hp.mul(C.life);
+    const alone = rating(this.st), M = this.mates;                    // M: help from the online squad, set by online/squad.js, never saved
+    if (M) { this.st.atk = this.st.atk.mul(M.atk); this.st.dps = this.st.dps.mul(M.atk); this.st.hp = this.st.hp.mul(M.hp); }
     this.buffEnd = this.s.buffs.reduce((m, b) => (b.until > this.s.stats.playTime ? Math.min(m, b.until) : m), Infinity);
     this.heroHp = Decimal.min(this.st.hp, this.st.hp.mul(frac));
-    this.rating = rating(this.st);
+    this.rating = alone;                                              // gear is compared without the squad's help
     this.power = power(this.st);
     const old = this.compTimers || {};
     this.compTimers = Object.fromEntries([...this.st.companions, ...(this.raid?.crew || [])].map((c) => [c.id, old[c.id] || 0]));
@@ -342,10 +344,12 @@ export class Sim {
   heal(frac) { this.heroHp = Decimal.min(this.st.hp, this.heroHp.add(this.st.hp.mul(frac))); }
 
   /** Returns true if the enemy died. */
+  /** A mate from the online squad hits the boss I am fighting. False when there is none. */
+  friendStrike(share) { const e = this.enemy; if (!e?.boss || this.phase !== 'fight' || this.raid || this.duel || this.trial || this.s.place) return false; this.damage(e.maxHp.mul(share), true, 'friend'); return true; }
   damage(amount, crit, source) {
     if (this.trial) this.trial.dealt = this.trial.dealt.add(amount);
     this.enemy.hp = this.cheat.one ? new Decimal(0) : this.enemy.hp.sub(amount);
-    if (amount.gt(this.s.stats.bestHit)) this.s.stats.bestHit = amount;
+    if (source !== 'friend' && amount.gt(this.s.stats.bestHit)) this.s.stats.bestHit = amount;
     this.bus.emit('hit', { amount, crit, source });
     if (this.enemy.hp.gt(0)) return false;
     this.kill();
@@ -483,10 +487,10 @@ export class Sim {
   }
 
   /* ---------- Rewards ---------- */
-  addGold(g) { g = g.mul(this.cheat.gold || 1).ceil(); this.s.gold = this.s.gold.add(g); this.s.stats.goldEarned = this.s.stats.goldEarned.add(g); }
+  addGold(g) { g = g.mul((this.cheat.gold || 1) * (this.mates?.gain || 1)).ceil(); this.s.gold = this.s.gold.add(g); this.s.stats.goldEarned = this.s.stats.goldEarned.add(g); }
   addXp(x) {
     const s = this.s;
-    s.xp = s.xp.add(this.cheat.xp ? x.mul(this.cheat.xp) : x);
+    s.xp = s.xp.add(this.cheat.xp || this.mates ? x.mul((this.cheat.xp || 1) * (this.mates?.gain || 1)) : x);
     let ups = 0;
     for (let need = xpNeed(s.level); s.xp.gte(need) && ups < 1000; need = xpNeed(s.level)) { s.xp = s.xp.sub(need); s.level++; s.stats.levels++; ups++; }
     if (ups) { this.recompute(); this.bus.emit('level', s.level); }

@@ -15,6 +15,7 @@ import { seatOf } from '../engine/beast.js';
 import { steedSeat as seat } from './scene.js';
 import { heroInfo } from '../features/heroes.js';
 import { petInfo, petArt } from '../features/pets.js';
+import { invite } from './squadpage.js';
 import { askName } from './tabs/ranks.js';
 import { LONGEST } from '../online/talk.js';
 
@@ -50,6 +51,7 @@ export function meet(g, p, message = null) {
   if (!best.me) g.cloud.board?.one(p.uid).then((x) => { if (x && body.isConnected) body.replaceChildren(profile({ ...x, name: p.name, paint: p.paint || x.paint, owner: p.owner })); }).catch(() => {});
   const d = dialog('', [h('div.meetcard', {}, message && h('p.says', {}, message.text), body, where)], [
     { label: 'Close' }, !own && here && { label: 'Wave', run: () => { talk.wave(p.name); again(`You waved at ${p.name}`); } },
+    !own && here && g.cloud.squad && !g.cloud.squad.has(p.uid) && { label: 'Invite to squad', kind: 'go', run: () => { invite(g, best); } },
     message && (own || boss) && { label: 'Delete message', kind: 'danger', run: () => { talk.unsay(message.key).catch(fail); } },
     !own && talk && { label: talk.hides(p.uid) ? 'Show their messages' : 'Hide this player', run: () => { const on = !talk.hides(p.uid); talk.hide(p.uid, on); again(on ? `You no longer see what ${p.name} writes` : `You see ${p.name} again`); } },
     !own && boss && talk && { label: 'Mute for everyone', kind: 'danger', run: () => { talk.mute(p.uid, true).then(() => again(`${p.name} can no longer write. Undo it with /unmute ${p.uid}`), fail); } },
@@ -61,7 +63,7 @@ export function setupChat(g, talk) {
   const count = h('span.dim.small'), log = h('div.chatlog', { role: 'log', 'aria-label': 'Messages', tabindex: '0' }), note = h('p.chatnote.small', { role: 'status' }), box = h('input', { type: 'text', maxlength: String(LONGEST), placeholder: 'Say something', 'aria-label': 'Message', autocomplete: 'off', enterkeyhint: 'send' });
   const form = h('form.chatform', { onsubmit: (e) => { e.preventDefault(); send(); } }, box, h('button.btn.go.slim', { type: 'submit' }, 'Send'));
   const panel = h('section.chatbox', { hidden: true, 'aria-label': 'Chat with everyone' }, h('header.row.spread', {}, h('div', {}, h('b', {}, 'Everyone '), count), h('button.btn.slim.quiet', { type: 'button', onclick: () => toggle(false) }, 'Close')), log, note, form);
-  document.body.append(btn, panel); let isOpen = false, unread = 0, timer = 0;
+  (document.querySelector('.topright') || document.body).prepend(btn); document.body.append(panel); let isOpen = false, unread = 0, timer = 0;
   const say = (t, ms = 5000) => { text(note, t); clearTimeout(timer); if (ms) timer = setTimeout(() => text(note, ''), ms); };
   const row = (m) => { const b = h('button.chatname', { type: 'button', onclick: () => meet(g, m, m) }, nameOf(m)); return h(`div.chatrow${m.news ? '.isnews' : ''}`, {}, face(m.look, '.chatface', m.gear), h('div', {}, h('div.chattop', {}, b, m.owner && icon('crown', 16), h('span.dim', {}, clock(m.at))), h('p', {}, m.text))); };
   function draw() {
@@ -70,7 +72,7 @@ export function setupChat(g, talk) {
   }
   function heads() { const n = Object.keys(talk.here).length; text(count, !talk.online ? 'Connecting\u2026' : n ? `${n} online` : ''); }
   function toggle(on = !isOpen) {
-    isOpen = on; show(panel, on); btn.hidden = on; btn.setAttribute('aria-expanded', String(on)); talk.looking = on; talk.watch();
+    isOpen = on; show(panel, on); btn.setAttribute('aria-expanded', String(on)); talk.looking = on; talk.watch();
     if (on) { unread = 0; show(badge, false); draw(); heads(); log.scrollTop = log.scrollHeight; if (matchMedia('(pointer: fine)').matches) box.focus(); if (!talk.list.length) say('Be kind, and keep your real name, address and passwords to yourself.', 12000); } else if (document.activeElement === document.body) btn.focus();
   }
   async function send() {

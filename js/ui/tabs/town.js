@@ -14,6 +14,7 @@ import { gradeOf } from '../../engine/items.js';
 import { gradeClass } from '../fancy.js';
 import { face, nameOf, meet } from '../chat.js';
 import { plate } from '../titles.js';
+import { squadPart } from '../squadpage.js';
 
 export default {
   id: 'town', label: 'Town', icon: 'mug',
@@ -49,8 +50,8 @@ export default {
       h('div.well.rest', {}, restText, restBar, h('label.check', {}, auto, 'Head back by ourselves once fully rested')), realBox, body);
     const partyNote = h('p.dim.small', { style: { 'margin-bottom': '12px' } });
     const partySect = h('section.sect', {}, h('h2', { style: { 'margin-bottom': '4px' } }, 'Your party'), partyNote, partyNone, party), friendSect = h('section.sect', { style: { 'margin-top': '26px' } }, friendsHead, friends);
-    const nav = subnav([['places', 'Places', [placeBox]], ['party', 'Party and friends', [partySect, friendSect]]]);
-    root.append(nav.el, h('div.headrow', {}, h('div', {}, where, blurb), back), placeBox, partySect, friendSect);
+    const squad = squadPart(g); const nav = subnav([['places', 'Places', [placeBox]], ['squad', 'Online squad', [squad.el]], ['party', 'Party and friends', [partySect, friendSect]]]);
+    root.append(nav.el, h('div.headrow', {}, h('div', {}, where, blurb), back), placeBox, squad.el, partySect, friendSect);
 
     /* ---------- what each place offers ---------- */
     let line2 = '', fishing = 0;
@@ -97,7 +98,7 @@ export default {
     const view = {
       open() { drawn = ''; met = null; if (g.cloud?.talk) g.cloud.talk.watch(); },
       update() {
-        players(); const { s } = g; auto.checked = s.settings.autoReturn;
+        players(); squad.update(); nav.badge('squad', g.cloud?.squad?.invites.length || 0); const { s } = g; auto.checked = s.settings.autoReturn;
         text(where, s.place ? `${PLACES[s.place].name}, ${s.town.city}` : cityOf(s.runBest)); text(blurb, s.place ? PLACES[s.place].blurb : 'The nearest town. Travel there whenever you want a break; the stairs will wait.');
         show(back, s.place);
         restBar.set(s.rested / (REST.cap * 60), s.rested >= 1 ? `${duration(s.rested)} rested` : 'Not rested');
