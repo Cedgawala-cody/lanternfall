@@ -18,7 +18,7 @@ export function note(g, t) { g.log.unshift({ at: Date.now(), t }); if (g.log.len
 export function found(s, { name, motto, color, emblem }, now = Date.now()) {
   if (s.guild) return false;
   s.guild = { name: name.trim().slice(0, 32) || 'Lantern Bearers', motto: motto.trim().slice(0, 80), color, emblem, xp: 0, founded: now, applicants: [], members: [], events: [], log: [], house: newHouse(), nextWalkIn: now + 60000, paidAt: now };
-  note(s.guild, `${s.guild.name} was founded.`);
+  note(s.guild, `${s.guild.name} was founded.`); s.league.listed = false;   // online it goes on the public list as well
   // The people around you right now hear about it first; friends and party follow.
   for (const who of [...s.party, ...s.town.tavern, ...s.town.square].slice(0, 4)) apply(s, who, s.party.includes(who) ? 'your party' : 'town');
   return true;

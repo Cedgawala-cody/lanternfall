@@ -32,7 +32,7 @@ export default {
     const preview = h('div'), emblems = h('div.row');
     const drawCrest = () => { preview.replaceChildren(crest({ emblem, color: color.value }, 128)); emblems.replaceChildren(...EMBLEMS.map((e) => h('button.pickart', { type: 'button', 'aria-label': e, 'aria-pressed': String(e === emblem), onclick: () => { emblem = e; drawCrest(); } }, crest({ emblem: e, color: color.value }, 44)))); };
     drawCrest();
-    const start = h('section.cols.foundg', {}, preview, h('div', {}, h('h2', {}, 'Found your own guild'), h('p.dim', { style: { margin: '6px 0 16px' } }, 'People you meet in town and on the stairs will hear about it and ask to join. They are all characters in the game, not real players. You decide who gets in.'),
+    const start = h('section.cols.foundg', {}, preview, h('div', {}, h('h2', {}, 'Found your own guild'), h('p.dim', { style: { margin: '6px 0 16px' } }, 'People you meet in town and on the stairs will hear about it and ask to join. They are characters in the game. When you play online your guild also goes on the list of guilds, so real players can join you.'),
       h('div.row', {}, h('label.row', {}, 'Name', nm), btn('Another idea', () => { nm.value = guildName(); }), h('label.row', {}, 'Motto', motto), h('label.row', {}, 'Colour', color)), h('div', { style: { margin: '14px 0' } }, emblems),
       h('button.btn.go', { type: 'button', onclick: () => { if (G.found(g.s, { name: nm.value, motto: motto.value, color: color.value, emblem })) { g.chimes.play('prestige'); g.toast(`${g.s.guild.name} is open`); save(); } } }, 'Found the guild')));
 
@@ -55,7 +55,7 @@ export default {
     const evSect = h('section.sect', {}, h('h2', {}, 'Events'), h('div.well', {}, h('div.row.gap', {}, kind, evName, len, h('label.check', {}, rep, 'Repeat')), crew, h('div.row.spread', {}, oddsText, go)), evNow);
     const memSect = h('section.sect', {}, memHead, memNone, mems), logSect = h('section.sect', {}, h('h2', {}, 'Guild log'), log);
     const hall = h('div', {}, h('section.guildhead', {}, head, h('div', {}, level, perks)), navBox, houseBox, warBox, appSect, memSect, evSect, logSect);
-    const realBox = h('div'), real = mountClans(realBox, g), ownHead = h('p.dim', { style: { margin: '12px 0' } }, 'Your own band of imaginary adventurers. They earn gold, go on raids and fight guild wars for you.'), sides = subnav([['real', 'Guilds of players', [realBox]], ['own', 'My adventurers', [ownHead, start, hall]]], () => view?.update()); root.append(sides.el, realBox, ownHead, start, hall);
+    const realBox = h('div'), real = mountClans(realBox, g), ownHead = h('p.dim', { style: { margin: '12px 0' } }, 'Your own band of imaginary adventurers. They earn gold, go on raids and fight guild wars for you. Real players who join you are under Guilds of players.'), sides = subnav([['real', 'Guilds of players', [realBox]], ['own', 'My adventurers', [ownHead, start, hall]]], () => view?.update()); root.append(sides.el, realBox, ownHead, start, hall);
 
     /* ---------- Interview ---------- */
     function interview(a) {
