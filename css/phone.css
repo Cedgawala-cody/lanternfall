@@ -1,0 +1,41 @@
+/* phone.css - phones and narrow windows. The battle fills the screen; pages slide up over its lower half.
+   body.phone is set by js/ui/phone.js, so the pop-out window and taskbar strip are never touched. */
+body.phone { --bar: 60px; --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px); height: 100dvh; min-height: 0; overflow: hidden; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+body.phone button, body.phone .tab { touch-action: manipulation; }
+body.phone #full { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+body.phone #topbar { flex: none; height: auto; min-height: 46px; flex-wrap: nowrap; gap: 8px; padding: calc(5px + var(--safe-t)) 8px 5px 10px; position: relative; z-index: 45; }
+body.phone .brand { display: none; }
+body.phone .purse { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; gap: 12px; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); padding-right: 24px; } body.phone .purse::-webkit-scrollbar { display: none; } body.phone .coin { flex: none; }
+body.phone .topright { flex: none; flex-wrap: nowrap; margin-left: 0; gap: 6px; } body.phone .topright > .btn, body.phone .menubtn { padding-left: 9px; padding-right: 9px; }
+body.phone .menubox { position: fixed; left: auto; right: 8px; top: calc(50px + var(--safe-t)); grid-template-columns: repeat(2, minmax(0, 150px)); max-height: calc(100dvh - 130px); overflow-y: auto; } body.phone .menuitem.desk { display: none; }
+
+body.phone #shell { flex: 1; min-height: 0; height: auto; display: flex; flex-direction: column; padding: 0 0 calc(var(--bar) + var(--safe-b)); overflow: hidden; background: #0c0a1a; }
+body.phone #stage { width: 100%; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border: 0; justify-self: auto; }
+body.phone #stage > #arena-scene.scene { flex: 1 1 0; height: auto; min-height: 0; }
+body.phone.focus #arena-scene { --wing: 0px; clip-path: none; overflow: hidden; }
+body.phone #hud, body.phone .kit { flex: none; } body.phone .rounds { gap: 7px; }
+body.phone:not(.focus) #hud, body.phone:not(.focus) .kit, body.phone:not(.focus) .meeting { display: none; }   /* the battle keeps its place above an open page */
+
+body.phone #side { flex: 0 0 62%; min-height: 0; display: flex; flex-direction: column; animation: sheet .2s ease-out; box-shadow: 0 -3px 0 var(--accent); z-index: 5; background: var(--night); } body.phone.focus #side { display: none; }
+@keyframes sheet { from { translate: 0 40%; opacity: .4; } }
+body.phone #subtabs { flex: none; flex-wrap: nowrap; overflow-x: auto; padding: 6px 6px 0; scrollbar-width: none; } body.phone #subtabs::-webkit-scrollbar { display: none; } body.phone .subtab { flex: none; }
+body.phone .hidepage { position: sticky; right: 0; flex: none; box-shadow: -10px 0 10px var(--night); }
+body.phone #panel { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 10px 10px 20px; -webkit-overflow-scrolling: touch; }
+body.phone #tabs { height: calc(var(--bar) + var(--safe-b)); padding: 0 4px var(--safe-b); z-index: 46; }
+
+body.phone #toasts { left: 8px; right: 8px; bottom: auto; top: calc(54px + var(--safe-t)); max-width: none; pointer-events: none; z-index: 40; } body.phone #toasts > :nth-last-child(n+2) { display: none; } body.phone #toasts > * { font-size: 13px; line-height: 1.3; padding: 6px 10px; opacity: .94; }
+body.phone #admin { padding-top: var(--safe-t); padding-bottom: var(--safe-b); }
+body.phone input, body.phone select, body.phone textarea { font-size: 16px; }   /* smaller text makes iPhones zoom in */
+@media (max-height: 640px) { body.phone #side { flex-basis: 70%; } }
+body.phone .meeting { gap: 8px; padding: 5px 10px; } body.phone .meeting > img { width: 38px; } body.phone .meeting > div { font-size: 13px; line-height: 1.25; min-width: 0; } body.phone .meeting .small, body.phone .meeting span.dim { display: none; } body.phone .meeting .btn { padding-left: 10px; padding-right: 10px; }
+body.phone .hidepage { font-size: 0; padding: 4px 10px; gap: 0; } body.phone .hidepage i { font-size: 26px; } body.phone #subtabs { scroll-padding: 0 52px 0 8px; }
+body.phone #stage > #arena-scene.scene { min-height: 34dvh; }
+body.phone:not(.focus) #stage > #arena-scene.scene { min-height: 0; } body.phone #stage { justify-content: flex-start; }
+/* Short phones: the battle matters more than the numbers under it. */
+@media (max-height: 760px) { body.phone #hud .teal, body.phone #hud .violet { display: none; } body.phone .kit .buffs, body.phone .kit details { display: none; } body.phone .rounds { flex-wrap: nowrap; justify-content: center; gap: 5px; } body.phone .rounds .skills, body.phone .rounds .mates { gap: 5px; flex-wrap: nowrap; } body.phone .kit:not(.compact) .skill, body.phone .round { width: min(42px, 10.6vw); height: min(42px, 10.6vw); } body.phone .kit:not(.compact) .skill .ic, body.phone .round .face { width: 34px; height: 34px; } body.phone:not(.focus) .stagedots, body.phone:not(.focus) .pips { display: none; } body.phone:not(.focus) #arena-scene .boss-timer { top: 4px; } }
+body.phone #panel { overflow-x: auto; }
+
+/* ================= Signing in ================= */
+.gate { position: fixed; inset: 0; z-index: 80; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; background: radial-gradient(circle at 50% 32%, #3a2f52, #12142e 62%); } .gate img { image-rendering: pixelated; width: 144px; height: 144px; } .gate h1 { font: 400 54px/1 var(--display); margin: 0; } .gate .btn { font-size: 22px; padding: 12px 26px; margin-top: 8px; } .gate p { max-width: 380px; margin: 0; } .gatenote { min-height: 22px; color: var(--gold); }
+.twosaves { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .twosaves .well { padding: 12px; } @media (max-width: 480px) { .twosaves { grid-template-columns: 1fr; } } .pid { user-select: all; font-family: monospace; word-break: break-all; }
+@media (max-height: 760px) { body.phone .kit:not(.compact) { min-height: 0; padding: 5px 8px 8px; } }

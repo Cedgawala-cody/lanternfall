@@ -1,0 +1,84 @@
+/* animations.css - combat feel. Each one-shot has -a and -b twins: swapping the
+   class restarts the animation without forcing the browser to re-layout. */
+.layer:not(.sky) { will-change: transform; }
+.moving .layer { transition: transform .7s linear; }
+
+/* idle and walking */
+.actor img { animation: idle 1.6s steps(2) infinite; }
+.moving .hero-actor > img { animation: walk .34s steps(3) infinite; }
+.moving .comp img { animation: walk-flip .4s steps(3) infinite; }
+.comp img { animation: idle-flip 1.4s steps(2) infinite; }
+@keyframes idle { 50% { transform: scaleY(.965); } }
+@keyframes idle-flip { from, to { transform: scaleX(-1); } 50% { transform: scale(-1, .96); } }
+@keyframes walk { 50% { transform: translateY(-7%) rotate(2deg); } }
+@keyframes walk-flip { from, to { transform: scaleX(-1); } 50% { transform: scaleX(-1) translateY(-9%); } }
+
+/* attacks: the wrapper moves, the picture keeps its idle */
+.lunge-a { animation: lunge-a .24s ease-out; } .lunge-b { animation: lunge-b .24s ease-out; }
+@keyframes lunge-a { 35% { transform: translateX(calc(22px * var(--u))) rotate(5deg); } }
+@keyframes lunge-b { 35% { transform: translateX(calc(22px * var(--u))) rotate(5deg); } }
+.bite-a { animation: bite-a .3s ease-out; } .bite-b { animation: bite-b .3s ease-out; }
+@keyframes bite-a { 35% { transform: translateX(calc(-16px * var(--u))); } }
+@keyframes bite-b { 35% { transform: translateX(calc(-16px * var(--u))); } }
+
+/* hit flash */
+.flash-a img { animation: flash-a .16s; } .flash-b img { animation: flash-b .16s; }
+@keyframes flash-a { from { filter: brightness(2.6) saturate(.4); transform: translateX(6%) scale(1.05, .95); } }
+@keyframes flash-b { from { filter: brightness(2.6) saturate(.4); transform: translateX(6%) scale(1.05, .95); } }
+
+.enter { animation: enter .3s ease-out; }
+@keyframes enter { from { transform: translateX(90px); opacity: 0; } }
+.dying { animation: dying .32s forwards; }
+@keyframes dying { 30% { transform: translate(14px, -10px) rotate(12deg); } to { transform: translate(30px, 8px) rotate(50deg) scale(.6); opacity: 0; } }
+.fallen { animation: fallen .5s forwards; }
+@keyframes fallen { to { transform: rotate(-86deg) translate(-6px, 8px); filter: grayscale(.8) brightness(.7); } }
+
+.float-a { animation: float-a .75s ease-out; } .float-b { animation: float-b .75s ease-out; }
+@keyframes float-a { from { opacity: 1; transform: translateY(0) scale(1.25); } 20% { transform: translateY(-12px) scale(1); } 70% { opacity: 1; } to { opacity: 0; transform: translateY(-46px); } }
+@keyframes float-b { from { opacity: 1; transform: translateY(0) scale(1.25); } 20% { transform: translateY(-12px) scale(1); } 70% { opacity: 1; } to { opacity: 0; transform: translateY(-46px); } }
+
+.pop-a { animation: pop-a 1.3s ease-out; } .pop-b { animation: pop-b 1.3s ease-out; }
+@keyframes pop-a { from { opacity: 1; transform: translateY(0) scale(.5); } 30% { transform: translateY(-52px) scale(1.1); } 45% { transform: translateY(-40px); } 80% { opacity: 1; transform: translateY(-40px); } to { opacity: 0; transform: translateY(-60px); } }
+@keyframes pop-b { from { opacity: 1; transform: translateY(0) scale(.5); } 30% { transform: translateY(-52px) scale(1.1); } 45% { transform: translateY(-40px); } 80% { opacity: 1; transform: translateY(-40px); } to { opacity: 0; transform: translateY(-60px); } }
+
+/* biome change: a lantern-wide wipe */
+.scene::after { content: ''; position: absolute; inset: 0; z-index: 7; background: var(--ink); opacity: 0; pointer-events: none; }
+.scene.shift::after { animation: shift .9s ease-out; }
+@keyframes shift { from { opacity: 1; } }
+
+.deal { animation: deal .35s backwards ease-out; animation-delay: calc(var(--i) * 70ms); }
+@keyframes deal { from { opacity: 0; transform: translateY(24px) scale(.7); } }
+.toast { animation: toast .2s ease-out; }
+@keyframes toast { from { opacity: 0; transform: translateX(24px); } }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+.calm *, .calm *::before, .calm *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+
+/* ---------- Peak finery: the higher the grade, rarity or depth, the richer it looks ----------
+   1 gilded, 2 molten, 3 prismatic, 4 celestial. steps() keeps the repaint rate low. */
+.lux { background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent !important; -webkit-text-fill-color: transparent; animation: sheen 4s steps(24) infinite; text-shadow: none !important; }
+.lux1 { background-image: linear-gradient(100deg, #e8a02e 0 35%, #fff6d0 50%, #e8a02e 65% 100%); filter: drop-shadow(0 1px 0 #5a3408); }
+.lux2 { background-image: linear-gradient(100deg, #ff4d4d, #ffb04d, #fff2b0, #ff7a3d, #ff4d8a, #ff4d4d); filter: drop-shadow(0 1px 0 #4a0f1a) drop-shadow(0 0 5px #ff6b3daa); }
+.lux3 { background-image: linear-gradient(100deg, #ff7ad0, #c79bff, #7ac8ff, #8affc9, #ffe98a, #ff7ad0); filter: drop-shadow(0 1px 0 #2a1050) drop-shadow(0 0 7px #c79bffbb); }
+.lux4 { background-image: linear-gradient(100deg, #ffffff, #8af5ff, #ffffff, #ffb8f5, #ffffff, #fff2a0, #ffffff); filter: drop-shadow(0 1px 0 #1a2a60) drop-shadow(0 0 4px #ffffff) drop-shadow(0 0 11px #7ad8ff); animation-duration: 2.6s; }
+@keyframes sheen { from { background-position: 150% 0; } to { background-position: -150% 0; } }
+
+/* item tiles */
+.tile[data-shine="1"], .tile[data-shine="2"], .tile[data-shine="3"], .tile[data-shine="4"] { overflow: hidden; }
+.tile[data-shine]:not([data-shine="0"])::before { content: ''; position: absolute; inset: 2px; background: linear-gradient(115deg, transparent 40%, #ffffff66 50%, transparent 60%) 0 0 / 300% 100%; animation: sheen 3.6s steps(20) infinite; pointer-events: none; }
+.tile[data-shine="2"] { background: radial-gradient(circle, color-mix(in srgb, var(--c), transparent 35%), var(--ink) 72%); }
+.tile[data-shine="3"], .tile[data-shine="4"] { box-shadow: 0 0 10px var(--c); background: linear-gradient(var(--ink), var(--ink)) padding-box, conic-gradient(#ff7ad0, #c79bff, #7ac8ff, #8affc9, #ffe98a, #ff7ad0) border-box; border: 3px solid transparent; }
+.tile[data-shine="4"] { background: radial-gradient(circle, #ffffff55, var(--ink) 70%) padding-box, conic-gradient(#fff, #8af5ff, #fff, #ffb8f5, #fff) border-box; box-shadow: 0 0 16px #bff6ff; }
+
+/* the hero glows and sheds sparks as the average gear grade climbs */
+.motes { position: absolute; inset: -20% -10% 0; pointer-events: none; z-index: 2; } .motes i { display: none; }
+.hero-actor[data-tier="1"]::before { background: radial-gradient(circle closest-side, #ffd98a88, #ffd98a2c 38%, transparent 100%); }
+.hero-actor[data-tier="2"]::before { background: radial-gradient(circle closest-side, #ff9a4d99, #ff5c3d33 40%, transparent 100%); }
+.hero-actor[data-tier="3"]::before { background: radial-gradient(circle closest-side, #d9a8ffaa, #7ac8ff44 40%, transparent 100%); }
+.hero-actor[data-tier="4"]::before { background: radial-gradient(circle closest-side, #ffffffcc, #8af5ff66 34%, #ffb8f533 52%, transparent 100%); }
+.hero-actor[data-tier="2"] .motes i, .hero-actor[data-tier="3"] .motes i, .hero-actor[data-tier="4"] .motes i { display: block; position: absolute; bottom: 0; left: calc(var(--n) * 15%); width: calc(1.4px * var(--u)); height: calc(1.4px * var(--u)); background: #ffb04d; animation: mote 1.8s steps(14) infinite; animation-delay: calc(var(--n) * -.41s); }
+.hero-actor[data-tier="3"] .motes i { background: #d9b8ff; } .hero-actor[data-tier="4"] .motes i { background: #ffffff; box-shadow: 0 0 6px #8af5ff; }
+@keyframes mote { from { transform: translateY(0); opacity: 1; } to { transform: translateY(calc(-34px * var(--u))); opacity: 0; } }
+.foe.aura::before { content: ''; position: absolute; inset: -30%; background: radial-gradient(closest-side, color-mix(in srgb, var(--c), transparent 40%), transparent); animation: breathe 1.6s steps(8) infinite alternate; }
+.foe.aura img { position: relative; } @keyframes breathe { from { opacity: .45; } }
+.scene:has(.foe.calamity:not([hidden]))::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(#2a0618cc, transparent 60%); }

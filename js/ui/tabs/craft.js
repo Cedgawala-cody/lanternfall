@@ -1,0 +1,19 @@
+/* craft.js - gathering and the workshop. */
+import { h, icon } from '../dom.js';
+import { page, btn } from '../page.js';
+import { fmt } from '../../core/bignum.js';
+import * as C from '../../features/craft.js';
+
+export default {
+  id: 'craft', label: 'Workshop', icon: 'hammer',
+  mount(root, g) {
+    const view = page(root, g, { stamp: () => JSON.stringify([g.s.craft.focus, g.s.craft.made, C.hands(g.s), C.JOB_KEYS.map((k) => C.jobLevel(g.s.craft.job[k])), g.s.auto.on, g.s.auto.craft]), draw: ({ t, can, fill }) => {
+      const { s } = g, crew = C.crew(s);
+      return [g.s.auto.on && g.s.auto.craft && h('p.autonote', {}, icon('auto', 18), 'Autopilot makes things whenever materials pile up.'),
+        h('div.headrow', {}, h('div', {}, h('h2', {}, `${C.hands(s)} pairs of hands`), h('p.dim.small', {}, 'You, your party, some friends and some of your guild gather all the time, also while you are away. Pick a job to send most of them there.')), s.craft.focus && btn('Share the work evenly', () => { s.craft.focus = ''; g.changed(); view.update(); }, '.slim')),
+        h('div.jobs', {}, C.JOB_KEYS.map((k) => { const lv = C.jobLevel(s.craft.job[k]); return h('button.job', { type: 'button', 'aria-pressed': String(s.craft.focus === k), onclick: () => { s.craft.focus = s.craft.focus === k ? '' : k; g.changed(); view.update(); } }, icon(k, 56), h('b', {}, C.JOBS[k].name), h('span.count', {}, t(() => fmt(Math.floor(s.craft.mat[k])))), h('span.small', {}, C.JOBS[k].mat), h('span.small.dim', {}, `${crew[k]} working, ${C.rate(s, k, crew[k]).toFixed(1)} a minute`), fill(() => (s.craft.job[k] - C.jobXpAt(lv)) / (C.jobXpAt(lv + 1) - C.jobXpAt(lv)), '#8ee08a', () => `Level ${lv}`)); })),
+        h('section.sect', {}, h('h2', {}, 'Make something'), h('p.dim', {}, 'The more often you make a thing, the better it turns out, and the more it takes.'), h('div.recipes', {}, C.RECIPE_KEYS.map((k) => { const R = C.RECIPES[k], cost = C.costOf(s, k); return h('div.recipe', {}, icon(R.icon, 48), h('div', {}, h('b', {}, R.name), h('p.small', {}, R.text), h('div.row.small', {}, Object.entries(cost).map(([m, n]) => h('span.coin', { title: C.JOBS[m].mat }, icon(m, 16), n)), h('span.dim', {}, `skill ${C.madeLevel(s, k)}`))), can(btn('Make', () => { const r = C.craft(g.sim, k); if (r) { g.chimes.play('forge'); g.toast(r); g.gear(true); view.update(); } }, '.go.slim'), () => C.canCraft(s, k))); })))];
+    } });
+    return view;
+  },
+};

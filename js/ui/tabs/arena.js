@@ -1,0 +1,67 @@
+/* arena.js - floor controls, hero numbers and the combat log. */
+import { h, text, show, disable, keyed } from '../dom.js';
+import { fmt, pct, duration } from '../../core/bignum.js';
+import { ELEMENTS, AFFIXES, HERO } from '../../config/balance.js';
+import { biomeOf } from '../../engine/sim.js';
+import { gradeOf } from '../../engine/items.js';
+import { bossFor, nextBossFloor, TRAITS } from '../../config/bosses.js';
+import { elementMult } from '../../engine/stats.js';
+
+const KEYED = ['elem', 'boss', 'comp', 'gold', 'xp', 'luck'];
+
+export default {
+  id: 'arena', label: 'Arena', icon: 'sword',
+  mount(root, g) {
+    const status = h('p'), foe = h('p.dim'), ahead = h('p.dim');
+    const go = (d) => () => { g.s.retry = null; g.s.autoAdvance = false; auto.checked = false; g.sim.goTo(g.s.floor + d); g.changed(); };
+    const back10 = h('button.btn.slim', { type: 'button', onclick: go(-10) }, '\u221210'), back = h('button.btn.slim', { type: 'button', onclick: go(-1) }, '\u22121');
+    const fwd = h('button.btn.slim', { type: 'button', onclick: go(1) }, '+1'), deepest = h('button.btn.slim', { type: 'button', onclick: () => { g.sim.goTo(g.s.runBest); g.changed(); } }, 'Deepest');
+    const auto = h('input', { type: 'checkbox', checked: g.s.autoAdvance, onchange: () => { g.s.autoAdvance = auto.checked; if (!auto.checked) g.s.retry = null; g.changed(); } });
+    const retry = h('button.btn.go.wide', { type: 'button', onclick: () => { g.sim.retryNow(); g.changed(); } }, 'Try again now');
+
+    const rows = {}, stats = h('dl.kv');
+    const add = (k, label) => { rows[k] = h('dd'); stats.append(h('dt', {}, label), rows[k]); };
+    add('atk', 'Attack'); add('hp', 'Life'); add('def', 'Defense'); add('aspd', 'Attacks per second'); add('crit', 'Crit chance'); add('critDmg', 'Crit damage'); add('regen', 'Life per second');
+    for (const k of KEYED) add(k, AFFIXES[k].name);
+
+    const totals = {}, life = h('dl.kv');
+    for (const [k, label] of [['best', 'Deepest floor'], ['kills', 'Enemies defeated'], ['hit', 'Biggest hit'], ['grade', 'Best gear grade found'], ['time', 'Time fighting']]) { totals[k] = h('dd'); life.append(h('dt', {}, label), totals[k]); }
+    const log = h('ol.log'), empty = h('p.dim', {}, 'Notable finds, bosses and defeats will be listed here.');
+
+    root.append(h('div.cols.c3', {},
+      h('div', {},
+        h('section.sect', {}, h('h2', {}, 'Where to fight'), status, foe, ahead,
+          h('div.stepper', {}, back10, back, fwd, deepest), retry,
+          h('label.check', {}, auto, h('span', {}, 'Keep pushing deeper', h('br'), h('span.dim.small', {}, 'After a defeat, farm one floor up and retry automatically.')))),
+        h('section.sect', {}, h('h2', {}, 'So far'), life)),
+      h('section.sect', {}, h('h2', {}, 'Hero'), stats),
+      h('section.sect', {}, h('h2', {}, 'Log'), empty, log)));
+
+    let top = null;
+    return {
+      update() {
+        const { s, sim } = g, st = sim.st, r = s.retry, e = sim.enemy, el = ELEMENTS[biomeOf(s.floor).el];
+        auto.checked = s.autoAdvance;
+        text(status, s.paused ? 'Paused. Nothing happens until you resume.'
+          : r && s.autoAdvance ? `Farming floor ${s.floor}. Next try at floor ${r.floor} in ${duration(Math.max(0, r.at - s.stats.playTime))}, or sooner if you get stronger.`
+          : s.autoAdvance ? `Pushing past floor ${s.floor}.` : `Farming floor ${s.floor}. Bosses are skipped.`);
+        const m = e ? elementMult(st.weaponEl, e.el) : 1;
+        text(foe, e ? `${e.name}, ${ELEMENTS[e.el].name}. ${m > 1 ? 'Your weapon is strong against it.' : m < 1 ? 'Your weapon is weak against it.' : 'No elemental advantage.'}` : `Mostly ${el.name} enemies here.`);
+        const nf = nextBossFloor(s.floor), nb = bossFor(nf);
+        text(ahead, `Floor ${nf}: ${nb.name}${nb.traits.length ? `. ${nb.traits.map((t) => `${TRAITS[t].name}: ${TRAITS[t].text}`).join('. ')}` : ''}.`);
+        show(back10, s.floor > 10); show(back, s.floor > 1); show(fwd, s.floor < s.runBest); show(deepest, s.floor < s.runBest);
+        show(retry, r && s.autoAdvance);
+        text(rows.atk, fmt(st.atk)); text(rows.hp, fmt(st.hp)); text(rows.def, fmt(st.def));
+        text(rows.aspd, st.aspd.toFixed(2) + (st.aspd >= HERO.maxAspd ? ' (max)' : ''));
+        text(rows.crit, pct(st.crit)); text(rows.critDmg, '+' + pct(st.critDmg)); text(rows.regen, pct(st.regen));
+        for (const k of KEYED) text(rows[k], '+' + pct(st.pools[k]));
+        text(totals.best, s.bestFloor); text(totals.kills, fmt(s.stats.kills)); text(totals.hit, fmt(s.stats.bestHit)); const bg = gradeOf(s.stats.bestGrade); text(totals.grade, s.stats.items ? bg.text : 'None yet'); totals.grade.style.color = s.stats.items ? bg.color : ''; text(totals.time, duration(s.stats.playTime));
+        if (s.log[0] !== top) {
+          top = s.log[0];
+          show(empty, !top);
+          keyed(log, s.log, (l) => l, (l) => h('li', {}, h('time', {}, new Date(l.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })), h('span', { style: { color: l.c || 'inherit' } }, l.t)));
+        }
+      },
+    };
+  },
+};

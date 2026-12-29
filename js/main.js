@@ -1,0 +1,220 @@
+/* main.js - boots the game and connects engine, storage and interface. */
+import { Bus } from './core/events.js';
+import { SaveManager } from './core/storage.js';
+import { newState } from './core/state.js';
+import { setNotation } from './core/bignum.js';
+import { Chimes } from './core/audio.js';
+import { Music } from './core/music.js';
+import { biomeOf } from './engine/sim.js';
+import { petInfo } from './features/pets.js';
+import { raidReport } from './ui/tabs/house.js';
+import { listen } from './ui/admin.js';
+import { TITLE_KEYS, rankOf, titleOf, bossTitles, findTitle, FOUND } from './config/titles.js';
+import { person, line } from './config/people.js';
+import { visit, leave } from './engine/town.js';
+import { Library } from './engine/library.js';
+import { art } from './engine/art.js';
+import { Sim } from './engine/sim.js';
+import { Renderer } from './ui/renderer.js';
+import { Q, setQuality, dressPage } from './ui/quality.js';
+import { createBlack } from './ui/black.js';
+import { enter, follow } from './online/cloud.js';
+import { setupPhone, isPhone } from './ui/phone.js';
+import { Taskbar } from './ui/taskbar.js';
+import { toast, dialog, awaySummary } from './ui/overlay.js';
+
+const AWAY_DIALOG = 60;               // seconds away before the welcome-back summary appears
+
+class Game {
+  constructor(state) {
+    this.s = state;
+    this.bus = new Bus();
+    this.sim = new Sim(state, this.bus);
+    this.chimes = new Chimes(() => this.s.settings);
+    this.music = new Music(() => ({ id: this.s.place ? `${this.s.place}${this.s.town.city}` : biomeOf(this.s.floor).id, calm: !!this.s.place, boss: !!this.sim.enemy?.boss }), () => this.s.settings);
+    this.library = art.library = new Library(() => this.s.settings);
+    this.sim.wanderer = (elite, rng) => this.library.wanderer(elite, rng);
+    this.cheat = { speed: 1 };
+    this.toast = toast;
+    this.last = Date.now(); this.lastForge = 0; this.lastTitle = 0; this.lastFrame = 0;
+  }
+  /** Something worth saving happened. important = write now instead of at the next autosave. */
+  changed(important = false) { important ? this.save.soon() : this.save.touch(); }
+  /** Worn gear, relics or companions changed. */
+  gear(important = false) { this.sim.dirty.inventory = true; this.bus.emit('gear'); this.changed(important); }
+
+  applySettings() {
+    setNotation(this.s.settings.notation); this.music.sync();
+    setQuality(this.s.settings.quality); dressPage(document.body, this.s.settings);
+    if (this.taskbar?.win) dressPage(this.taskbar.win.document.body, this.s.settings);
+    if (this.renderer) { this.renderer.scene.redraw(); this.taskbar.scene.redraw(); }
+  }
+
+  /** Go to a place in town, or back to the stairs with null. */
+  travel(place) {
+    if (this.sim.duel || this.sim.raid || this.sim.trial) return;
+    if (place) visit(this.s, place); else leave(this.s);
+    this.sim.recompute(); this.sim.heroHp = this.sim.st.hp;
+    if (!place) this.sim.travel(0.5);
+    this.bus.emit('place', place); this.changed(true);
+  }
+
+  /** One heartbeat. Real elapsed time comes from the clock, never from the timer. */
+  beat() {
+    if (this.stopped) return;
+    const now = Date.now(), dt = Math.max(0, (now - this.last) / 1000);
+    this.last = now;
+    const away = this.sim.advance(dt < 1.5 ? dt * this.cheat.speed : dt);
+    if (away) {                                     // the computer slept, or the tab was frozen
+      if (away.seconds >= AWAY_DIALOG) this.welcome(away);
+      this.renderer.scene.refresh(); this.taskbar.scene.refresh();
+      this.changed(true);
+    }
+    this.s.lastSeen = now;
+    if (now - this.lastForge > 2000) { this.lastForge = now; this.sim.chores(); if (this.renderer.visible) this.newTitles(); }   // titles earned in a hidden tab are announced when you look
+    if (this.renderer.visible && now - this.lastFrame >= Q.frame - 5) { this.lastFrame = now; this.renderer.frame(performance.now()); }
+    if (now - this.lastTitle >= 1000) { this.lastTitle = now; this.taskbar.title(); }
+  }
+  /** Remember ranks as they are earned, and say so. */
+  newTitles() {
+    const dropped = bossTitles(this.s);
+    if (dropped.length) { this.chimes.play('legendary'); this.toast(dropped.length > 1 ? `${dropped.length} one-of-a-kind titles found, among them \u201c${dropped[0].text}\u201d` : `A boss left behind a title: ${dropped[0].text}`, { color: dropped[0].color, ms: 8000 }); this.changed(true); }
+    const seen = this.s.title.seen, fresh = TITLE_KEYS.filter((id) => rankOf(this.s, id) > (seen[id] || 0));
+    if (!fresh.length) return;
+    for (const id of fresh) seen[id] = rankOf(this.s, id);
+    const t = titleOf(this.s, fresh[0], seen[fresh[0]]);
+    this.toast(fresh.length > 1 ? `${fresh.length} new titles earned. See them under Titles.` : `New title: ${t.text}`, { color: t.color, ms: 7000 }); this.changed(true);
+  }
+  welcome(r) {
+    if (this.dark) return;
+    this.away?.closeNow();
+    this.away = dialog('Welcome back', awaySummary(r), [{ label: 'Carry on', kind: 'go' }]);
+  }
+
+  startHeart() {
+    try {
+      this.worker = new Worker(new URL('./engine/worker.js', import.meta.url));
+      this.worker.onmessage = () => this.beat();
+      this.worker.onerror = () => this.fallbackHeart();
+    } catch { this.fallbackHeart(); }
+    this.beatRate();
+  }
+  fallbackHeart() { this.worker = null; clearInterval(this.heart); this.heart = setInterval(() => this.beat(), 100); }
+  /** Quick beats when someone is watching, one a second when nobody is. */
+  beatRate() { this.worker?.postMessage(this.dark || (document.hidden && !this.taskbar.popped) ? 1000 : Math.max(50, Math.min(Q.frame, 100))); }
+
+  importState(state) {
+    this.save.keepBackup();
+    state.lastSeen = Date.now(); this.last = Date.now();
+    this.s = state; this.sim.restart(state);
+    this.applySettings(); this.taskbar.applyDock();
+    this.renderer.accent(); this.renderer.scene.refresh(); this.taskbar.scene.refresh();
+    this.renderer.open(this.renderer.current, true); this.renderer.focus(isPhone() || state.settings.focus);
+    this.changed(true);
+  }
+  async hardReset() { try { await this.cloud?.erase?.(); } catch { this.toast('Could not reach your online save. Nothing was erased.'); return; } this.stopped = true; this.music.stop(); await this.save.wipe(); location.reload(); }
+
+  /** Another tab opened the game: save, let go, and offer to take over again. */
+  yieldTo() {
+    if (this.stopped) return;
+    this.save.save(true); this.save.stop(); this.stopped = true;
+    this.worker?.postMessage(0); clearInterval(this.heart); this.music.stop(); this.taskbar.closePop();
+    dialog('Playing in another tab', 'Only one tab can run the game at a time, so your save stays safe.', [{ label: 'Play here instead', kind: 'go', run: () => { location.reload(); return false; } }], { locked: true });
+  }
+}
+
+async function boot() {
+  // Ask any tab that is already playing to save and step aside, then load.
+  const channel = 'BroadcastChannel' in window ? new BroadcastChannel('lanternfall') : null;
+  const me = Math.random();
+  channel?.postMessage(me);
+  await new Promise((r) => setTimeout(r, channel ? 120 : 0));
+
+  let game;
+  const save = new SaveManager(() => game.s, (st) => game?.renderer?.saveStatus(st));
+  const link = await enter(save);
+  const loaded = await save.load();
+  if (loaded.blocked) {
+    const b = document.getElementById('boot');
+    b.hidden = false; b.textContent = `${loaded.blocked}. Your save has not been changed. Update the game files, then reload.`;
+    return;
+  }
+  game = new Game(loaded.state || newState());
+  game.save = save;
+  game.applySettings();
+
+  // Offline progress, before anything is drawn.
+  const gap = loaded.state ? (Date.now() - Math.max(loaded.savedAt, loaded.state.lastSeen)) / 1000 : 0;
+  let summary = null;
+  if (gap > 2 && !game.s.paused) summary = game.sim.fastForward(gap);
+  game.last = Date.now();
+
+  game.taskbar = new Taskbar(game);
+  game.renderer = new Renderer(game);
+  game.renderer.layoutChanged();
+  game.black = createBlack(game); setupPhone(game);
+  connectFeedback(game);
+  game.startHeart();
+  game.library.start();
+  save.start(); save.touch();
+
+  if (loaded.savedAt) game.renderer.saveStatus({ kind: loaded.restored ? 'restored' : 'saved', at: loaded.savedAt });
+  if (loaded.warning) toast(loaded.warning, { color: 'var(--bad)', ms: 12000 });
+  if (summary && summary.seconds >= AWAY_DIALOG) game.welcome(summary);
+  // Browsers only allow sound after a first click or key press.
+  for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => game.music.sync(), { once: true });
+
+  // Hidden and visible again: combat kept running, so just say what happened.
+  let left = null;
+  document.addEventListener('visibilitychange', () => {
+    if (game.stopped) return;
+    if (document.hidden) left = { at: Date.now(), ...game.sim.snapshot() };
+    else {
+      game.beat();
+      if (left && Date.now() - left.at > AWAY_DIALOG * 1000 && !document.querySelector('dialog[open]')) {
+        const now = game.sim.snapshot(), floors = now.best - left.best;
+        toast(`While you were in other tabs: ${now.kills - left.kills} enemies defeated${floors > 0 ? `, ${floors} floors deeper` : ''}, ${now.items - left.items} items found.`, { ms: 9000 });
+      }
+    }
+    game.beatRate(); game.renderer.layoutChanged();
+  });
+  addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+  if (channel) channel.onmessage = (e) => { if (e.data !== me) game.yieldTo(); };
+  follow(game, link);
+  if (!link?.api || link.owner) listen(game);          // online, the hidden tools are for the owners only
+  window.lanternfall = game;          // handy in the browser console
+}
+
+function connectFeedback(g) {
+  g.bus.on('raid', () => g.chimes.play('boss'));
+  g.bus.on('raidEnd', (r) => { if (!r) return; if (r.won && Math.random() < FOUND.raidChance) r.title = findTitle(g.s); g.chimes.play(r.won ? 'prestige' : 'fail'); if (g.renderer.fullOn && !document.querySelector('dialog[open]')) raidReport(g, r); else g.toast(`${r.won ? 'Raid won' : 'Raid lost'}: ${r.boss}`, { ms: 8000 }); g.changed(true); });
+  g.bus.on('trial', () => g.chimes.play('boss'));
+  g.bus.on('trialEnd', (r) => { if (!r) return; g.chimes.play(r.won ? 'legendary' : 'fail'); g.toast(r.kind === 'tower' ? (r.won ? `Tower floor ${r.floor} cleared: +${r.got.gems} gems${r.got.comets ? ', a Comet Ticket' : ''}${r.got.egg ? ', an egg' : ''}` : `Tower floor ${r.floor} held. Come back stronger.`) : r.result.won ? `${r.name} is beaten! +${r.result.won.gems} gems, 2 Comet Tickets and an egg` : `You took ${(r.result.dealt * 100).toFixed(1)}% off ${r.name}`, { ms: 7000 }); g.changed(true); });
+  g.bus.on('hatch', (p) => { g.chimes.play('rare'); g.toast(`An egg hatched: ${petInfo(p).name}, a ${petInfo(p).kind}`, { color: '#8ee08a' }); g.changed(true); });
+  g.bus.on('card', (c) => { if (c.boss) { g.chimes.play('legendary'); g.toast(`Boss card found: ${c.name}`, { color: 'var(--gold)' }); } g.changed(); });
+  g.bus.on('rival', (r) => { if (g.renderer.visible) g.toast(`You passed your rival: \u201c${r.line}\u201d +${r.gems} gems`, { ms: 6000 }); });
+  g.bus.on('war', (r) => { g.toast(`The guild war is over. Place ${r.place}: +${r.gems} gems, ${r.comets} Comet Tickets, ${r.marks} Guild Marks`, { color: 'var(--gold)', ms: 9000 }); g.changed(true); });
+  g.bus.on('auto', (t) => { if (/^(Summoned|Ascended|Transcended|World|Promoted|New class|Ten mounts)/.test(t)) g.toast(`Autopilot: ${t}`, { ms: 6000 }); g.bus.emit('gear'); g.changed(true); });
+  g.bus.on('duelEnd', ({ ref, won, prize }) => { if (prize) { g.chimes.play(won ? 'legendary' : 'fail'); g.toast(prize.league ? `Promoted! Welcome to the next league. +${prize.gems} gems` : won ? `Arena duel won. Rank ${prize.rank}, +${prize.gems} gems` : `${person(ref).name} won this one: \u201c${line(person(ref), 'win')}\u201d`, { ms: 6000 }); g.changed(true); return; } g.chimes.play(won ? 'legendary' : 'fail'); g.toast(won ? `You won the duel. ${person(ref).name}: \u201c${line(person(ref), 'lose')}\u201d` : `${person(ref).name} won the duel: \u201c${line(person(ref), 'win')}\u201d`, { ms: 7000 }); g.changed(true); });
+  g.bus.on('guild', (d) => { if (d.event) { g.toast(`${d.event.name}: ${d.event.result.ok ? 'success' : 'it went badly'}. ${d.event.result.text}`, { ms: 8000 }); g.sim.recompute(); } else if (d.applied) g.toast(`${person(d.applied).name} wants to join your guild`); g.changed(true); });
+  g.bus.on('meet', () => { g.chimes.play('rare'); g.changed(); });
+  g.bus.on('buff', () => { g.chimes.play('rare'); g.changed(); });
+  g.bus.on('skill', () => { if (g.renderer.visible) g.chimes.play('skill'); });
+  g.bus.on('trophy', (e) => { g.chimes.play('prestige'); g.toast(`Trophy won: ${e.name}. See it under Quests.`, { color: 'var(--gold)', ms: 8000 }); g.changed(true); });
+  g.bus.on('kill', () => g.save.touch());
+  g.bus.on('level', () => g.chimes.play('level'));
+  g.bus.on('hit', () => { if (g.renderer.visible) g.chimes.play('hit'); });
+  g.bus.on('spawn', (e) => { if (e.boss) g.chimes.play('boss'); });
+  g.bus.on('fail', () => { g.chimes.play('fail'); g.changed(); });
+  g.bus.on('drop', ({ item, fate }) => {
+    if (item.rar >= 4) g.chimes.play('legendary'); else if (item.rar >= 2) g.chimes.play('rare');
+    if (fate === 'equipped') g.bus.emit('gear');
+    if (item.rar >= 5) g.changed(true);              // never lose a Mythic to a crash
+  });
+}
+
+boot().catch((e) => {
+  console.error(e);
+  const b = document.getElementById('boot');
+  b.hidden = false; b.textContent = `The game could not start: ${e.message}`;
+});
