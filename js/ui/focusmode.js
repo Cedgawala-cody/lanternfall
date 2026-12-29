@@ -24,16 +24,17 @@ export function setupModes(g) {
   let view = null; const chat = () => document.querySelector('.chatbtn');
   const spec = () => { const s = g.s; return s.fishing.on ? MODES.harbor : s.mining.on ? MODES.mine : s.farm.on ? MODES.farm : null; };
   g.mode = {
-    get el() { return view?.el || null; },
+    get el() { return view?.el || g.house?.in?.el || null; },
     /** Go and do only this. */
     start(place) {
+      if (g.sim.trial?.kind === 'everyone') g.sim.endTrial(false);
       if (g.sim.duel || g.sim.raid || g.sim.trial) { g.toast('Finish the fight first.'); return; } if (g.taskbar.popped) g.taskbar.closePop(); if (g.taskbar.mini) g.toast('Make the window bigger to see it.');
       g.travel(place); g.s.fishing.on = place === 'harbor'; g.s.mining.on = place === 'mine'; g.s.farm.on = place === 'farm'; sync(); g.changed(true);
     },
     stop() { g.travel(null); sync(); },
   };
   function sync() {
-    const want = spec(); if (view?.spec === want) return;
+    const want = spec(); if ((view?.spec || null) === want) return; if (want) g.house?.leave();
     if (view) { const c = chat(); if (c && view.el.contains(c)) (document.querySelector('.topright') || document.body).prepend(c); g.eventView?.(null); view.close(); view = null; }
     document.body.classList.toggle('inmode', !!want); document.getElementById('full').inert = !!want;
     if (want) { view = createMode(g, want); document.body.append(view.el); const c = chat(); if (c) view.chat.append(c); g.eventView?.(view.el); view.open(); }

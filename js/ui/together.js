@@ -22,7 +22,7 @@ export function setupTogether(g) {
   const on = () => (hub() ? L.bossAt(time(), g.bossByHand) : null), fighting = () => g.sim.trial?.kind === 'everyone';
   const T = () => L.tally({ ...hits, ...(mine > 0 ? { [hub().uid]: { n: s_().title.name, v: Math.max(mine, hits[hub().uid]?.v || 0) } } : {}) });
   function join() {
-    const b = on(); if (!b || ended) { g.toast('No world boss right now.'); return false; } if (s_().fishing.on || s_().mining.on || s_().farm.on) g.mode.stop();
+    const b = on(); if (!b || ended) { g.toast('No world boss right now.'); return false; } if (s_().fishing.on || s_().mining.on || s_().farm.on) g.mode.stop(); g.house.leave();
     const foe = L.bossOf(b.id), ok = g.sim.startFight('everyone', Math.max(5, (b.until - time()) / 1000), () => ({ ...foe, hp: g.sim.st.dps.mul(1e4), atk: g.sim.st.hp.mul(0.02) }), { full: g.sim.st.dps.mul(g.sim.st.boss), over: () => { ranks.hidden = true; } });
     if (!ok) { g.toast('Finish the current fight first.'); return false; } g.renderer.battleTop(); return true;
   }

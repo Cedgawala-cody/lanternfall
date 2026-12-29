@@ -67,7 +67,7 @@ export function mountHouse(root, g, saved) {
       const fighting = !!(sim.raid || sim.duel), ready = H.meetingReady(s);
 
       place.replaceChildren(...[h('div.row.spread', {}, h('div', {}, h('h2', { style: { 'margin-bottom': '2px' } }, 'Guild house'), h('p.dim', {}, here ? 'You are home. The stairs will wait, and you rest while you are here.' : 'A roof, a long table and a fire that never quite goes out.')),
-        h('div.row', {}, btn(here ? 'Back to the stairs' : 'Go to the guild house', () => { g.travel(here ? null : 'house'); redraw(); }, here ? '.go' : '', fighting),
+        h('div.row', {}, btn('Walk around inside', () => g.house.guild(), '.go', fighting), btn(here ? 'Back to the stairs' : 'Go to the guild house', () => { g.travel(here ? null : 'house'); redraw(); }, here ? '.go' : '', fighting),
           btn(hs.meeting ? 'Meeting in progress' : ready ? 'Call a meeting' : `Next meeting in ${duration((hs.meetAt - now) / 1000)}`, call, '.go', fighting || !ready || !free.length))),
       !free.length && h('p.dim.small', {}, 'You need at least one member who is not away at an event.')].filter(Boolean));
 

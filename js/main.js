@@ -2,6 +2,8 @@
 import { setupEvents } from './ui/events.js';
 import { setupModes } from './ui/focusmode.js';
 import { setupTogether } from './ui/together.js';
+import { setupRooms } from './ui/rooms.js';
+import { setupExplore } from './ui/tabs/explore.js';
 import { Bus } from './core/events.js';
 import { SaveManager } from './core/storage.js';
 import { newState } from './core/state.js';
@@ -55,6 +57,7 @@ class Game {
 
   /** Go to a place in town, or back to the stairs with null. */
   travel(place) {
+    if (this.sim.trial?.kind === 'everyone') this.sim.endTrial(false);          // the world boss can be left at any time; what was done counts
     if (this.sim.duel || this.sim.raid || this.sim.trial) return;
     this.s.fishing.on = this.s.mining.on = this.s.farm.on = false; this.sim.rod = this.sim.rock = null;          // a mode is turned on again by ui/focusmode.js
     if (place) visit(this.s, place); else leave(this.s);
@@ -156,7 +159,7 @@ async function boot() {
   game.taskbar = new Taskbar(game);
   game.renderer = new Renderer(game); setupEvents(game);
   game.renderer.layoutChanged();
-  game.black = createBlack(game); setupPhone(game); setupModes(game); setupTogether(game);
+  game.black = createBlack(game); setupPhone(game); setupModes(game); setupRooms(game); setupTogether(game); setupExplore(game);
   connectFeedback(game);
   game.startHeart();
   game.library.start();

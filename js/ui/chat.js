@@ -47,10 +47,10 @@ export function profile(p) {
 /** A player's profile, and what you can do with them. */
 export function meet(g, p, message = null) {
   const talk = g.cloud.talk, own = p.uid === g.cloud.me.uid, boss = g.cloud.owner, here = talk?.here[p.uid], again = (t) => g.toast(t), fail = () => g.toast('That did not work. Check your internet.');
-  const best = here || p, body = h('div', {}, profile(best)), where = h('p.dim', {}, here ? (here.place ? `Here now, at: ${PLACES[here.place].name}.` : 'Here now, climbing the stairs.') : own ? 'This is you, as others see you.' : 'Not here right now.');
+  const best = here || p, body = h('div', {}, profile(best)), where = h('p.dim', {}, here ? (here.place ? `Here now, at: ${PLACES[here.place].name}.` : here.me?.h ? 'Here now, inside a house.' : 'Here now, climbing the stairs.') : own ? 'This is you, as others see you.' : 'Not here right now.');
   if (!best.me) g.cloud.board?.one(p.uid).then((x) => { if (x && body.isConnected) body.replaceChildren(profile({ ...x, name: p.name, paint: p.paint || x.paint, owner: p.owner })); }).catch(() => {});
   const d = dialog('', [h('div.meetcard', {}, message && h('p.says', {}, message.text), body, where)], [
-    { label: 'Close' }, !own && here && { label: 'Wave', run: () => { talk.wave(p.name); again(`You waved at ${p.name}`); } },
+    { label: 'Close' }, !own && g.cloud.hub && { label: 'Visit house', run: () => { g.house.visit({ ...best, uid: p.uid, name: p.name }); } }, !own && here && { label: 'Wave', run: () => { talk.wave(p.name); again(`You waved at ${p.name}`); } },
     !own && here && g.cloud.squad && !g.cloud.squad.has(p.uid) && { label: 'Invite to squad', kind: 'go', run: () => { invite(g, best); } },
     message && (own || boss) && { label: 'Delete message', kind: 'danger', run: () => { talk.unsay(message.key).catch(fail); } },
     !own && talk && { label: talk.hides(p.uid) ? 'Show their messages' : 'Hide this player', run: () => { const on = !talk.hides(p.uid); talk.hide(p.uid, on); again(on ? `You no longer see what ${p.name} writes` : `You see ${p.name} again`); } },
@@ -88,16 +88,17 @@ export function setupChat(g, talk) {
   /* ---------- Announcements ---------- */
   const queue = []; let up = null;
   function next() {
+    while (queue.length && Date.now() > queue[0].until) queue.shift();
     if (up || !queue.length) return; if (g.dark || document.hidden || document.querySelector('.cinema, .newplayer')) { setTimeout(next, 3000); return; }
-    const n = queue.shift(); up = banner(n, g.s.settings.reducedMotion); (g.mode?.el || document.getElementById('arena-scene')).append(up.el); up.start(); n.seen(); g.chimes.play('prestige'); setTimeout(() => { up.el.classList.add('leave'); setTimeout(() => { up.el.remove(); up = null; next(); }, 450); }, up.ms);
+    const n = queue.shift(); const now = up = banner(n); (g.mode?.el || document.getElementById('arena-scene')).append(up.el); up.start(); g.chimes.play('prestige'); setTimeout(() => { now.el.classList.add('leave'); setTimeout(() => { now.el.remove(); up = null; next(); }, 450); }, now.ms);
   }
   g.bus.on('news', (n) => { queue.push(n); next(); });
 }
 
 /** The strip from side to side: a picture in its frame, the name in its colours, then the words. */
-export function banner(n, still = false) {
+export function banner(n) {
   const words = h('span.newstext', {}, nameOf(n, 'b'), h('b.newscolon', {}, ': '), h('span', {}, n.text)), lane = h('div.newslane', {}, words), el = h('div.newsbar', { role: 'alert' }, h('div.newsstrip', {}, h(`div.newsface${n.icon ? '.newsicon' : ''}`, {}, n.icon ? icon(n.icon) : face(n.look, '', n.gear)), lane));
-  const out = { el, ms: Math.max(10e3, 5000 + n.text.length * 110), start() { const over = words.offsetWidth - lane.clientWidth; if (over > 1) { if (still) { el.classList.add('wrap'); return; } const sec = Math.max(9, 6 + over / 60); words.style.setProperty('--run', `${-over}px`); words.style.setProperty('--sec', `${sec}s`); el.classList.add('run'); out.ms = sec * 1000 + 300; } } };
+  const out = { el, ms: Math.min(5000, 4000 + n.text.length * 12), start() { if (words.offsetWidth - lane.clientWidth > 1) el.classList.add('wrap'); } };           // long ones break into lines, so all of it can be read at once
   if (n.paint?.list.length) { el.style.setProperty('--edge', n.paint.list[0]); el.style.setProperty('--edge2', n.paint.list.at(-1)); }
   return out;
 }

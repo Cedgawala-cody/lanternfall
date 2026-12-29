@@ -40,12 +40,13 @@ import ascension from './tabs/ascension.js';
 import settings from './tabs/settings.js';
 import ranks from './tabs/ranks.js';
 import online from './tabs/online.js';
+import explore from './tabs/explore.js';
 
 /* Five groups along the bottom (keys 1 to 5), the pages of the open group in a row above the page.
    Groups marked true have no button of their own: they are opened from the Menu button at the top right. */
 const MENU = [
   ['battle', 'Battle', 'sword', [arena, quests, trials, ascension, ranks]], ['team', 'Heroes', 'shirt', [squad, loadout, classes, skills, pets]], ['pull', 'Summon', 'comets', [summon]],
-  ['world', 'World', 'mug', [town, online, guild, home, craft, friends]], ['trade', 'Shops', 'shop', [shops, festival]],
+  ['world', 'World', 'mug', [explore, town, online, guild, home, craft, friends]], ['trade', 'Shops', 'shop', [shops, festival]],
   ['style', 'Looks', 'hat', [wardrobe, titles, photo], true], ['more', 'Game', 'gear', [autopilot, settings], true],
 ];
 const TABS = MENU.flatMap(([, , , list]) => list);

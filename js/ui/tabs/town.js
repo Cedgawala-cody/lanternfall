@@ -78,7 +78,7 @@ export default {
       farm: () => [h('div.row.gap', { style: { 'margin-top': '20px' } }, btn('Go to the garden', () => g.mode.start('farm'), '.go'))],
       mine: () => [h('div.row.gap', { style: { 'margin-top': '20px' } }, btn('Go mining', () => g.mode.start('mine'), '.go'), h('span.dim', {}, `Deepest so far: ${fmt(g.s.mining.best)} m`))],
     };
-    activity.house = () => [h('div.row.gap', { style: { 'margin-top': '20px' } }, btn('Open the guild page', () => g.renderer.open('guild'), '.go'), h('span.dim', {}, 'Call a meeting or a raid there.'))];
+    activity.house = () => [h('div.row.gap', { style: { 'margin-top': '20px' } }, btn('Walk around inside', () => g.house.guild(), '.go'), btn('Open the guild page', () => g.renderer.open('guild')), h('span.dim', {}, 'Call a meeting or a raid there.'))];
     activity.tavern = activity.square = activity.people;
 
     /* Real people who are playing at this moment. */

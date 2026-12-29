@@ -16,8 +16,8 @@ export function setupEvents(g) {
     dialog('World events', h('div', {}, h('p.dim', { style: { 'margin-bottom': '12px' } }, `The same for every player, everywhere. A new one starts every ${EVERY / 60e3} minutes and lasts ${LASTS / 60e3}. The bonus works while the game is open.`), list), [{ label: 'Close' }]);
   }
   function announce(e) {
-    const d = EVENTS[e.id], b = banner({ uid: 'event', name: d.name, icon: d.icon, text: `${d.text}. ${clock(e.until - now())} left!`, paint: { list: d.colours, moving: true } }, g.s.settings.reducedMotion);
-    bar?.remove(); bar = b.el; (g.mode?.el || scene).append(b.el); b.start(); g.chimes.play('legendary'); setTimeout(() => { b.el.classList.add('leave'); setTimeout(() => b.el.remove(), 450); }, Math.min(b.ms, 7000));
+    const d = EVENTS[e.id], b = banner({ uid: 'event', name: d.name, icon: d.icon, text: `${d.text}. ${clock(e.until - now())} left!`, paint: { list: d.colours, moving: true } });
+    bar?.remove(); bar = b.el; (g.mode?.el || scene).append(b.el); b.start(); g.chimes.play('legendary'); setTimeout(() => { b.el.classList.add('leave'); setTimeout(() => b.el.remove(), 450); }, b.ms);
   }
   function tick() {
     if (g.stopped) return; const t = now(), e = eventAt(t, g.eventByHand), k = e ? `${e.id}|${e.from}` : '';
