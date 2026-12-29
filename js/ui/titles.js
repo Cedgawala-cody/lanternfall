@@ -1,4 +1,5 @@
 /* titles.js - the title plate above the hero, and the page where you choose one. */
+import { guildLine, badgeOf } from './crest.js';
 import { paintName } from './paint.js';
 import { colours } from '../online/talk.js';
 import { tierOf, tierPaint } from '../config/nametier.js';
@@ -25,7 +26,7 @@ export function fxEditor() {
 }
 /** The sign above the hero. Click it to change it. */
 export function createSign(g, heroImg) {
-  const slot = h('div'), name = h('div.pname'), el = h('button.herosign', { type: 'button', title: 'Change your name or title', onclick: () => g.renderer.open('titles') }, slot, name);
+  const slot = h('div'), name = h('div.pname'), guild = h('div'), el = h('button.herosign', { type: 'button', title: 'Change your name or title', onclick: () => g.renderer.open('titles') }, slot, name, guild);
   let drawn = '';
   /* Sit just above whatever is on the hero's head: find the first painted row of the picture. */
   heroImg.addEventListener('load', () => {
@@ -36,9 +37,9 @@ export function createSign(g, heroImg) {
     el.style.setProperty('--head', row / n);
   });
   return { el, update() {
-    const all = wornAll(g.s), paint = (g.cloud?.owner && colours(g.s.settings.paint)) || tierPaint(tierOf(g.s)), key = `${all.slice(0, 3).map((t) => `${t.id}${t.n}${t.text}`).join()}|${g.s.title.name}|${JSON.stringify(paint)}`;
+    const all = wornAll(g.s), gu = badgeOf(g), paint = (g.cloud?.owner && colours(g.s.settings.paint)) || tierPaint(tierOf(g.s)), key = `${all.slice(0, 3).map((t) => `${t.id}${t.n}${t.text}`).join()}|${g.s.title.name}|${JSON.stringify(paint)}|${gu ? gu.name + gu.color + gu.emblem : ''}`;
     if (key === drawn) return;
-    drawn = key; slot.replaceChildren(...(all.length ? [plates(all)] : [])); text(name, g.s.title.name); paintName(name, paint);
+    drawn = key; slot.replaceChildren(...(all.length ? [plates(all)] : [])); text(name, g.s.title.name); paintName(name, paint); guild.replaceChildren(...[guildLine(gu)].filter(Boolean));
   } };
 }
 

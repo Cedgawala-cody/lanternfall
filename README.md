@@ -79,7 +79,7 @@ corner of the battle.
 **Fishing, mining and the garden** are full-screen modes, opened from Explore. Waters, mine layers and seeds never end.
 Rules: `js/features/fishing.js`, `mining.js`, `farm.js`. The kitchen in the Workshop turns fish and crops into long boosts.
 
-Guilds of real players are on World > Guild (`js/ui/clanpage.js`). **World > Online** holds the season, weekly contests, duels with other players' heroes, the weekly dungeon, treasure maps, the
+Guilds of real players are on World > Guild (`js/ui/clanpage.js`). Crests are made in `js/ui/crest.js` from the parts in `js/config/crest.js` and drawn by `js/engine/crestart.js`; only add to the end of those lists. **World > Online** holds the season, weekly contests, duels with other players' heroes, the weekly dungeon, treasure maps, the
 market and visits (`js/features/league.js`, `js/online/hub.js`). A world boss for everybody comes at ten and at forty past
 every hour. The season, dungeon and maps also work without an account.
 

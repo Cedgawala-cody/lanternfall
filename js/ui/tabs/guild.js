@@ -4,7 +4,7 @@ import { art } from '../../engine/art.js';
 import { D, fmt, duration } from '../../core/bignum.js';
 import { AFFIXES } from '../../config/balance.js';
 import { PARTY, partySize, ROLES, person, line, bondLevel } from '../../config/people.js';
-import { GUILD, TRAITS, QUESTIONS, EVENTS, EVENT_KEYS, LENGTHS, EMBLEMS, answer, claimed, eventName, guildName } from '../../config/guild.js';
+import { GUILD, TRAITS, QUESTIONS, EVENTS, EVENT_KEYS, LENGTHS, answer, claimed, eventName, guildName } from '../../config/guild.js';
 import { BUFFS } from '../../config/buffs.js';
 import { CURRENCIES } from '../../config/shops.js';
 import * as G from '../../engine/guild.js';
@@ -14,6 +14,8 @@ import { gradeClass } from '../fancy.js';
 import { subnav } from '../subnav.js';
 import { mountHouse } from './house.js';
 import { mountClans } from '../clanpage.js';
+import { crestPic as crest, makeCrest, keepCrest } from '../crest.js';
+import { randomCrest } from '../../config/crest.js';
 import warPage from './war.js';
 import { dialog } from '../overlay.js';
 
@@ -21,20 +23,16 @@ export default {
   id: 'guild', label: 'Guild', icon: 'banner',
   mount(root, g) {
     const btn = (label, run, kind = '', off = false) => h('button.btn.slim' + kind, { type: 'button', disabled: off, onclick: run }, label);
-    const crest = (gu, size) => { const im = art.apply(h('img', { alt: '' }), 'crest', gu.emblem, { color: gu.color }); im.style.width = size + 'px'; return im; };
     const grade = (score) => { const q = gradeOf(score); return h('b.gr' + gradeClass(score), { style: { color: q.color } }, q.text); };
     const pips = (known) => { const e = Object.entries(known); return e.length ? h('div.small', {}, e.map(([k, v]) => h('span.trait', {}, `${TRAITS[k]} `, h('span.good', {}, '\u25cf'.repeat(v)), h('span.dim', {}, '\u25cb'.repeat(5 - v))))) : null; };
     const save = () => { g.sim.recompute(); g.gear(true); drawn = ''; view.update(); };
 
     /* ---------- Founding ---------- */
     const nm = h('input', { type: 'text', maxlength: '32', 'aria-label': 'Guild name', value: guildName() }), motto = h('input', { type: 'text', maxlength: '80', 'aria-label': 'Motto', placeholder: 'Nobody drinks alone' });
-    const color = h('input', { type: 'color', value: '#b5483f', 'aria-label': 'Banner colour', oninput: () => drawCrest() }); let emblem = 'lantern';
-    const preview = h('div'), emblems = h('div.row');
-    const drawCrest = () => { preview.replaceChildren(crest({ emblem, color: color.value }, 128)); emblems.replaceChildren(...EMBLEMS.map((e) => h('button.pickart', { type: 'button', 'aria-label': e, 'aria-pressed': String(e === emblem), onclick: () => { emblem = e; drawCrest(); } }, crest({ emblem: e, color: color.value }, 44)))); };
-    drawCrest();
+    let look = randomCrest(); const preview = h('div'), drawCrest = () => preview.replaceChildren(crest(look, 128)); drawCrest();
     const start = h('section.cols.foundg', {}, preview, h('div', {}, h('h2', {}, 'Found your own guild'), h('p.dim', { style: { margin: '6px 0 16px' } }, 'People you meet in town and on the stairs will hear about it and ask to join. They are characters in the game. When you play online your guild also goes on the list of guilds, so real players can join you.'),
-      h('div.row', {}, h('label.row', {}, 'Name', nm), btn('Another idea', () => { nm.value = guildName(); }), h('label.row', {}, 'Motto', motto), h('label.row', {}, 'Colour', color)), h('div', { style: { margin: '14px 0' } }, emblems),
-      h('button.btn.go', { type: 'button', onclick: () => { if (G.found(g.s, { name: nm.value, motto: motto.value, color: color.value, emblem })) { g.chimes.play('prestige'); g.toast(`${g.s.guild.name} is open`); save(); } } }, 'Found the guild')));
+      h('div.row', {}, h('label.row', {}, 'Name', nm), btn('Another idea', () => { nm.value = guildName(); }), h('label.row', {}, 'Motto', motto)), h('div.row', { style: { margin: '14px 0' } }, btn('Design the crest', () => makeCrest(g, look, (m) => { look = m; drawCrest(); })), btn('Another crest', () => { look = randomCrest(); drawCrest(); })),
+      h('button.btn.go', { type: 'button', onclick: () => { if (G.found(g.s, { name: nm.value, motto: motto.value, ...look })) { g.chimes.play('prestige'); g.toast(`${g.s.guild.name} is open`); save(); } } }, 'Found the guild')));
 
     /* ---------- Hall ---------- */
     const head = h('div.row.gap'), level = bar('#6a78d1', true), perks = h('p.dim.small');
@@ -93,10 +91,10 @@ export default {
         level.set((gu.xp - a) / (b - a), `Guild level ${lv}: ${fmt(gu.xp - a)} / ${fmt(b - a)}`);
         text(perks, `+${Math.round(lv * GUILD.bonus * 100)}% gold and experience. Members earn gold for you around the clock. Room for ${GUILD.room(lv)} members, one more every level.`);
         const live = gu.events.filter((e) => !e.result);
-        const key = JSON.stringify([gu.name, lv, gu.applicants, gu.members.map((m) => [m.seed, m.train, m.sparAt > now, bondLevel(m.bond)]), gu.events.map((e) => [e.id, !!e.result]), gu.log[0]?.at, !!sim.duel, !!sim.raid, [...team], s.party.length, Math.floor(now / 15000)]);
+        const key = JSON.stringify([gu.name, gu.color, gu.emblem, lv, gu.applicants, gu.members.map((m) => [m.seed, m.train, m.sparAt > now, bondLevel(m.bond)]), gu.events.map((e) => [e.id, !!e.result]), gu.log[0]?.at, !!sim.duel, !!sim.raid, [...team], s.party.length, Math.floor(now / 15000)]);
         if (key === drawn) return;
         drawn = key;
-        head.replaceChildren(crest(gu, 72), h('div', {}, h('h2', { style: { 'font-size': '36px' } }, gu.name), gu.motto && h('p.dim', {}, `\u201c${gu.motto}\u201d`)));
+        head.replaceChildren(crest(gu, 72), h('div', {}, h('h2', { style: { 'font-size': '36px' } }, gu.name), gu.motto && h('p.dim', {}, `\u201c${gu.motto}\u201d`)), btn('Change the crest', () => makeCrest(g, gu, (m) => { keepCrest(g, 'own', m).then(() => g.toast('The new crest is up!', { color: 'var(--gold)' }), (e) => console.warn('Crest not online yet', e)); g.chimes.play('rare'); save(); })));
         text(appHead, `Applicants (${gu.applicants.length})`); show(appNone, !gu.applicants.length);
         apps.replaceChildren(...gu.applicants.map((x) => { const p = person(x); return h('article.person', {}, art.hero(h('img', { alt: '' }), p.look), h('div', {}, h('div.row', {}, h('h3', {}, p.name), grade(x.tested ? x.score : claimed(x)), h('span.small.dim', {}, x.tested ? 'proven' : 'claimed')), h('div.dim.small', {}, `${p.cls.name}, ${ROLES[p.role].name}, ${p.mood}. Met through ${x.from}.`), pips(G.learned(x)),
           x.tested && h('div.small', {}, x.tested === 'won' ? 'Beat you in a duel.' : 'You won the duel.'),

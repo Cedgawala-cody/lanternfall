@@ -1,5 +1,6 @@
 /* wiki.js - the game's wiki. Every name, number and picture is read from the same files the game
    uses, so changing js/config changes the wiki too. Each page is { id, title, group, icon, body }. */
+import { randomCrest, SYMBOLS, SHAPES, PATTERNS, FRAMES } from './config/crest.js';
 import * as HE from './features/heroes.js';
 import * as WI from './features/wish.js';
 import * as PE from './features/pets.js';
@@ -161,7 +162,7 @@ const PAGES = [
       sec('Party and bonds', p(`${P.PARTY.size} people can travel with you, and Shops always sells one more place, starting at ${P.PARTY.seat} gems and doubling each time. There is no last place. Bonds grow with time together: bond 1 takes ${P.PARTY.bondSeconds / 60} minutes and bond 5 takes ${Math.round(P.PARTY.bondSeconds * 25 / 60)}. Each bond adds ${P.PARTY.bondBonus * 100}% to what they do.`)),
       sec('Moods', grid(300, Object.entries(P.MOODS).map(([k, m]) => { let r; do r = { seed: seed(), score: 5 }; while (P.person(r).mood !== k); return tile(art.hero(img(104), P.person(r).look), k[0].toUpperCase() + k.slice(1), p(`\u201c${m.greet[0]}\u201d`)); })))]; } },
   { id: 'guild', title: 'Guild and meetings', group: 'People', icon: 'flag', lead: 'Interviews, events, rooms and meetings.', cover: () => art.apply(img(92), 'crest', 'lantern', { color: '#b5483f' }), find: [...Object.values(G.EVENTS).map((e) => e.name), ...Object.values(H.ROOMS).map((r) => r.name), ...Object.values(H.TOPICS).map((t) => t.name), ...Object.values(G.TRAITS), 'Interview'], body: () => [
-    h('section', {}, h('div.chips', {}, G.EMBLEMS.map((e, i) => art.apply(img(64), 'crest', e, { color: ['#b5483f', '#3f6fb5', '#4d8a4a', '#8a4ab5', '#b58a3f'][i % 5] })))),
+    h('section', {}, h('div.chips', {}, Array.from({ length: 30 }, () => { const c = randomCrest(); return art.apply(img(64), 'crest', c.emblem, { color: c.color }); })), h('p', {}, `In the crest maker you choose from ${SYMBOLS.length} symbols, ${SHAPES.length} shapes, ${PATTERNS.length} patterns, ${FRAMES.length} frames and any two colours. The leader can change the crest at any time, and it stands with the guild\u2019s name under your own.`)),
     sec('Members', p(`A new guild has room for ${G.GUILD.room(1)}, and one more every level. Each guild level gives ${G.GUILD.bonus * 100}% more gold and experience. Members earn gold all day. A spar gives training, and each point of training adds ${G.GUILD.trainBonus * 100}%.`)),
     sec('Interviews', p(`You can ask ${G.GUILD.questions} questions, and each reveals one trait. The answers go from a low trait to a high one. Dishonest people claim a better grade than they have. A duel shows the truth.`), table(['Question', 'Trait', 'Low', 'High'], G.QUESTIONS.map((q) => [q.ask, G.TRAITS[q.trait], q.say[0], q.say[2]]))),
     sec('Events', p(`Send a team away for ${G.LENGTHS.map((l) => l[1]).join(', ')}.`), table(['Event', 'Trait that helps', 'Pays'], Object.values(G.EVENTS).map((e) => [e.name, G.TRAITS[e.trait], e.text]))),

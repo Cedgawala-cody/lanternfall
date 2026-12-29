@@ -11,6 +11,7 @@ import { beast, egg } from './beast.js';
 import { steed } from './steeds.js';
 import { mountInfo, mountArt } from '../features/mounts.js';
 import { piece, room, ledge } from './furnish.js';
+import { crestArt } from './crestart.js';
 
 /* ================= Colour helpers ================= */
 const rgbCache = new Map();
@@ -708,7 +709,7 @@ Object.assign(PLACE, {
     p.rect(0, 0, BW, 66, '#4a3a4a', true); for (let y = 4; y < 46; y += 7) for (let x = (y % 14 < 7 ? 0 : 7); x < BW; x += 14) p.rect(x, y, 13, 6, r() < 0.2 ? '#574658' : '#514052', true);
     p.rect(0, 44, BW, 22, '#6b4430', true); for (let x = 0; x < BW; x += 16) p.rect(x, 46, 14, 18, '#7a4e34', true).rect(x + 2, 48, 10, 14, '#6b4430', true); p.rect(0, 43, BW, 2, '#a06a42', true);
     for (const x of [22, 122, 222, 302]) { p.rect(x - 3, 2, 6, 64, '#7a4e34').rect(x - 5, 2, 10, 3, '#a06a42', true); lamp(p, x + 14, 22); }
-    for (const x of [62, 262]) { p.rect(x - 13, 3, 26, 2, '#d9a860', true).poly([[x - 12, 5], [x + 12, 5], [x + 12, 34], [x, 41], [x - 12, 34]], c).rect(x - 12, 5, 24, 2, '#ffd257', true); if (o.emblem) { const em = new Px(24); RELIC[o.emblem](em); em.outline(); em.d.forEach((v, i) => { if (v && v[3] !== 0) p.set(x - 12 + (i % 24), 9 + Math.floor(i / 24), v); }); } }
+    for (const x of [62, 262]) { const im = crestArt(o.emblem || 'lantern', o.color); im.d.forEach((v, i) => { if (v) p.set(x - 18 + (i % 36), 3 + Math.floor(i / 36), v); }); }
     p.rect(156, 20, 44, 46, '#8a8796').rect(163, 34, 30, 32, '#1c1226', true).poly([[165, 66], [170, 46], [175, 56], [179, 40], [184, 54], [188, 48], [191, 66]], '#ff7a3d', false).poly([[171, 66], [177, 51], [182, 58], [185, 66]], '#ffd257', false).rect(152, 17, 52, 4, '#a39fae').ell(178, 11, 5, 4, '#f4ecd6').poly([[173, 10], [166, 5], [171, 13]], '#e2d4b0').poly([[183, 10], [190, 5], [185, 13]], '#e2d4b0');
     for (const x of [84, 238]) { p.rect(x, 52, 62, 4, '#a06a42').rect(x + 4, 56, 4, 10, '#7a4e34').rect(x + 54, 56, 4, 10, '#7a4e34'); for (let i = 0; i < 5; i++) p.rect(x + 6 + i * 11, 47 + (i % 2), 4, 5, ['#d9a860', '#c9d1de', '#8fd14f'][i % 3]); p.rect(x + 22, 50, 14, 2, '#f4e8cb', true); }
     floor(p, '#8c5c3c', '#6b4430'); p.rect(96, 69, 128, 7, dark(c, 0.2), true).rect(96, 69, 128, 1, '#ffd257', true).rect(96, 75, 128, 1, '#ffd257', true);
@@ -758,13 +759,9 @@ function grownFlourish(tier, { color: c, color2: d, seed }) {
   if (r() < 0.5) p.ell(23, 10, g, g, m).ell(23, 10, g * 0.55, g * 0.55, d, true); else p.poly([[23, 10 - g * 1.4], [23 + g, 10], [23, 10 + g * 1.4], [23 - g, 10]], m).rect(22, 9, 1.4, 1.4, '#ffffff', true);
   return p.outline().url();
 }
-function crest(id, color) {
-  const p = new Px(36, 40), em = new Px(24);
-  p.poly([[2, 3], [34, 3], [34, 22], [18, 38], [2, 22]], color).rect(2, 2, 32, 3, '#ffd257', true).line(3, 5, 3, 22, 1.4, '#ffd257').line(33, 5, 33, 22, 1.4, '#ffd257').line(3, 22, 18, 36.6, 1.4, '#ffd257').line(33, 22, 18, 36.6, 1.4, '#ffd257');
-  RELIC[id](em); em.d = em.d.map((c) => (c && c[3] === 0 ? null : c)); em.outline();
-  em.d.forEach((c, i) => { if (c) p.set(6 + (i % 24), 6 + Math.floor(i / 24), c); });
-  return p.outline().url();
-}
+function crest(id, color) { return crestArt(id, color).url(); }
+/** A symbol from the relics (24 wide) or, twice as large, from the interface pictures. */
+export function symbolArt(id, p) { if (RELIC[id]) RELIC[id](p); else { p.k = 2; ICON[id](p); p.k = 1; } }
 function place(id, o = {}) { const p = new Px(BW, BH); PLACE[id](p, noise(id.length * 31 + id.charCodeAt(0)), o); return p.url(); }
 
 /* ================= Resolver ================= */

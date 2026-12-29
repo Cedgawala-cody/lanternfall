@@ -1,4 +1,5 @@
 /* scene.js - the battle view. Used at full size on the dashboard and small in the strip. */
+import { guildLine } from './crest.js';
 import { Q } from './quality.js';
 import { h, text, bar, toggle, show, replay } from './dom.js';
 import { art } from '../engine/art.js';
@@ -148,7 +149,7 @@ export function createScene(g, root) {
   };
   /** A real player in one of the crowd's places. */
   function real_(el, p) {
-    show(el, true); el.seed = `u:${p.uid}`; text(el.tag, p.name); paintName(el.tag, p.paint); const look = p.look || personLook(7, 3, { hat: 'hood', arm: 'sword', el: 'light', color: '#5d6b8c' });
+    show(el, true); el.seed = `u:${p.uid}`; text(el.tag, p.name); paintName(el.tag, p.paint); const gu = p.me?.guild, gk = gu ? gu.name + gu.color + gu.emblem : ''; if (el.gk !== gk) { el.gk = gk; el.gl?.remove(); el.gl = guildLine(gu); if (el.gl) el.append(el.gl); el.classList.toggle('guilded', !!gu); } const look = p.look || personLook(7, 3, { hat: 'hood', arm: 'sword', el: 'light', color: '#5d6b8c' });
     try { const gt = gradeTier(p.gear || 0); art.hero(el.im, look, gt, Math.floor(p.gear || 0)); pup.wear(el.fig, look, gt, rgb(ELEMENTS[p.me?.cls?.el]?.color || '#fff3c4')); return true; } catch (e) { console.warn(e); show(el, false); return false; }
   }
   /** Another player brings a title, a mount and a pet along. */

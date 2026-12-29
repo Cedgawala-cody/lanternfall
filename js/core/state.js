@@ -8,7 +8,8 @@ import { SHOPS, SHOP_KEYS } from '../config/shops.js';
 import { known } from '../config/collect.js';
 import { PARTY, partySize, PLACES, FOODS } from '../config/people.js';
 import { PART_KEYS } from '../config/cosmetics.js';
-import { EVENTS, QUESTIONS, EMBLEMS } from '../config/guild.js';
+import { EVENTS, QUESTIONS } from '../config/guild.js';
+import { okCrest } from '../config/crest.js';
 import { ROOM_KEYS, RAIDS, MATTERS } from '../config/house.js';
 import { newHouse } from '../engine/house.js';
 import { CONTRACTS } from '../config/quests.js';
@@ -191,7 +192,7 @@ export function hydrate(raw) {
   if (gd && typeof gd.name === 'string') {
     const asked = (l) => [...new Set(Array.isArray(l) ? l : [])].filter((i) => QUESTIONS[i]).slice(0, 3), time = (v) => num(v, 0), list = (l) => (Array.isArray(l) ? l : []);
     s.guild = {
-      name: gd.name.slice(0, 32), motto: String(gd.motto || '').slice(0, 80), color: /^#[0-9a-f]{6}$/i.test(gd.color) ? gd.color : '#b5483f', emblem: EMBLEMS.includes(gd.emblem) ? gd.emblem : 'lantern', xp: num(gd.xp, 0), founded: time(gd.founded), nextWalkIn: time(gd.nextWalkIn), paidAt: time(gd.paidAt) || Date.now(),
+      name: gd.name.slice(0, 32), motto: String(gd.motto || '').slice(0, 80), color: /^#[0-9a-f]{6}$/i.test(gd.color) ? gd.color : '#b5483f', emblem: okCrest(gd.emblem), xp: num(gd.xp, 0), founded: time(gd.founded), nextWalkIn: time(gd.nextWalkIn), paidAt: time(gd.paidAt) || Date.now(),
       applicants: list(gd.applicants).filter(who).slice(0, 20).map((a) => ({ seed: who(a).seed, score: who(a).score, bond: num(a.bond, 0), from: String(a.from || 'town').slice(0, 40), asked: asked(a.asked), tested: a.tested === 'won' || a.tested === 'lost' ? a.tested : null })),
       members: list(gd.members).filter(who).map((m) => ({ seed: who(m).seed, score: who(m).score, bond: num(m.bond, 0), train: int(m.train, 0), wins: int(m.wins, 0), asked: asked(m.asked), sparAt: time(m.sparAt) })),
       events: list(gd.events).filter((e) => e && EVENTS[e.kind] && Array.isArray(e.team)).slice(0, 200).map((e) => ({ id: int(e.id, 1, 1), kind: e.kind, name: String(e.name || EVENTS[e.kind].name).slice(0, 48), minutes: num(e.minutes, 10, 1, 1440), team: e.team.filter(Number.isFinite), repeat: !!e.repeat, start: time(e.start), end: time(e.end),

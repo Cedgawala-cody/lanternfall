@@ -1,5 +1,6 @@
 /* rooms.js - houses you can walk around in: your own, another player's, your guild's and your clan's.
    The room fills the screen; the battle goes on by itself meanwhile. Whoever is in the same house sees the others walk and talk. */
+import { guildLine, badgeOf } from './crest.js';
 import { h, text, show } from './dom.js';
 import { btn } from './page.js';
 import { art } from '../engine/art.js';
@@ -43,15 +44,15 @@ export function setupRooms(g) {
     const el = h('div.fmode.fmroom', { role: 'region', 'aria-label': o.title }, cv, tags, h('header.fmtop', {}, h('div.fmname', {}, who, sub), chatSpot, btn('Leave', () => leave(), '.fmout')), hint, acts);
     let u = 4, W = 0, H = 0, oy = 0, cam = 0, last = 0, raf = 0, closed = false, tell = 0, wore = ''; const real = new Map(), far = (a) => Math.hypot(a.tx - a.x, a.ty - a.y);
     const actor = (x, y, more) => ({ x, y, tx: x, ty: y, left: false, wait: Math.random() * 3, im: new Image(), ...more }), me = actor(w * 0.5, (top + bottom) / 2 + 2, { me: true });
-    const tag = (a, name, onclick) => { a.tag = h(onclick ? 'button.fmtag' : 'span.fmtag', onclick ? { type: 'button', onclick: (e) => { e.stopPropagation(); onclick(); } } : {}, name); a.say = h('span.roomsay', { hidden: true }); a.box = h('div.roomtag', {}, a.say, a.tag); tags.append(a.box); };
+    const tag = (a, name, onclick) => { a.tag = h(onclick ? 'button.fmtag' : 'span.fmtag', onclick ? { type: 'button', onclick: (e) => { e.stopPropagation(); onclick(); } } : {}, name); a.say = h('span.roomsay', { hidden: true }); a.gl = h('div'); a.box = h('div.roomtag', {}, a.say, a.tag, a.gl); tags.append(a.box); };
     const says = (a, words) => { text(a.say, words); show(a.say, true); clearTimeout(a.quiet); a.quiet = setTimeout(() => show(a.say, false), 2600 + words.length * 45); };
-    tag(me, g.s.title.name || 'You'); const folk = o.folk.map((f, i) => { const a = actor(w * (0.16 + (i * 0.37) % 0.7), top + 2 + (i * 7) % (bottom - top - 2), { npc: true, ...f }); if (f.pet) { art.pet(a.im, f.pet); a.half = true; tag(a, f.name); a.tag.classList.add('soft'); } else { art.hero(a.im, f.p.look); tag(a, f.p.name, () => says(a, line(f.p, Math.random() < 0.5 ? 'idle' : 'talk'))); } return a; });
+    tag(me, g.s.title.name || 'You'); me.gl.replaceChildren(...[guildLine(badgeOf(g))].filter(Boolean)); const folk = o.folk.map((f, i) => { const a = actor(w * (0.16 + (i * 0.37) % 0.7), top + 2 + (i * 7) % (bottom - top - 2), { npc: true, ...f }); if (f.pet) { art.pet(a.im, f.pet); a.half = true; tag(a, f.name); a.tag.classList.add('soft'); } else { art.hero(a.im, f.p.look); tag(a, f.p.name, () => says(a, line(f.p, Math.random() < 0.5 ? 'idle' : 'talk'))); } return a; });
     g.room = { id: o.id }; g.walkTo = { x: 50, y: 5 };
     const clear = () => { const l = [me, ...folk, ...real.values()]; l.forEach((a) => clearTimeout(a.quiet)); };
     /** The other players in this house. */
     function players() {
       const l = o.id && talk() ? talk().inside(o.id).slice(0, 12) : [], ids = new Set(l.map((p) => p.uid)); for (const [k, a] of real) if (!ids.has(k)) { a.box.remove(); real.delete(k); }
-      for (const p of l) { const x = (p.me.x ?? 50) / 100 * w, y = bottom - (p.me.y || 0) / 12 * (bottom - top); let a = real.get(p.uid); if (!a) { a = actor(x, y, { uid: p.uid }); tag(a, nameOf(p), () => meet(g, a.p)); real.set(p.uid, a); } a.p = p; a.tx = x; a.ty = y; const id = JSON.stringify([p.look, p.gear]); if (a.id !== id) { a.id = id; try { art.hero(a.im, p.look || {}, gradeTier(p.gear || 0), Math.floor(p.gear || 0)); } catch { art.hero(a.im, {}); } } }
+      for (const p of l) { const x = (p.me.x ?? 50) / 100 * w, y = bottom - (p.me.y || 0) / 12 * (bottom - top); let a = real.get(p.uid); if (!a) { a = actor(x, y, { uid: p.uid }); tag(a, nameOf(p), () => meet(g, a.p)); real.set(p.uid, a); } a.p = p; const gu = p.me?.guild, gk = gu ? gu.name + gu.color + gu.emblem : ''; if (a.gk !== gk) { a.gk = gk; a.gl.replaceChildren(...[guildLine(gu)].filter(Boolean)); } a.tx = x; a.ty = y; const id = JSON.stringify([p.look, p.gear]); if (a.id !== id) { a.id = id; try { art.hero(a.im, p.look || {}, gradeTier(p.gear || 0), Math.floor(p.gear || 0)); } catch { art.hero(a.im, {}); } } }
       text(sub, real.size ? `${real.size + 1} players here. ${o.sub()}` : o.sub());
     }
     function dress() { const L = heroLook(g.s, g.sim.st.cls), sc = gearScore(g.s.equipped), id = JSON.stringify([L, sc]); if (id !== wore) { wore = id; art.hero(me.im, L, gradeTier(sc), Math.floor(sc)); } }
