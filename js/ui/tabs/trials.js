@@ -15,7 +15,7 @@ const pct = (v) => `${v > 0.995 ? '99+' : v < 0.01 ? 'under 1' : Math.round(v * 
 export default {
   id: 'trials', label: 'Trials', icon: 'tower',
   mount(root, g) {
-    const a = h('div'), b = h('div'), c = h('div'); const nav = subnav([['tower', 'Tower', [a]], ['world', 'World boss', [b]], ['arena', 'Arena', [c]]], () => view?.update()); root.append(nav.el, a, b, c);
+    const a = h('div'), b = h('div'), c = h('div'); const nav = subnav([['tower', 'Tower', [a]], ['world', 'Daily boss', [b]], ['arena', 'Arena', [c]]], () => view?.update()); root.append(nav.el, a, b, c);
     const busy = () => g.sim.trial || g.sim.duel || g.sim.raid || g.s.paused, start = (k) => { if (g.sim.startTrial(k)) g.renderer.battleTop(); else g.toast('Finish the current fight first'); };
     const auto = () => g.s.auto.on && g.s.auto.trials && h('p.autonote', {}, icon('auto', 18), 'Autopilot fights these for you. You can still step in and watch.');
     const tower = page(a, g, { stamp: () => `${g.s.tower.best}|${!!busy()}|${Math.round(g.sim.rating * 12)}|${g.s.auto.on}${g.s.auto.trials}`, draw: () => {

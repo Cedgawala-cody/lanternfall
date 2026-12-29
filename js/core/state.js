@@ -21,6 +21,10 @@ import * as Trials from '../features/trials.js';
 import * as War from '../features/war.js';
 import * as Craft from '../features/craft.js';
 import * as Home from '../features/home.js';
+import * as Fishing from '../features/fishing.js';
+import * as Mining from '../features/mining.js';
+import * as Farm from '../features/farm.js';
+import * as League from '../features/league.js';
 import * as Season from '../features/season.js';
 import * as Bonds from '../features/bonds.js';
 import * as Presets from '../features/presets.js';
@@ -50,7 +54,7 @@ export function newState(now = Date.now()) {
     title: { name: 'Lamplighter', pick: 'auto', seen: {}, found: [], bosses: 0 },   // see config/titles.js; seen = ranks already earned
     guild: null,                       // your own guild, see engine/guild.js
     heroes: Heroes.fresh(), wish: Wish.fresh(), pets: Pets.fresh(), mounts: Mounts.fresh(), skills: Skills.fresh(), cards: Skills.freshCards(), ...Trials.fresh(),
-    war: War.fresh(), craft: Craft.fresh(), home: Home.fresh(), fest: Season.freshFest(), daily: Season.freshDaily(),
+    war: War.fresh(), craft: Craft.fresh(), home: Home.fresh(), fishing: Fishing.fresh(), mining: Mining.fresh(), farm: Farm.fresh(), league: League.fresh(), fest: Season.freshFest(), daily: Season.freshDaily(),
     squad: '',                         // the online squad I am in
     post: [],                          // presents already opened, by their number in the online box
     gifts: 1, tales: {}, rival: Bonds.freshRival(), presets: [], auto: Auto.fresh(),
@@ -203,7 +207,7 @@ export function hydrate(raw) {
     };
   }
   s.heroes = Heroes.clean(raw.heroes); s.wish = Wish.clean(raw.wish); s.pets = Pets.clean(raw.pets); s.mounts = Mounts.clean(raw.mounts); s.skills = Skills.clean(raw.skills); s.cards = Skills.cleanCards(raw.cards);
-  Object.assign(s, Trials.clean(raw)); s.war = War.clean(raw.war); s.craft = Craft.clean(raw.craft); s.home = Home.clean(raw.home);
+  Object.assign(s, Trials.clean(raw)); s.war = War.clean(raw.war); s.craft = Craft.clean(raw.craft); s.home = Home.clean(raw.home); s.fishing = Fishing.clean(raw.fishing); s.mining = Mining.clean(raw.mining); if (s.place !== 'harbor') s.fishing.on = false; if (s.place !== 'mine') s.mining.on = false; s.farm = Farm.clean(raw.farm); s.league = League.clean(raw.league); if (s.place !== 'farm') s.farm.on = false;
   s.fest = Season.cleanFest(raw.fest); s.daily = Season.cleanDaily(raw.daily); s.gifts = int(raw.gifts, 1); s.squad = /^[-\w]{10,40}$/.test(raw.squad || '') ? raw.squad : ''; s.post = (Array.isArray(raw.post) ? raw.post : []).filter((k) => typeof k === 'string' && k.length < 60).slice(0, 200); s.tales = Bonds.cleanTales(raw.tales); s.rival = Bonds.cleanRival(raw.rival, s.bestFloor);
   s.presets = Presets.clean(raw.presets, wear, dye); s.auto = Auto.clean(raw.auto);
   s.entry = { shape: /^[a-z]+$/.test(raw.entry?.shape || '') ? raw.entry.shape : 'none', el: ELEMENTS[raw.entry?.el] ? raw.entry.el : 'light' };
@@ -218,7 +222,7 @@ export function hydrate(raw) {
   return s;
 }
 
-function cleanItem(it) {
+export function cleanItem(it) {
   if (!it || !SLOTS[it.slot] || !Number.isFinite(it.id)) return null;
   return {
     id: int(it.id, 1, 1), slot: it.slot, base: int(it.base, 0, 0, SLOTS[it.slot].bases.length - 1),

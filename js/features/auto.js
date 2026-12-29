@@ -17,9 +17,9 @@ import { CONSTELLATION } from '../config/balance.js';
 import { num } from './clean.js';
 
 /* Each job: name, what it does, on at first?, group. Off at first = spends something you may want to enjoy yourself. */
-export const GROUPS = { fight: 'Fighting', grow: 'Gear and squad', call: 'Summoning', world: 'Town and guild', far: 'The long climb' };
+export const GROUPS = { fight: 'Fighting', grow: 'Gear and squad', call: 'Summoning', world: 'Town and guild', modes: 'Fishing, mining, garden and online', far: 'The long climb' };
 export const SWITCHES = {
-  trials: ['Fight trials', 'Tower floors you can win, world boss strikes and arena duels.', true, 'fight'],
+  trials: ['Fight trials', 'Tower floors you can win, daily boss strikes and arena duels.', true, 'fight'],
   raids:  ['Send out raids', 'Guild and dungeon raids with good odds, as soon as they are ready.', true, 'fight'],
   forge:  ['Forge gear', 'Spends about half your gold and all your dust on the weakest slot.', true, 'grow'],
   heroes: ['Level the squad', 'Raises whoever is behind, and swaps in stronger heroes.', true, 'grow'],
@@ -35,6 +35,14 @@ export const SWITCHES = {
   town:   ['Eat and draw fortunes', 'Buffs from street food and the shrine, without leaving the stairs.', true, 'world'],
   guild:  ['Run your guild', 'Interviews, events, meetings, rooms and the war map, once you have founded one.', true, 'world'],
   craft:  ['Run the workshop', 'Makes things whenever materials pile up, and decorates the house.', true, 'world'],
+  tools:  ['Better rods, picks and soil', 'Spends Pearls, Quartz and Clovers on tools, and opens new waters.', true, 'modes'],
+  garden: ['Tend the garden', 'Buys beds and the best seeds, waters, plants and picks.', true, 'modes'],
+  kitchen: ['Cook meals', 'Cooks whenever a boost has run out and the ingredients are there.', true, 'modes'],
+  maps:   ['Follow treasure maps', 'Digs up what the maps lead to.', true, 'modes'],
+  bosses: ['Join world bosses', 'Joins every world boss while you are on the stairs. It never pulls you out of fishing, mining or the garden.', true, 'modes'],
+  contest: ['Duels and the weekly dungeon', 'Fights your daily duels and tries the dungeon twice a day.', false, 'modes'],
+  spend:  ['Spend Pearls, Quartz and Clovers', 'Buys from the three shops whatever costs less than a tenth of the purse.', false, 'modes'],
+  breed:  ['Breed pets', 'Pairs your two best grown pets while treats are plenty.', false, 'modes'],
   claim:  ['Collect rewards', 'Quests, milestones, daily gifts and party stories.', true, 'far'],
   cls:    ['Find better classes', 'Takes the free daily roll, and buys a class a full letter better, keeping your gem reserve.', false, 'far'],
   ascend: ['Ascend when stuck', 'When half an hour brings hardly any new floors. Also spends the Soul Shards.', false, 'far'],
@@ -94,7 +102,7 @@ export function trials(sim, did = []) {
   const s = sim.s; let floors = 0;
   while (floors < 25 && foresee(sim.st, towerFoe(s.tower.best + 1), TOWER.time).win) { clearTower(s); floors++; }
   if (floors) did.push(`Tower: ${floors} floor${floors > 1 ? 's' : ''} cleared, now ${s.tower.best}`);
-  worldState(s); while (strikesLeft(s) > 0 && !s.world.paid) { const r = strike(s); if (r.won) { did.push(`World boss beaten: +${r.won.gems} gems`); break; } }
+  worldState(s); while (strikesLeft(s) > 0 && !s.world.paid) { const r = strike(s); if (r.won) { did.push(`Daily boss beaten: +${r.won.gems} gems`); break; } }
   while (tickets(s) > 0) { const foe = rivals(s).sort((a, b) => arenaChance(s, b) * (2 + 100 - b.rank) - arenaChance(s, a) * (2 + 100 - a.rank))[0]; spendTicket(s); const r = arenaResult(s, foe, sim.rng() < arenaChance(s, foe)); if (r.league) did.push('Promoted in the arena'); }
 }
 /** Every half hour, look back: if the run has slowed to a crawl, start over, stronger. */

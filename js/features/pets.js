@@ -10,13 +10,24 @@ const ADJ = ['Ember', 'Moss', 'Cloud', 'River', 'Star', 'Thorn', 'Honey', 'Frost
 const NAMES = ['Biscuit', 'Mochi', 'Pip', 'Toast', 'Waffles', 'Bean', 'Noodle', 'Pickle', 'Dumpling', 'Turnip', 'Button', 'Pepper', 'Marble', 'Tofu', 'Rusty', 'Olive', 'Comet', 'Gravy', 'Sprout', 'Domino', 'Peaches', 'Bramble', 'Nugget', 'Ube', 'Taro', 'Pandan'];
 const FX = { atkPct: 14, hpPct: 18, gold: 24, xp: 18, luck: 12, critDmg: 22, boss: 18, elem: 14, haste: 6 };
 const KEYS = Object.keys(FX), cache = new Map();
+/** Two pets, one egg. The little one takes after both: a seed is looked for whose pet has the body, colours and marks of its parents. */
+export const BREED = { level: 10, treats: 30 };
+export const breedPrice = (s) => Math.min(1e6, Math.round(BREED.treats * 1.12 ** (s.pets.bred || 0)));
+export const canBreed = (s, a, b) => !!a && !!b && a !== b && levelOf(a) >= BREED.level && levelOf(b) >= BREED.level && s.pets.treats >= breedPrice(s) && s.pets.eggs.length < PETS.eggs;
+export function breed(s, a, b, rng = Math.random) {
+  if (!canBreed(s, a, b)) return null; const A = petInfo(a), B = petInfo(b), hue = (x) => Number(/hsl\((-?\d+)/.exec(x)?.[1] || 0), one = (x, y) => (rng() < 0.5 ? x : y), rare = rng() < 0.1, want = { body: one(A.body, B.body), h: hue(one(A, B).art.c), h2: hue(one(A, B).art.c2), mark: one(A, B).art.mark, horn: one(A, B).art.horn };
+  let best = 0, top = -1; const off = (x, y) => { const d = Math.abs(x - y) % 360; return Math.min(d, 360 - d) / 180; };
+  for (let i = 0; i < 2500; i++) { const seed = newSeed(rng), x = grown({ seed, score: 4 }), v = (x.body === want.body ? 3 : 0) + (rare ? 0 : 1.6 * (1 - off(hue(x.art.c), want.h)) + (1 - off(hue(x.art.c2), want.h2))) + (x.art.mark === want.mark ? 0.7 : 0) + (rare ? (x.art.horn === 'crest' ? 2 : 0) : x.art.horn === want.horn ? 0.7 : 0); if (v > top) { top = v; best = seed; } }
+  s.pets.treats -= breedPrice(s); s.pets.bred = (s.pets.bred || 0) + 1; const score = Math.round(((a.score + b.score) / 2 + 0.2 + rng() * 0.6 + (rare ? 1.8 : 0)) * 10) / 10, sec = 45 * 60; s.pets.eggs.push({ id: s.pets.next++, seed: best, score, left: sec, of: sec }); return { rare, score };
+}
 export function petInfo(p) {
   const key = `${p.seed}|${p.score}`; let d = cache.get(key); if (d) return d;
+  if (cache.size > 2000) cache.clear(); d = grown(p); cache.set(key, d); return d;
+}
+function grown(p) {
   const { r, pick } = picker(p.seed ^ 0x77a1), body = pick(BODIES), hue = r() * 360, el = pick(ELEMENT_KEYS), a = pick(KEYS), b = pick(KEYS.filter((k) => k !== a)), m = PETS.perLetter ** (p.score - PETS.neutral), fx = {};
   for (const k of [a, b]) fx[k] = Math.round(FX[k] * m * (0.8 + r() * 0.4) * 10) / 10;
-  d = { name: pick(NAMES), kind: `${pick(ADJ)} ${BODY[body]}`, el, fx, body, art: { body, c: `hsl(${Math.round(hue)} ${Math.round(28 + r() * 50)}% ${Math.round(42 + r() * 28)}%)`, c2: `hsl(${Math.round(hue + 120 + r() * 120)} 60% 68%)`, horn: r() < 0.35 ? pick(['one', 'two', 'crest']) : null, mark: pick(['none', 'spots', 'stripes', 'belly', 'socks']) } };
-  if (cache.size > 2000) cache.clear();
-  cache.set(key, d); return d;
+  return { name: pick(NAMES), kind: `${pick(ADJ)} ${BODY[body]}`, el, fx, body, art: { body, c: `hsl(${Math.round(hue)} ${Math.round(28 + r() * 50)}% ${Math.round(42 + r() * 28)}%)`, c2: `hsl(${Math.round(hue + 120 + r() * 120)} 60% 68%)`, horn: r() < 0.35 ? pick(['one', 'two', 'crest']) : null, mark: pick(['none', 'spots', 'stripes', 'belly', 'socks']) } };
 }
 export const levelOf = (p) => 1 + Math.floor((p.xp / 8) ** (1 / 1.7));
 export const xpAt = (lv) => 8 * (lv - 1) ** 1.7;
@@ -26,13 +37,13 @@ export const petPower = (p) => (1 + levelOf(p) * PETS.perLevel) * (1 + stageOf(p
 export const petArt = (p) => ({ ...petInfo(p).art, stage: Math.min(6, stageOf(p)), turn: Math.max(0, stageOf(p) - 6) * 40 % 360 });
 export const worth = (p) => PETS.perLetter ** p.score * petPower(p);
 
-export const fresh = () => ({ eggs: [{ id: 1, seed: 4021, score: 4, left: 180, of: 180 }], own: [], next: 2, pal: 0, ride: 0, treats: 5, hatched: 0 });
+export const fresh = () => ({ eggs: [{ id: 1, seed: 4021, score: 4, left: 180, of: 180 }], own: [], next: 2, pal: 0, ride: 0, treats: 5, hatched: 0, bred: 0 });
 export function clean(raw) {
   if (!raw) return fresh();
   const own = list(raw.own, (p) => p && Number.isFinite(p.seed) && Number.isFinite(p.id) && { id: int(p.id, 1, 1), seed: int(p.seed, 1, 1), score: num(p.score, 4, 0, 1e6), xp: num(p.xp) }, 400);
   const eggs = list(raw.eggs, (e) => e && Number.isFinite(e.seed) && { id: int(e.id, 1, 1), seed: int(e.seed, 1, 1), score: num(e.score, 4, 0, 1e6), left: num(e.left), of: num(e.of, 60, 1) }, PETS.eggs);
   const has = (id) => (own.some((p) => p.id === id) ? id : 0);
-  return { own, eggs, next: Math.max(int(raw.next, 1, 1), 1 + Math.max(0, ...own.map((p) => p.id), ...eggs.map((p) => p.id))), pal: has(raw.pal), ride: has(raw.ride), treats: int(raw.treats), hatched: int(raw.hatched) };
+  return { own, eggs, next: Math.max(int(raw.next, 1, 1), 1 + Math.max(0, ...own.map((p) => p.id), ...eggs.map((p) => p.id))), pal: has(raw.pal), ride: has(raw.ride), treats: int(raw.treats), hatched: int(raw.hatched), bred: int(raw.bred) };
 }
 export const find = (s, id) => s.pets.own.find((p) => p.id === id);
 export function addEgg(s, score, rng = Math.random) {

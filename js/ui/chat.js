@@ -89,7 +89,7 @@ export function setupChat(g, talk) {
   const queue = []; let up = null;
   function next() {
     if (up || !queue.length) return; if (g.dark || document.hidden || document.querySelector('.cinema, .newplayer')) { setTimeout(next, 3000); return; }
-    const n = queue.shift(); up = banner(n, g.s.settings.reducedMotion); document.getElementById('arena-scene').append(up.el); up.start(); n.seen(); g.chimes.play('prestige'); setTimeout(() => { up.el.classList.add('leave'); setTimeout(() => { up.el.remove(); up = null; next(); }, 450); }, up.ms);
+    const n = queue.shift(); up = banner(n, g.s.settings.reducedMotion); (g.mode?.el || document.getElementById('arena-scene')).append(up.el); up.start(); n.seen(); g.chimes.play('prestige'); setTimeout(() => { up.el.classList.add('leave'); setTimeout(() => { up.el.remove(); up = null; next(); }, 450); }, up.ms);
   }
   g.bus.on('news', (n) => { queue.push(n); next(); });
 }

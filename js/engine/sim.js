@@ -10,6 +10,8 @@ import { rollRarity, makeItem, itemName, salvageValue, gradeScore, grade } from 
 import { bossFor, CALAMITY } from '../config/bosses.js';
 import { SHRINE, buffName } from '../config/buffs.js';
 import { relax, meet, restock } from './town.js';
+import * as Fishing from '../features/fishing.js';
+import * as Mining from '../features/mining.js';
 import { PARTY } from '../config/people.js';
 import { unlockLook, showGear } from './wardrobe.js';
 import { tickGuild, duelResult } from './guild.js';
@@ -28,6 +30,7 @@ import { festivalAt, sync as syncFestival } from '../features/season.js';
 import { chase } from '../features/bonds.js';
 import { tickWar } from '../features/war.js';
 import { reward as mountReward } from '../features/mounts.js';
+import * as League from '../features/league.js';
 import { RULES, TOWER, WORLD, ARENA, towerFoe, worldFoe, worldState, clearTower, strike, strikesLeft, tickets, spendTicket, arenaResult } from '../features/trials.js';
 import { dayOf } from '../features/clean.js';
 import { derive, rating, power, elementMult, mitigate, forgeCost, xpNeed, rank } from './stats.js';
@@ -171,14 +174,23 @@ export class Sim {
     this.heroHp = this.st.hp; this.enemy = null; this.bus.emit('trial', this.trial); this.travel(0.8);
     return true;
   }
+  /** A fight brought in from outside: a duel with a real player, the weekly dungeon, a treasure or the boss everyone fights. foe() makes the next opponent. */
+  startFight(kind, seconds, foe, extra = {}) {
+    if (this.duel || this.raid || this.trial || this.s.paused) return false;
+    if (this.s.place) { this.s.place = null; this.s.fishing.on = this.s.mining.on = this.s.farm.on = false; this.bus.emit('place', null); }
+    this.trial = { kind, left: seconds, limit: seconds, floor: 1, dealt: new Decimal(0), foe, rooms: 0, ...extra };
+    this.heroHp = this.st.hp; this.enemy = null; this.bus.emit('trial', this.trial); this.travel(0.8); return true;
+  }
   spawnTrial() {
     const t = this.trial, st = this.st;
-    if (t.kind === 'tower') this.enemy = { ...towerFoe(t.floor), hp: towerFoe(t.floor).hp };
+    if (t.foe) { this.enemy = t.foe(t); }
+    else if (t.kind === 'tower') this.enemy = { ...towerFoe(t.floor), hp: towerFoe(t.floor).hp };
     else { const w = worldFoe(dayOf()), full = st.dps.mul(WORLD.seconds * WORLD.life * st.boss); this.enemy = { ...w, trial: 'world', boss: true, elite: false, traits: [], aspd: 0.8, regen: 0, critCut: 1, enrage: 0, reward: 0, time: t.limit, hp: full.mul(worldState(this.s).left), maxHp: full, atk: st.hp.mul(0.04) }; }
     this.enemy.maxHp ??= this.enemy.hp; this.rage = 1; this.heroTimer = this.enemyTimer = 0; this.bossTime = t.left;
-    this.prepareMatchup(); this.phase = 'fight'; this.bus.emit('spawn', this.enemy);
+    this.prepareMatchup(); if (this.enemy.flat) { this.enemyHit = this.enemy.atk; this.hit = st.atk.mul(st.elem); this.critHit = this.hit.mul(1 + st.critDmg / 100); } this.phase = 'fight'; this.bus.emit('spawn', this.enemy);
   }
   endTrial(won) {
+    if (this.trial.foe) { const t = this.trial, e = this.enemy; if (e) t.part = 1 - Math.max(0, Math.min(1, e.hp.div(e.maxHp).toNumber())); this.trial = null; this.enemy = null; this.heroHp = this.st.hp; this.bus.emit('trialEnd', { kind: t.kind, won, name: e?.name, t }); t.over?.(won, t); return this.travel(1); }
     const t = this.trial, e = this.enemy, out = { kind: t.kind, won, name: e?.name, floor: t.floor };
     if (t.kind === 'tower') { if (won) out.got = clearTower(this.s); }
     else { const full = this.st.dps.mul(WORLD.seconds * this.st.boss), share = Math.min(1.5, t.dealt.div(full).toNumber()); out.result = strike(this.s, share); out.won = true; }
@@ -260,6 +272,7 @@ export class Sim {
   /* ---------- Live simulation ---------- */
   advance(dt) {
     if (!(dt > 0) || this.s.paused) return null;
+    if (this.s.fishing.on || this.s.mining.on || this.s.farm.on) return this.work(dt);
     if (this.s.place && !this.duel && !this.raid && !this.trial) {              // on a break: rest instead of fighting
       const used = relax(this.s, dt);
       if (!this.s.place) { this.recompute(); this.heroHp = this.st.hp; this.travel(0.3); this.bus.emit('place', null); }
@@ -270,6 +283,14 @@ export class Sim {
     this.acc += dt;
     while (this.acc >= COMBAT.step) { this.acc -= COMBAT.step; this.step(COMBAT.step); }
     return null;
+  }
+
+  /** Fishing and mining mode: nothing else happens but that, the eggs and the gatherers. */
+  work(dt) {
+    const mode = this.s.fishing.on ? Fishing : this.s.mining.on ? Mining : null, s = this.s, rest = s.rested, hours = Math.min(dt, COMBAT.maxOffline); s.rested = 0; this.passTime(hours); s.rested = rest;
+    if (!mode) return null;                         // the garden has its own clock
+    if (dt < 60) { mode.tick(this, dt); return null; }
+    this.worked = mode.away(this, dt); this.bus.emit('worked'); return null;
   }
 
   step(dt) {
@@ -359,6 +380,8 @@ export class Sim {
   }
 
   kill() {
+    if (this.trial?.kind === 'dung') { this.bus.emit('kill', this.enemy); this.trial.rooms++; this.trial.floor++; this.heal(0.35); return this.travel(0.25); }
+    if (this.trial?.kind === 'everyone') { this.enemy.hp = this.enemy.maxHp.mul(0.001); return; }                   // it falls when everybody together has done enough
     if (this.trial) { this.bus.emit('kill', this.enemy); return this.endTrial(true); }
     if (this.duel) { this.bus.emit('kill', this.enemy); return this.endDuel(true); }
     if (this.raid) {
@@ -411,6 +434,8 @@ export class Sim {
   /** Small extras from every enemy: pet experience, cards, eggs and festival tokens. */
   keepsakes(e) {
     const s = this.s, more = (this.cheat.loot ? 40 : 1) * (this.event?.egg || 1), E = this.event;
+    if (E?.pearl && this.rng() < E.pearl) s.fishing.pearls += Math.max(1, Math.round(Fishing.water(s.fishing.open).worth));
+    if (E?.quartz && this.rng() < E.quartz) s.mining.quartz += Math.max(1, Math.round(Mining.layer(Mining.layerAt(s.mining.best)).worth));
     if (E?.bits && this.rng() < E.bits) s.gems += 3;
     if (E?.comet && this.rng() < E.comet) { s.wish.comets++; this.log('A Comet Ticket fell from the sky', '#e0a8ff'); }
     for (const id of new Set([s.pets.pal, s.pets.ride])) { const p = id && findPet(s, id); if (p) p.xp += e.boss ? 6 : e.elite ? 3 : 1; }
@@ -449,6 +474,7 @@ export class Sim {
   fail(reason) {
     if (this.duel) return this.endDuel(false);
     if (this.raid) return this.endRaid(false);
+    if (this.trial?.kind === 'everyone') { this.heroHp = this.st.hp; return; }
     if (this.trial) return this.endTrial(false);
     const s = this.s, f = s.floor, e = this.enemy;
     s.stats.deaths++;
@@ -491,10 +517,10 @@ export class Sim {
   }
 
   /* ---------- Rewards ---------- */
-  addGold(g) { g = g.mul((this.cheat.gold || 1) * (this.mates?.gain || 1) * (this.event?.gold || 1)).ceil(); this.s.gold = this.s.gold.add(g); this.s.stats.goldEarned = this.s.stats.goldEarned.add(g); }
+  addGold(g) { g = g.mul((this.cheat.gold || 1) * (this.mates?.gain || 1) * (this.clan || 1) * (this.event?.gold || 1)).ceil(); this.s.gold = this.s.gold.add(g); this.s.stats.goldEarned = this.s.stats.goldEarned.add(g); }
   addXp(x) {
     const s = this.s;
-    s.xp = s.xp.add(this.cheat.xp || this.mates || this.event ? x.mul((this.cheat.xp || 1) * (this.mates?.gain || 1) * (this.event?.xp || 1)) : x);
+    s.xp = s.xp.add(this.cheat.xp || this.mates || this.clan || this.event ? x.mul((this.cheat.xp || 1) * (this.mates?.gain || 1) * (this.clan || 1) * (this.event?.xp || 1)) : x);
     let ups = 0;
     for (let need = xpNeed(s.level); s.xp.gte(need) && ups < 1000; need = xpNeed(s.level)) { s.xp = s.xp.sub(need); s.level++; s.stats.levels++; ups++; }
     if (ups) { this.recompute(); this.bus.emit('level', s.level); }
@@ -653,6 +679,7 @@ export class Sim {
     if (this.event && seconds > 300) { const e = this.event; this.event = null; this.recompute(); try { return this.fastForward(seconds); } finally { this.event = e; this.recompute(); } }      // hours away do not count as event time
     if (this.trial) { this.trial = null; this.enemy = null; this.bus.emit('trialEnd', null); }
     if (this.duel || this.raid) { this.duel = this.raid = null; this.enemy = null; this.bus.emit('raidEnd', null); }   // slept through it: no result, no cooldown
+    if (this.s.fishing.on || this.s.mining.on || this.s.farm.on) { this.work(seconds); return { seconds: 0, floors: 0, floor: this.s.floor, levels: 0, gold: ZERO, kills: 0, bosses: 0, items: 0, legendaries: 0, gems: 0, dust: ZERO }; }
     if (this.s.place) {                            // offline in town: rest up, then walk back and fight
       seconds -= relax(this.s, seconds);
       if (!this.s.place) { this.recompute(); this.heroHp = this.st.hp; } else seconds = 0;

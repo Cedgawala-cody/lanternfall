@@ -12,6 +12,7 @@ import { createPost } from './post.js';
 import { createTalk } from './talk.js';
 import { setupChat } from '../ui/chat.js';
 import { watchInvites } from '../ui/squadpage.js';
+import { createHub } from './hub.js';
 import { askName, newPlayer } from '../ui/tabs/ranks.js';
 
 const META = 'lanternfall.cloud', ASIDE = 'lanternfall.aside', EVERY = 5 * 60e3;
@@ -81,7 +82,7 @@ export function follow(g, link) {
     catch (e) { if (e.conflict) { link.state = 'conflict'; lost(); } else { console.error(e); link.state = 'offline'; } return false; }
   })().finally(() => { busy = null; });
   setInterval(() => link.push(), EVERY); setInterval(() => { if (!g.stopped) link.board.send(); }, 30e3);
-  link.api.live?.().then((live) => { if (!live) return; link.live = live; link.talk = createTalk(g, link, live); setupChat(g, link.talk); watchInvites(g); }).catch((e) => console.warn('No chat', e)); setTimeout(() => link.push(), 20e3);
+  link.api.live?.().then((live) => { if (!live) return; link.live = live; link.talk = createTalk(g, link, live); setupChat(g, link.talk); watchInvites(g); link.hub = createHub(g, link, live); g.bus.emit('hub'); }).catch((e) => console.warn('No chat', e)); setTimeout(() => link.push(), 20e3);
   if (!cleanName(g.s.title.name) || g.s.title.name === 'Lamplighter') newPlayer(g);            // the account needs a name before anything else
   /* Ask once about the leaderboards, when nothing else is open and there is something to show. */
   const ask = setInterval(() => { if (g.s.settings.boardAsked || link.owner) return clearInterval(ask); if (g.dark || document.hidden || g.s.bestFloor < 5 || document.querySelector('dialog[open], .cinema, .gate, #admin')) return; clearInterval(ask); askName(g); }, 3000);

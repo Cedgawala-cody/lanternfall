@@ -73,6 +73,18 @@ Scales) every 2 hours. Gear is made for your current level. Tune it all in `js/c
 Dungeon Crawl Stone Soup tile set on GitHub, restyles them to match and keeps them for offline play. Turn it off under
 Settings > Extra art. The list and source are in `js/config/library.js`.
 
+**World events** start every 20 minutes for all players at once and last 5 (`js/config/events.js`). The timer sits in the
+corner of the battle.
+
+**Fishing, mining and the garden** are full-screen modes, opened from World > Town. Waters, mine layers and seeds never end.
+Rules: `js/features/fishing.js`, `mining.js`, `farm.js`. The kitchen in the Workshop turns fish and crops into long boosts.
+
+**World > Online** holds the season, weekly contests, duels with other players' heroes, the weekly dungeon, treasure maps, the
+market, clans and visits (`js/features/league.js`, `js/online/hub.js`). A world boss for everybody comes at ten and at forty past
+every hour. The season, dungeon and maps also work without an account.
+
+**In town**, tap anywhere to walk there.
+
 **Changing things**
 
 - Numbers, items, enemies, areas: `js/config/balance.js`

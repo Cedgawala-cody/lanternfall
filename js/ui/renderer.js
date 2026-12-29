@@ -39,12 +39,13 @@ import quests from './tabs/quests.js';
 import ascension from './tabs/ascension.js';
 import settings from './tabs/settings.js';
 import ranks from './tabs/ranks.js';
+import online from './tabs/online.js';
 
 /* Five groups along the bottom (keys 1 to 5), the pages of the open group in a row above the page.
    Groups marked true have no button of their own: they are opened from the Menu button at the top right. */
 const MENU = [
   ['battle', 'Battle', 'sword', [arena, quests, trials, ascension, ranks]], ['team', 'Heroes', 'shirt', [squad, loadout, classes, skills, pets]], ['pull', 'Summon', 'comets', [summon]],
-  ['world', 'World', 'mug', [town, guild, home, craft, friends]], ['trade', 'Shops', 'shop', [shops, festival]],
+  ['world', 'World', 'mug', [town, online, guild, home, craft, friends]], ['trade', 'Shops', 'shop', [shops, festival]],
   ['style', 'Looks', 'hat', [wardrobe, titles, photo], true], ['more', 'Game', 'gear', [autopilot, settings], true],
 ];
 const TABS = MENU.flatMap(([, , , list]) => list);
@@ -149,7 +150,7 @@ export class Renderer {
   /** Mode or window changed: decide which scene is live and repaint once. */
   layoutChanged() {
     const pageSeen = !document.hidden, mini = this.g.taskbar.mini, pop = this.g.taskbar.popped;
-    this.fullOn = !this.g.dark && (pop || (pageSeen && !mini)); this.stripOn = !this.g.dark && pageSeen && mini && !pop;
+    this.fullOn = !this.g.dark && !this.g.mode?.el && (pop || (pageSeen && !mini)); this.stripOn = !this.g.dark && pageSeen && mini && !pop;
     this.scene.setActive(this.fullOn); this.g.taskbar.scene.setActive(this.stripOn);
     this.frame(performance.now(), true);
   }

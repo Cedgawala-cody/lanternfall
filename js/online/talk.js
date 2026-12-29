@@ -30,7 +30,9 @@ export function createTalk(g, link, live) {
       try { await live.say(uid, { ...mine(), text: t }); return 'ok'; } catch (e) { console.warn(e); return 'refused'; }
     },
     /** Owners only: a banner for everybody, which also stays in the chat. */
-    async announce(text, ev = g.eventByHand) { const t = cleanText(text); if (!t) return false; said = Date.now(); await live.say(uid, { ...mine(), text: t, news: true }, { ...mine(), text: t, ...(ev && ev.until > live.time() ? { ev } : {}) }); return true; },
+    async announce(text, ev = g.eventByHand, tb = g.bossByHand) { const t = cleanText(text); if (!t) return false; said = Date.now(); await live.say(uid, { ...mine(), text: t, news: true }, { ...mine(), text: t, ...(ev && ev.until > live.time() ? { ev } : {}), ...(tb && tb.until > live.time() ? { tb } : {}) }); return true; },
+    /** Owners only: the world boss, right now. */
+    boss(minutes, words) { const from = Math.floor(live.time()); return talk.announce(words, g.eventByHand, { from, until: from + minutes * 60e3 }); },
     /** Owners only: an event for everybody, starting now. It travels with the announcement; null ends it. */
     event(id, minutes, words) { const from = Math.floor(live.time()); return talk.announce(words, id ? { id, from, until: from + minutes * 60e3 } : null); },
     unsay: (key) => live.unsay(key), mute: (who, on) => live.mute(who, on),
@@ -38,14 +40,14 @@ export function createTalk(g, link, live) {
     hide(who, on) { on ? hidden.add(who) : hidden.delete(who); store(HIDE, [...hidden].slice(-500)); bus.emit('chat'); bus.emit('here'); },
     /** Tell the others where I am. */
     async be(force = false) {
-      if (!open || g.stopped) return; const s = g.s, me = pack(s, g.sim);
+      if (!open || g.stopped) return; const s = g.s, me = { ...pack(s, g.sim), ...(s.place && g.walkTo ? g.walkTo : {}) };
       const card = { ...mine(), level: whole(s.level), floor: whole(s.bestFloor), place: s.place && s.place !== 'house' ? s.place : '', ...tag }, plainLook = card.look; card.look = wrap(heroLook(s, g.sim.st.cls), tierOf(s), me);
-      const key = JSON.stringify([card.name, plainLook, still(me), card.c, card.place, card.wave, Math.floor(card.floor / 10)]); if (!force && key === last) return; last = key;
+      const key = JSON.stringify([card.name, plainLook, still(me), card.c, card.place, me.x, me.y, card.wave, Math.floor(card.floor / 10)]); if (!force && key === last) return; last = key;
       try { await live.be(uid, card); } catch (e) { last = ''; console.warn('Could not say where I am', e.code || e); }
     },
     wave(name) { tag = { wave: `waves at ${name}`.slice(0, 60), waveAt: Math.floor(live.time()) }; return talk.be(true); },
     /** Listen to who is here only while somebody is looking. */
-    watch() { const R = g.renderer, on = !!(talk.looking || g.s.place || document.getElementById('admin') || (R.current === 'town' && !R.focused)); if (on && !stop) stop = live.here(gather); else if (!on && stop) { stop(); stop = null; } },
+    watch() { const R = g.renderer, on = !!(talk.looking || g.s.place || document.getElementById('admin') || (['town', 'online'].includes(R.current) && !R.focused)); if (on && !stop) stop = live.here(gather); else if (!on && stop) { stop(); stop = null; } },
     /** Real players in the place where I am. */
     around() { return g.s.place && g.s.place !== 'house' ? Object.values(talk.here).filter((p) => p.place === g.s.place && p.uid !== uid && !hidden.has(p.uid)).sort((a, b) => b.owner - a.owner || a.at - b.at) : []; },
   };
@@ -63,7 +65,7 @@ export function createTalk(g, link, live) {
     talk.list.push(x); if (talk.list.length > KEEP) talk.list.shift(); const fresh = live.time() - x.at < 15e3 && x.uid !== uid && !hidden.has(x.uid);
     bus.emit('chat', fresh ? x : null); if (live.time() - x.at < 15e3 && !hidden.has(x.uid)) bus.emit('say', { seed: `u:${x.uid}`, text: x.text });
   }, (key) => { const n = talk.list.length; talk.list = talk.list.filter((m) => m.key !== key); if (talk.list.length !== n) bus.emit('chat'); });
-  live.news((n) => { const at = whole(n.at); if (OWNERS.includes(n.uid)) { g.eventByHand = checkEvent(n.ev); bus.emit('worldEvent'); } if (!OWNERS.includes(n.uid) || at <= stored(NEWS, 0) || live.time() - at > DAY) return; const text = cleanText(n.text); if (!text) return; bus.emit('news', { ...person(n), text, at, seen: () => store(NEWS, at) }); });
+  live.news((n) => { const at = whole(n.at); if (OWNERS.includes(n.uid)) { g.eventByHand = checkEvent(n.ev); g.bossByHand = n.tb && Number.isFinite(n.tb.from) && Number.isFinite(n.tb.until) && n.tb.until > n.tb.from && n.tb.until - n.tb.from <= 36e5 ? { from: n.tb.from, until: n.tb.until } : null; bus.emit('worldEvent'); } if (!OWNERS.includes(n.uid) || at <= stored(NEWS, 0) || live.time() - at > DAY) return; const text = cleanText(n.text); if (!text) return; bus.emit('news', { ...person(n), text, at, seen: () => store(NEWS, at) }); });
   link.squad = createSquad(g, link, live, readCard);
   live.gifts(uid, (box) => link.post.open(box));
   live.line((on) => { open = on; last = ''; if (on) { talk.be(true); link.squad.listen(); if (Math.random() < 0.3) live.sweep().catch(() => {}); } bus.emit('here'); });

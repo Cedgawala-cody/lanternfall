@@ -1,5 +1,7 @@
 /* main.js - boots the game and connects engine, storage and interface. */
 import { setupEvents } from './ui/events.js';
+import { setupModes } from './ui/focusmode.js';
+import { setupTogether } from './ui/together.js';
 import { Bus } from './core/events.js';
 import { SaveManager } from './core/storage.js';
 import { newState } from './core/state.js';
@@ -54,6 +56,7 @@ class Game {
   /** Go to a place in town, or back to the stairs with null. */
   travel(place) {
     if (this.sim.duel || this.sim.raid || this.sim.trial) return;
+    this.s.fishing.on = this.s.mining.on = this.s.farm.on = false; this.sim.rod = this.sim.rock = null;          // a mode is turned on again by ui/focusmode.js
     if (place) visit(this.s, place); else leave(this.s);
     this.sim.recompute(); this.sim.heroHp = this.sim.st.hp;
     if (!place) this.sim.travel(0.5);
@@ -153,7 +156,7 @@ async function boot() {
   game.taskbar = new Taskbar(game);
   game.renderer = new Renderer(game); setupEvents(game);
   game.renderer.layoutChanged();
-  game.black = createBlack(game); setupPhone(game);
+  game.black = createBlack(game); setupPhone(game); setupModes(game); setupTogether(game);
   connectFeedback(game);
   game.startHeart();
   game.library.start();
@@ -190,7 +193,7 @@ function connectFeedback(g) {
   g.bus.on('raid', () => g.chimes.play('boss'));
   g.bus.on('raidEnd', (r) => { if (!r) return; if (r.won && Math.random() < FOUND.raidChance) r.title = findTitle(g.s); g.chimes.play(r.won ? 'prestige' : 'fail'); if (g.renderer.fullOn && !document.querySelector('dialog[open]')) raidReport(g, r); else g.toast(`${r.won ? 'Raid won' : 'Raid lost'}: ${r.boss}`, { ms: 8000 }); g.changed(true); });
   g.bus.on('trial', () => g.chimes.play('boss'));
-  g.bus.on('trialEnd', (r) => { if (!r) return; g.chimes.play(r.won ? 'legendary' : 'fail'); g.toast(r.kind === 'tower' ? (r.won ? `Tower floor ${r.floor} cleared: +${r.got.gems} gems${r.got.comets ? ', a Comet Ticket' : ''}${r.got.egg ? ', an egg' : ''}` : `Tower floor ${r.floor} held. Come back stronger.`) : r.result.won ? `${r.name} is beaten! +${r.result.won.gems} gems, 2 Comet Tickets and an egg` : `You took ${(r.result.dealt * 100).toFixed(1)}% off ${r.name}`, { ms: 7000 }); g.changed(true); });
+  g.bus.on('trialEnd', (r) => { if (!r || r.t) return; g.chimes.play(r.won ? 'legendary' : 'fail'); g.toast(r.kind === 'tower' ? (r.won ? `Tower floor ${r.floor} cleared: +${r.got.gems} gems${r.got.comets ? ', a Comet Ticket' : ''}${r.got.egg ? ', an egg' : ''}` : `Tower floor ${r.floor} held. Come back stronger.`) : r.result.won ? `${r.name} is beaten! +${r.result.won.gems} gems, 2 Comet Tickets and an egg` : `You took ${(r.result.dealt * 100).toFixed(1)}% off ${r.name}`, { ms: 7000 }); g.changed(true); });
   g.bus.on('hatch', (p) => { g.chimes.play('rare'); g.toast(`An egg hatched: ${petInfo(p).name}, a ${petInfo(p).kind}`, { color: '#8ee08a' }); g.changed(true); });
   g.bus.on('card', (c) => { if (c.boss) { g.chimes.play('legendary'); g.toast(`Boss card found: ${c.name}`, { color: 'var(--gold)' }); } g.changed(); });
   g.bus.on('rival', (r) => { if (g.renderer.visible) g.toast(`You passed your rival: \u201c${r.line}\u201d +${r.gems} gems`, { ms: 6000 }); });

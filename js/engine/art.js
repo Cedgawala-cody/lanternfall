@@ -528,6 +528,12 @@ const ICON = {
   tower(p) { p.rect(3.4, 3.4, 5.2, 8, '#a9b3c9').rect(2.4, 1, 1.8, 3, '#c9d1de').rect(5.1, 1, 1.8, 3, '#c9d1de').rect(7.8, 1, 1.8, 3, '#c9d1de').rect(5, 8, 2, 3.4, '#4a3a5a', true).rect(5.4, 5, 1.2, 1.6, '#ffd257', true); },
   auto(p) { p.ell(6, 6, 5, 5, '#5fb7b0').poly([[4.4, 3], [9.4, 6], [4.4, 9]], '#ffffff', false); },
   home(p) { p.poly([[0.6, 6], [6, 0.8], [11.4, 6]], '#c94f4f').rect(2, 5.6, 8, 5.6, '#f0dfb8').rect(5, 7.6, 2.2, 3.6, '#8c6239', true); },
+  hook(p) { p.line(8, 0.6, 8, 7, 1.3, '#c9d1de').fill((x, y) => { const q = Math.hypot(x - 5.4, y - 7.4); return q < 3.4 && q > 1.9 && y > 7; }, '#c9d1de', 0, 0, 12, 12).poly([[1.4, 8], [3.6, 5.2], [4, 8.4]], '#eef3fb').ell(8, 1.4, 1.3, 1.3, '#ff7a5c'); },
+  chest(p) { p.rect(1, 4.6, 10, 6, '#a8703f').ell(6, 4.4, 5, 3, '#c98d52').rect(1, 5, 10, 1.4, '#5d3f2a', true).rect(5, 4.6, 2, 2.8, '#ffd257'); },
+  pick(p) { p.line(2, 11, 8, 4.4, 1.6, '#a8703f').poly([[2.6, 2], [7, 1.2], [10.6, 4.4], [11.4, 9.4], [9, 5.8], [6.4, 3.4]], '#c9d1de'); },
+  clover(p) { p.line(6, 6, 7, 11.4, 1.3, '#3f8a3c').ell(3.8, 4, 2.6, 2.4, '#6fd35a').ell(8.2, 4, 2.6, 2.4, '#6fd35a').ell(4, 7.6, 2.4, 2.2, '#5fbf4c').ell(8, 7.6, 2.4, 2.2, '#5fbf4c').rect(5.4, 5.2, 1.4, 1.4, '#d8ffb0', true); },
+  pearls(p) { p.ell(6, 6, 5, 5, '#f4ecff').ell(4.4, 4.4, 1.6, 1.4, '#ffffff', true).ell(7.6, 8.4, 2, 1.4, '#cdb8ee', true); },
+  quartz(p) { p.poly([[6, 0.6], [9, 4], [8, 11], [4, 11], [3, 4]], '#ffc2e6').poly([[6, 1.4], [6, 10.4], [4.4, 10.4], [3.6, 4.4]], '#fff0fa', false).poly([[9.4, 7], [11.4, 8.4], [10.6, 11], [8.6, 11]], '#e58bc6'); },
   hammer(p) { p.line(6, 5, 6, 11.4, 1.6, '#8c6239').rect(1.6, 1, 8.8, 4, '#a9b3c9'); },
   hearts(p) { p.ell(3, 5, 2, 2, '#ff7a9c').ell(6.6, 5, 2, 2, '#ff7a9c').poly([[1, 5.8], [8.6, 5.8], [4.8, 10.6]], '#ff7a9c', false).ell(8.4, 2, 1.2, 1.2, '#ffb8d0').ell(10.6, 2, 1.2, 1.2, '#ffb8d0').poly([[7.4, 2.4], [11.6, 2.4], [9.5, 5]], '#ffb8d0', false); },
   party(p) { p.poly([[1, 11.4], [4, 4], [8.4, 8.4]], '#ffd257').rect(6, 1, 1.4, 1.4, '#ff7a9c', true).rect(9.4, 3, 1.4, 1.4, '#6fd3ff', true).rect(10, 7, 1.4, 1.4, '#8fd14f', true).rect(3, 1.6, 1.4, 1.4, '#c98bff', true); },
@@ -678,6 +684,15 @@ const PLACE = {
     for (const [x, k] of [[160, 1], [160, 0.66]]) { const h2 = 50 * k, w = 34 * k; p.rect(x - w, 66 - h2, 5 * k, h2, '#d9483f').rect(x + w - 5 * k, 66 - h2, 5 * k, h2, '#d9483f').rect(x - w - 7 * k, 63 - h2, w * 2 + 14 * k, 5 * k, '#d9483f').rect(x - w - 9 * k, 60 - h2, w * 2 + 18 * k, 3.4 * k, '#33233d').rect(x - w, 72 - h2, w * 2, 3.4 * k, '#d9483f'); }
     for (const x of [104, 216]) { p.rect(x - 2, 48, 5, 18, '#a3a8ba').rect(x - 6, 42, 13, 7, '#a3a8ba').rect(x - 3, 44, 7, 4, '#ffe28a', true).poly([[x - 9, 42], [x + 0.5, 36], [x + 10, 42]], '#7d8296'); }
     for (let i = 0; i < 46; i++) p.set(r() * BW, 14 + r() * 50, '#ffd0de'); floor(p, '#b5a08c', '#8c7a70');
+  },
+  farm(p, r) {
+    sky(p, ['#5aa6e0', '#94caee', '#d8ecf2']); p.ell(262, 16, 10, 10, '#fff3b8', true); p.fill((x, y) => y > 42 - Math.sin(x * 0.03) * 6, '#7cc46a', 0, 30, BW, 66); for (let x = 6; x < BW; x += 18) p.rect(x, 44, 4, 14, '#e8d2a8'); p.rect(0, 47, BW, 3, '#e8d2a8', true).rect(0, 53, BW, 3, '#cdb387', true); floor(p, '#5fae4a', '#4a913c');
+    for (let i = 0; i < 8; i++) { const x = 22 + i * 39; p.rect(x - 14, 66, 28, 7, '#7a5238'); p.line(x, 66, x, 50, 2, '#3f8a3c').ell(x - 6, 57, 4, 2.6, '#5fae4a').ell(x + 6, 54, 4, 2.6, '#5fae4a').ell(x, 47, 5, 5, ['#ff7a5c', '#ffd257', '#ff8ad0', '#b08bff'][i % 4]); }
+  },
+  mine(p, r) {
+    p.fill(() => true, (x, y) => (y < 14 ? '#2b2440' : y < 40 ? '#3a3052' : '#463a5e'), 0, 0, BW, BH); for (let i = 0; i < 70; i++) { const x = r() * BW, y = r() * 66; p.rect(x, y, 6 + r() * 12, 2 + r() * 3, r() < 0.5 ? '#342a4a' : '#524569', true); }
+    p.fill((x, y) => ((x - 160) / 52) ** 2 + ((y - 70) / 56) ** 2 < 1, (x, y) => (Math.hypot((x - 160) / 52, (y - 70) / 56) > 0.86 ? '#6b4a30' : '#120e20'), 100, 10, 220, 72); for (const x of [112, 204]) p.rect(x, 24, 5, 48, '#8a5f3c'); p.rect(106, 22, 108, 6, '#a8774a').rect(0, 70, BW, 10, '#2a2238', true).rect(0, 72, BW, 1.4, '#8f98b3', true);
+    p.rect(158, 28, 5, 6, '#ffd257', true).rect(236, 58, 26, 11, '#7c5638').ell(241, 71, 3, 3, '#a9b3c9').ell(257, 71, 3, 3, '#a9b3c9'); for (const [x, y, c] of [[242, 56, '#6fd3ff'], [250, 54, '#ff7ad0'], [257, 57, '#ffd257'], [40, 40, '#6fd3ff'], [70, 22, '#b08bff'], [286, 30, '#8ff0e0'], [22, 60, '#ff7ad0']]) p.poly([[x, y - 5], [x + 4, y], [x, y + 5], [x - 4, y]], c);
   },
   harbor(p, r) {
     sky(p, ['#3a6ab0', '#8ac0dc', '#ffe6b8'], 50); p.ell(240, 40, 11, 11, '#fff6d0', true);

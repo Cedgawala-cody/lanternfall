@@ -42,7 +42,7 @@ export default {
     const auto = h('input', { type: 'checkbox', onchange: () => { g.s.settings.autoReturn = auto.checked; g.changed(); } });
     const go = Object.fromEntries(PLACE_KEYS.map((id) => {
       const im = h('span.postcard'); art.resolve('place', id, id === 'house' && g.s.guild ? { color: g.s.guild.color, emblem: g.s.guild.emblem } : {}, (u) => { im.style.backgroundImage = `url("${u}")`; });
-      return [id, h('button.place', { type: 'button', onclick: () => { g.travel(id); redraw(); } }, im, h('b', {}, PLACES[id].name), h('span.small.dim', {}, PLACES[id].blurb))];
+      return [id, h('button.place', { type: 'button', onclick: () => { if (id === 'harbor' || id === 'mine' || id === 'farm') { g.mode.start(id); return; } g.travel(id); redraw(); } }, im, h('b', {}, PLACES[id].name), h('span.small.dim', {}, PLACES[id].blurb))];
     }));
     const friends = h('div.people'), friendsHead = h('h2', {}, 'Friends');
     const real = h('div.realfolk'), realHead = h('h2', { style: { 'margin-bottom': '4px' } }), realNote = h('p.dim.small', { style: { 'margin-bottom': '10px' } }), realBox = h('section.sect', { hidden: true, style: { 'margin-top': '22px' } }, realHead, realNote, real);
@@ -54,7 +54,7 @@ export default {
     root.append(nav.el, h('div.headrow', {}, h('div', {}, where, blurb), back), placeBox, squad.el, partySect, friendSect);
 
     /* ---------- what each place offers ---------- */
-    let line2 = '', fishing = 0;
+    let line2 = '';
     const activity = {
       people() {
         const s = g.s, list = T.crowd(s), square = s.place === 'square';
@@ -74,12 +74,9 @@ export default {
         const s = g.s, ready = T.fortuneReady(s);
         return [h('div.row.gap', { style: { 'margin-top': '20px' } }, btn('Draw a fortune', () => { const f = T.fortune(s); if (!f) return; if (f.p) { const k = BUFF_KEYS[Math.floor(Math.random() * BUFF_KEYS.length)]; g.sim.gainBuff(k, f.p, 30, 'Your fortune:'); line2 = `${f.title}. ${f.text} (${buffName({ k, p: f.p })}, 30 minutes)`; } else line2 = `${f.title}. ${f.text}`; g.chimes.play(f.p ? 'prestige' : 'fail'); g.changed(true); redraw(); }, '.go', !ready), h('span.dim.small', {}, ready ? 'Free, once every two hours.' : `Again in ${duration((s.town.fortuneAt - Date.now()) / 1000)}.`)), line2 && h('p.says', {}, line2)];
       },
-      harbor() {
-        return [h('div.row.gap', { style: { 'margin-top': '20px' } }, btn(fishing ? 'Waiting for a bite\u2026' : 'Cast a line', () => {
-          fishing = 1; line2 = ''; redraw();
-          setTimeout(() => { fishing = 0; if (g.s.place !== 'harbor') return; const r = T.fish(g.s); line2 = `You caught ${r.name}. +${fmt(r.amount)} ${CURRENCIES[r.cur].name}`; g.chimes.play('rare'); g.changed(); redraw(); }, 4000 + Math.random() * 4000);
-        }, '.go', !!fishing), h('span.dim.small', {}, `${g.s.stats.fish} caught so far.`)), line2 && h('p.says', {}, line2)];
-      },
+      harbor: () => [h('div.row.gap', { style: { 'margin-top': '20px' } }, btn('Go fishing', () => g.mode.start('harbor'), '.go'), h('span.dim', {}, `${fmt(g.s.stats.fish)} fish caught so far.`))],
+      farm: () => [h('div.row.gap', { style: { 'margin-top': '20px' } }, btn('Go to the garden', () => g.mode.start('farm'), '.go'))],
+      mine: () => [h('div.row.gap', { style: { 'margin-top': '20px' } }, btn('Go mining', () => g.mode.start('mine'), '.go'), h('span.dim', {}, `Deepest so far: ${fmt(g.s.mining.best)} m`))],
     };
     activity.house = () => [h('div.row.gap', { style: { 'margin-top': '20px' } }, btn('Open the guild page', () => g.renderer.open('guild'), '.go'), h('span.dim', {}, 'Call a meeting or a raid there.'))];
     activity.tavern = activity.square = activity.people;
@@ -103,7 +100,7 @@ export default {
         show(back, s.place);
         restBar.set(s.rested / (REST.cap * 60), s.rested >= 1 ? `${duration(s.rested)} rested` : 'Not rested');
         text(restText, `Time in town makes you rested: \u00d7${REST.bonus} gold and experience once you are fighting again. Up to ${REST.cap / 60} hours is stored.`);
-        const key = JSON.stringify([s.place, s.seats, !!s.guild, s.town.at, s.party.map((m) => [m.seed, bondLevel(m.bond)]), s.friends.length, s.town.tavern.length, s.town.square.length, s.gold.gte(T.drinkPrice(s)), s.gold.gte(T.foodPrice(s)), fishing]);
+        const key = JSON.stringify([s.place, s.seats, !!s.guild, s.town.at, s.party.map((m) => [m.seed, bondLevel(m.bond)]), s.friends.length, s.town.tavern.length, s.town.square.length, s.gold.gte(T.drinkPrice(s)), s.gold.gte(T.foodPrice(s))]);
         if (key === drawn) return;
         drawn = key;
         show(go.house, s.guild);

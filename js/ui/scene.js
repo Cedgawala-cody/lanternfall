@@ -165,6 +165,7 @@ export function createScene(g, root) {
     const team = g.sim.raid ? g.sim.raid.crew : []; raidTeam.forEach((el, i) => wear(el, team[i] && g.s.guild.members.find((m) => m.seed === team[i].seed)));
     const here = g.sim.raid ? [] : crowd(g.s), real = g.sim.raid || root.ownerDocument !== document ? [] : (g.cloud?.talk?.around() || []).slice(0, 4);     // other players first, then the locals
     locals.forEach((el, i) => { const p = real[i]; toggle(el, 'real', !!p); el.onclick = p ? (e) => { e.stopPropagation(); meet(g, p); } : null; if (!p) { paintName(el.tag, null); if (el.own) dressReal(el, null); return wear(el, here[i - real.length]); } if (real_(el, p)) dressReal(el, p); });
+    locals.forEach((el, i) => { const m = real[i]?.me, x = m?.x; if (Number.isFinite(x) && stage) { const was = parseFloat(el.dataset.x || 'NaN'), sec = Number.isFinite(was) && !calm() ? Math.max(0.3, Math.abs(x - was) / 100 * root.clientWidth / (unit() * 34)) : 0; if (was !== x) { el.style.transition = sec ? `left ${sec}s linear, bottom ${sec}s linear` : 'none'; el.dataset.x = x; el.style.left = `calc(${x}% - ${el.offsetWidth / 2}px)`; el.style.translate = `0 ${-(m.y || 0) * unit()}px`; if (sec) { el.classList.toggle('faceleft', x < was); el.fig.rest ??= el.fig.base; el.fig.base = 'walk'; setTimeout(() => { el.fig.base = el.fig.rest; }, sec * 1000 + 200); } } } else if (el.dataset.x) { delete el.dataset.x; el.style.left = el.style.translate = el.style.transition = ''; el.classList.remove('faceleft'); } });
   }
   function bubble(seed, words) {
     const el = [...party, ...locals, ...raidTeam, ...fans].find((x) => x.seed === seed && !x.hidden);
@@ -203,11 +204,11 @@ export function createScene(g, root) {
     show(foe, e);
     if (!e) return;
     fallen = false; quit(foe.end); pup.kind(foeFig, e.duel ? 'pet' : e.guest ? 'golem' : e.art); foeFig.state = ''; foeFig.pace = e.boss ? 140 : 105;
-    if (e.duel) { art.hero(foeImg, person(e.person).look); foeImg.style.setProperty('--w', 48); } else foeImg.style.setProperty('--w', art.enemy(foeImg, e));
+    if (e.real) { try { art.hero(foeImg, e.real.look || {}, gradeTier(e.real.gear), Math.floor(e.real.gear)); } catch { art.hero(foeImg, {}); } foeImg.style.setProperty('--w', 48); } else if (e.duel) { art.hero(foeImg, person(e.person).look); foeImg.style.setProperty('--w', 48); } else foeImg.style.setProperty('--w', art.enemy(foeImg, e));
     text(foeRank, e.duel ? person(e.person).cls.name : ''); if (e.duel) { foeRank.style.color = gradeOf(e.person.score).color; setLux(foeRank, gradeTier(e.person.score)); }
     text(foeName, e.name); foeName.style.color = ELEMENTS[e.el].color; if (stage) timer.style.color = ELEMENTS[e.el].color; foe.style.setProperty('--c', ELEMENTS[e.el].color);
     if (e.rule) text(traits, `${RULES[e.rule].name}: ${RULES[e.rule].text}`); else text(traits, (e.traits || []).map((t) => TRAITS[t].name).join(', '));
-    foe.className = `actor foe${e.duel ? ' duelist' : ''}${e.boss ? ' boss' : ''}${e.calamity ? ' calamity' : ''}${e.deco?.aura ? ' aura' : ''}${e.elite ? ' elite' : ''}${entering ? ' enter' : ''}`; fitStrip(); pup.place(); if (entering) { bornAt = performance.now(); if (!e.duel) { foeFig.play('land'); if (!calm()) later(() => { if (live() && !foe.hidden) { sparks.dust(spots().fx, ground(), foe.offsetWidth / unit() * 0.8); if (e.boss) jolt(); } }, 115); } }
+    foe.className = `actor foe${e.duel || e.real ? ' duelist' : ''}${e.boss ? ' boss' : ''}${e.calamity ? ' calamity' : ''}${e.deco?.aura ? ' aura' : ''}${e.elite ? ' elite' : ''}${entering ? ' enter' : ''}`; fitStrip(); pup.place(); if (entering) { bornAt = performance.now(); if (!e.duel) { foeFig.play('land'); if (!calm()) later(() => { if (live() && !foe.hidden) { sparks.dust(spots().fx, ground(), foe.offsetWidth / unit() * 0.8); if (e.boss) jolt(); } }, 115); } }
   }
   function paintPips() {
     const raid = g.sim.raid; if (g.sim.trial) return;
@@ -278,7 +279,7 @@ export function createScene(g, root) {
     g.bus.on('here', () => { if (live()) { const k = (g.cloud?.talk?.around() || []).map((p) => `${p.uid}${p.name}${p.at}`).join(); if (k !== folkKey) { folkKey = k; people(); } } }),
     g.bus.on('squad', () => { if (live()) { const k = (g.cloud?.squad?.online() || []).map((p) => `${p.uid}${p.name}${p.at}`).join(); if (k !== mateKey) { mateKey = k; people(); } } }),
     g.bus.on('say', ({ seed, text: t }) => { if (live()) bubble(seed, t); }),
-    g.bus.on('place', () => { if (!live()) return; paintBiome(true); paintFoe(g.sim.enemy, false); dress(); fx.stop(); }),
+    g.bus.on('place', () => { g.walkTo = null; if (stage) stroll(true); if (!live()) return; paintBiome(true); paintFoe(g.sim.enemy, false); dress(); fx.stop(); }),
     g.bus.on('spawn', (e) => { if (e.boss) chatter('boss', 0.8); else chatter('idle', 0.12); }),
     g.bus.on('kill', (e) => { if (e.boss) chatter('win', 0.8); }),
     g.bus.on('fail', () => chatter('lose', 0.7)),
@@ -297,7 +298,19 @@ export function createScene(g, root) {
     g.bus.on('gear', dress),
   ];
 
-  root.addEventListener('pointerdown', (ev) => { if (ev.target.closest('button') || ev.button) return; if (g.sim.tap()) { const el = tapFx[nextTap++ % 4], r = root.getBoundingClientRect(); el.style.left = `${ev.clientX - r.left}px`; el.style.top = `${ev.clientY - r.top}px`; replay(el, 'pop'); } });
+  /* In town the hero goes where you tap. Whoever walks with them follows, and other players see it too. */
+  let tell = 0;
+  function walk(ev) {
+    const r = root.getBoundingClientRect(), u = unit(), x = Math.max(4, Math.min(96, (ev.clientX - r.left) / r.width * 100)), y = Math.max(0, Math.min(6, (r.bottom - ev.clientY) / u - 10)); g.walkTo = { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 }; stroll();
+    const el = tapFx[nextTap++ % 4]; el.style.left = `${ev.clientX - r.left}px`; el.style.top = `${ev.clientY - r.top}px`; replay(el, 'pop'); clearTimeout(tell); tell = setTimeout(() => g.cloud?.talk?.be(), 1500);
+  }
+  let from = 0, stopped = 0;
+  function stroll(jump = false) {
+    const to = g.s.place && g.walkTo, base = hero.offsetLeft + hero.offsetWidth / 2, dx = to ? to.x / 100 * root.clientWidth - base : 0, dy = to ? -to.y * unit() : 0, sec = jump || calm() ? 0 : Math.max(0.25, Math.abs(dx - from) / (unit() * 34)), back = dx < from; clearTimeout(stopped);
+    for (const [el, late] of [[hero, 0], [post, 0], [pal, 0.18], ...party.map((e, i) => [e, 0.12 + i * 0.1]), ...comps.map((e, i) => [e, 0.2 + i * 0.12])]) { el.style.transition = sec ? `translate ${sec}s linear ${late}s` : 'none'; el.style.translate = to ? `${dx}px ${el === post ? dy - 6 * unit() : dy}px` : ''; if (el !== post) el.classList.toggle('faceleft', !!to && back); }
+    const all = [heroFig, ...party.map((e) => e.fig)]; for (const f of all) { f.rest ??= f.base; f.base = sec ? 'walk' : f.rest; } if (sec) stopped = setTimeout(() => { for (const f of all) f.base = f.rest; }, sec * 1000 + 250); from = dx;
+  }
+  root.addEventListener('pointerdown', (ev) => { if (ev.target.closest('button, .local.real') || ev.button) return; if (stage && g.s.place && !g.sim.raid && !g.sim.duel && !g.sim.trial) { walk(ev); return; } if (g.sim.tap()) { const el = tapFx[nextTap++ % 4], r = root.getBoundingClientRect(); el.style.left = `${ev.clientX - r.left}px`; el.style.top = `${ev.clientY - r.top}px`; replay(el, 'pop'); } });
   return {
     el: root,
     /** Measure again, after the scene moved to another window or that window changed size. */
@@ -313,7 +326,7 @@ export function createScene(g, root) {
       if (sim.duel) { if (e) foeBar.set(ratio(e.hp, e.maxHp)); text(floor, 'Duel'); setLux(floor, 0); show(pips, false); show(timerBox, stage && e); show(timerBar, false); if (e) text(timer, e.name); return; }
       show(timerBar, sim.raid || sim.trial || e?.boss);
       if (sim.raid) { const r = sim.raid; text(floor, `${RAIDS[r.kind].name}, tier ${r.tier}`); setLux(floor, floorTier(r.tier * 8)); show(pips, r.rooms > 1); if (e) foeBar.set(ratio(e.hp, e.maxHp)); show(timerBox, true); text(timer, e?.boss ? `${e.name}  ${duration(r.left)}` : `Room ${Math.min(r.room + 1, r.rooms)} of ${r.rooms}  ${duration(r.left)}`); if (!e) bossBar.set(0, ''); timerBar.set(r.left / r.limit); return; }
-      if (sim.trial) { const t = sim.trial; text(floor, t.kind === 'tower' ? `Tower ${t.floor}` : 'World boss'); setLux(floor, floorTier(t.kind === 'tower' ? t.floor * 4 : 300)); show(pips, false); if (e) foeBar.set(ratio(e.hp, e.maxHp)); show(timerBox, true); text(timer, `${e?.name || 'Getting ready'}  ${Math.ceil(t.left)}s`); if (!e) bossBar.set(1, ''); timerBar.set(t.left / t.limit); return; }
+      if (sim.trial) { const t = sim.trial; text(floor, t.kind === 'tower' ? `Tower ${t.floor}` : { pvp: 'Duel', dung: `Room ${t.floor}`, map: 'Treasure', everyone: 'World boss' }[t.kind] || 'Daily boss'); setLux(floor, floorTier(t.kind === 'tower' ? t.floor * 4 : 300)); show(pips, false); if (e) foeBar.set(ratio(e.hp, e.maxHp)); show(timerBox, true); text(timer, `${e?.name || 'Getting ready'}  ${Math.ceil(t.left)}s`); if (!e) bossBar.set(1, ''); timerBar.set(t.left / t.limit); return; }
       if (s.place) { text(floor, PLACES[s.place].name); setLux(floor, 0); show(pips, false); show(timerBox, false); chatter('rest', 0.02); return; }
       show(pips, true);
       text(floor, `Floor ${s.floor}`); setLux(floor, floorTier(s.floor));

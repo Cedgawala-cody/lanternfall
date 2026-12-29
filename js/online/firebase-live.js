@@ -1,5 +1,5 @@
 /* firebase-live.js - the lines that stay open: chat, who is here, announcements and presents. Firebase Realtime Database. */
-import { getDatabase, ref, onChildAdded, onChildRemoved, onValue, push, update, set, remove, onDisconnect, serverTimestamp, query, limitToLast, limitToFirst, orderByChild, endAt, get, goOffline, goOnline } from '../vendor/firebase/firebase-database.js';
+import { getDatabase, ref, onChildAdded, onChildRemoved, onValue, push, update, set, remove, onDisconnect, serverTimestamp, query, limitToLast, limitToFirst, orderByChild, equalTo, endAt, get, goOffline, goOnline } from '../vendor/firebase/firebase-database.js';
 
 const DAY = 864e5;
 export function live(app, url) {
@@ -29,6 +29,11 @@ export function live(app, url) {
     squad: (id, fn) => onValue(at(`squads/${id}`), (s) => fn(s.val(), false), () => fn(null, true)),
     invites: (uid, fn) => onValue(at(`invites/${uid}`), (s) => fn(s.val()), oops('Invitations')),
     one: (uid, fn) => onValue(at(`here/${uid}`), (s) => fn(s.val()), oops('Mate')),
+    /* Plain reading, writing and listening, for the market, clans, boards and the world boss. list() sorts by a field. */
+    get: async (p) => (await get(at(p))).val(),
+    async list(p, by, n, eq = null) { const s = await get(eq === null ? query(at(p), orderByChild(by), limitToLast(n)) : query(at(p), orderByChild(by), equalTo(eq), limitToLast(n))), out = []; s.forEach((x) => { out.unshift({ ...x.val(), key: x.key }); }); return out; },
+    on: (p, fn) => onValue(at(p), (s) => fn(s.val()), oops(p.split('/')[0])),
+    recent: (p, n, fn) => onValue(query(at(p), limitToLast(n)), (s) => { const out = []; s.forEach((x) => { out.push({ ...x.val(), key: x.key }); }); fn(out); }, oops(p.split('/')[0])),
     mute: (uid, on) => (on ? set(at(`muted/${uid}`), true) : remove(at(`muted/${uid}`))),
   };
 }

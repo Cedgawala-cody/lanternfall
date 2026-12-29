@@ -9,7 +9,7 @@ export const clock = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)), hh =
 export function setupEvents(g) {
   const scene = document.getElementById('arena-scene'), now = () => g.cloud?.live?.time() ?? Date.now();
   const pic = h('span.evpic'), name = h('b'), time = h('span.evtime'), chip = h('button.evchip', { type: 'button', onclick: (e) => { e.stopPropagation(); more(); } }, pic, h('span', {}, name, time)), veil = h('div.evveil', { hidden: true, 'aria-hidden': 'true' });
-  scene.append(veil, chip); let key = '', shown = '', first = true, bar = null, list = null;
+  scene.append(veil, chip); g.eventView = (el) => (el || scene).append(veil, chip); let key = '', shown = '', first = true, bar = null, list = null;
   const row = (e, on, t) => { const d = EVENTS[e.id]; return h(`div.evrow${on ? '.on' : ''}`, { style: { '--ev': d.tint } }, icon(d.icon, 34), h('div', {}, h('b', {}, d.name), h('span.dim.small', {}, d.text)), h('span.evwhen', { 'data-at': on ? e.until : e.from }, on ? `${clock(e.until - t)} left` : `in ${clock(e.from - t)}`)); };
   function more() {
     const t = now(), on = eventAt(t, g.eventByHand); list = h('div.evlist', {}, on && row(on, true, t), ...comingUp(t).map((e) => row(e, false, t)));
@@ -17,7 +17,7 @@ export function setupEvents(g) {
   }
   function announce(e) {
     const d = EVENTS[e.id], b = banner({ uid: 'event', name: d.name, icon: d.icon, text: `${d.text}. ${clock(e.until - now())} left!`, paint: { list: d.colours, moving: true } }, g.s.settings.reducedMotion);
-    bar?.remove(); bar = b.el; scene.append(b.el); b.start(); g.chimes.play('legendary'); setTimeout(() => { b.el.classList.add('leave'); setTimeout(() => b.el.remove(), 450); }, Math.min(b.ms, 7000));
+    bar?.remove(); bar = b.el; (g.mode?.el || scene).append(b.el); b.start(); g.chimes.play('legendary'); setTimeout(() => { b.el.classList.add('leave'); setTimeout(() => b.el.remove(), 450); }, Math.min(b.ms, 7000));
   }
   function tick() {
     if (g.stopped) return; const t = now(), e = eventAt(t, g.eventByHand), k = e ? `${e.id}|${e.from}` : '';
@@ -26,7 +26,7 @@ export function setupEvents(g) {
       if (e && !e.byHand && !g.dark && !document.hidden && !document.querySelector('.cinema, .newplayer, .newsbar')) announce(e);            // one started by hand comes with its own banner
       else if (!e && old && !first) g.toast(`${EVENTS[old.split('|')[0]].name} is over`);
     }
-    first = false; const next = e || comingUp(t, 1)[0], d = EVENTS[next.id]; if (shown !== next.id) { shown = next.id; pic.replaceChildren(icon(d.icon)); }
+    first = false; if (g.dark || document.hidden) return; const next = e || comingUp(t, 1)[0], d = EVENTS[next.id]; if (shown !== next.id) { shown = next.id; pic.replaceChildren(icon(d.icon)); }
     text(name, e ? d.name : `Next: ${d.name}`); text(time, clock((e ? e.until : next.from) - t)); chip.setAttribute('aria-label', e ? `${d.name} is on. Show world events` : `Next event: ${d.name}. Show world events`);
     if (list?.isConnected) for (const w of list.querySelectorAll('.evwhen')) { const left = Number(w.dataset.at) - t; text(w, w.parentNode.classList.contains('on') ? (left > 0 ? `${clock(left)} left` : 'over') : left > 0 ? `in ${clock(left)}` : 'now'); }
   }

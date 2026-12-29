@@ -28,7 +28,7 @@ function add(kind, id, name, max, ...more) {
   for (const w of [name, ...more].map(plain)) for (const v of [w, w.replace(/s$/, '')]) if (v && !byName.has(v)) byName.set(v, x);
 }
 for (const [k, c] of Object.entries(CURRENCIES)) add('coin', k, c.name, ['gold', 'dust', 'shards'].includes(k) ? HUGE : k === 'embers' ? 1e5 : SAFE, k, ...({ gems: ['diamonds'], comets: ['tickets'] }[k] || []));
-for (const [k, n, ...more] of [['bridles', 'Golden Horseshoes', 'horseshoes'], ['treats', 'Pet treats', 'treats'], ['glimmer', 'Glimmer'], ['gifts', 'Friendship gifts', 'gifts'], ...JOB_KEYS.map((k) => [k, k[0].toUpperCase() + k.slice(1)])]) add('stock', k, n, 1e12, ...more);
+for (const [k, n, ...more] of [['bridles', 'Golden Horseshoes', 'horseshoes'], ['treats', 'Pet treats', 'treats'], ['glimmer', 'Glimmer'], ['gifts', 'Friendship gifts', 'gifts'], ['pearls', 'Pearls'], ['quartz', 'Quartz'], ['clover', 'Clovers'], ...JOB_KEYS.map((k) => [k, k[0].toUpperCase() + k.slice(1)])]) add('stock', k, n, 1e12, ...more);
 add('levels', '', 'Levels', 1e6); add('seats', '', 'Party places', 100, 'seats');
 RARITIES.map((r, i) => [r, i]).sort((a, b) => (b[1] === 5) - (a[1] === 5) || b[1] - a[1]).forEach(([r, i]) => {
   const first = i === 5;                                                                       // no rarity named: Mythic
@@ -78,7 +78,7 @@ export function hand(sim, present, rng = Math.random) {
   const item = (slot, rar) => { const it = makeItem(s.nextId++, { floor: Math.max(1, s.bestFloor), rar, slot, rng }); if (s.settings.autoEquip && sim.isUpgrade(it)) sim.equip(it); else { while (s.inventory.length >= LOOT.inventoryCap && s.inventory.some((x) => !x.lock)) { it.lock = true; s.inventory.push(it); sim.trimInventory(); it.lock = false; return; } s.inventory.push(it); } };
   let name = '';
   if (kind === 'coin') { if (id === 'comets') s.wish.comets = Math.min(SAFE, s.wish.comets + n); else if (typeof s[id] === 'number') { s[id] = Math.min(SAFE, s[id] + n); if (id === 'embers') s.emberTotal += n; } else s[id] = s[id].add(n); }
-  else if (kind === 'stock') { const at = id === 'bridles' ? s.mounts : id === 'treats' ? s.pets : id === 'glimmer' ? s.wish : id === 'gifts' ? s : s.craft.mat; at[id] = Math.min(SAFE, at[id] + n); }
+  else if (kind === 'stock') { const at = id === 'bridles' ? s.mounts : id === 'treats' ? s.pets : id === 'glimmer' ? s.wish : id === 'gifts' ? s : id === 'pearls' ? s.fishing : id === 'quartz' ? s.mining : id === 'clover' ? s.farm : s.craft.mat; at[id] = Math.min(SAFE, at[id] + n); }
   else if (kind === 'levels') s.level += n;
   else if (kind === 'seats') s.seats = Math.min(1000, s.seats + n);
   else if (kind === 'gear') { const [slot, rar] = id.split(':'); each(() => item(slot === 'any' ? undefined : slot, Number(rar))); }

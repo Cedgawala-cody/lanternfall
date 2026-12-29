@@ -26,7 +26,9 @@ export const PLACES = {
   spring: { name: 'Hot Spring',   blurb: 'You rest twice as fast, and party bonds grow quicker.' },
   shrine: { name: 'Hill Shrine',  blurb: 'Draw a fortune. Good ones come true for a while.' },
   house:  { name: 'Guild House',  blurb: 'Your own hall. Call meetings and plan raids from the Guild tab.' },
-  harbor: { name: 'Harbor',       blurb: 'Cast a line and see what bites.' },
+  harbor: { name: 'Harbor',       blurb: 'Fishing mode: just you, the water and what bites.' },
+  farm:   { name: 'Garden',       blurb: 'Farming mode: plant, wait, and let world events mutate your crops.' },
+  mine:   { name: 'Old Mine',     blurb: 'Mining mode: one shaft, and it never ends.' },
 };
 export const PLACE_KEYS = Object.keys(PLACES);
 const C1 = ['Low', 'Amber', 'Fennel', 'Hollow', 'Bell', 'Thistle', 'Copper', 'Sable', 'Mist', 'Harrow', 'Quince', 'Ever', 'Salt', 'Dusk', 'Wren', 'Marrow'];
