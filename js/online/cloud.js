@@ -76,7 +76,7 @@ export function follow(g, link) {
     try { const st = g.s; await link.api.write(link.me.uid, link.rev, { text: await shrink(g.save.packed()), floor: st.bestFloor, level: st.level }); link.rev++; keep({ uid: link.me.uid, rev: link.rev }); seen = rev; link.sent = Date.now(); link.state = 'saved'; link.board.send(); return true; }
     catch (e) { if (e.conflict) { link.state = 'conflict'; lost(); } else { console.error(e); link.state = 'offline'; } return false; }
   })().finally(() => { busy = null; });
-  setInterval(() => link.push(), EVERY); setTimeout(() => link.push(), 20e3);
+  setInterval(() => link.push(), EVERY); setInterval(() => { if (!g.stopped) link.board.send(); }, 30e3); setTimeout(() => link.push(), 20e3);
   /* Ask once about the leaderboards, when nothing else is open and there is something to show. */
   const ask = setInterval(() => { if (g.s.settings.boardAsked) return clearInterval(ask); if (g.dark || document.hidden || g.s.bestFloor < 5 || document.querySelector('dialog[open], .cinema, .gate')) return; clearInterval(ask); askName(g); }, 3000);
   document.addEventListener('visibilitychange', () => { if (document.hidden && Date.now() - link.sent > 30e3) link.push(); });

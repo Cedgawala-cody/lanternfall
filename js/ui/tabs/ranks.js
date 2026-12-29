@@ -9,6 +9,8 @@ import { subnav } from '../subnav.js';
 import { BOARDS, cleanName } from '../../online/board.js';
 
 const START = 'Lamplighter';
+/** Look again every 15 seconds; after ten minutes without a tap, every three minutes, so a forgotten page costs little. */
+const QUICK = 15e3, SLOW = 180e3, FORGOTTEN = 600e3;
 /** Ask for a name. Joining is a choice, because everyone who plays can see it. */
 export function askName(g, done = () => {}) {
   const now = g.s.title.name === START ? '' : g.s.title.name, box = h('input.nameask', { type: 'text', maxlength: '20', placeholder: 'Your name in the game', 'aria-label': 'Your name in the game', value: now, autocomplete: 'off' }), note = h('p.small.bad', { role: 'status' });
@@ -21,20 +23,25 @@ function face(line) { const im = h('img', { alt: '' }); try { art.hero(im, line.
 export default {
   id: 'ranks', label: 'Leaderboards', icon: 'crown',
   mount(root, g) {
-    let which = 'floor', turn = 0, at = 0;
+    let which = 'floor', turn = 0, at = 0, touched = Date.now(), head = '', rows = new Map();
     const body = h('div.ranks'), mine = h('div.rankme'), what = h('p.dim'), nav = subnav(Object.entries(BOARDS).map(([k, b]) => [k, b[0], []]), (k) => { which = k; load(); });
-    root.append(nav.el, mine, what, body);
+    root.append(nav.el, mine, what, body); root.addEventListener('pointerdown', () => { touched = Date.now(); });
     async function load() {
       const B = g.cloud?.board, me = ++turn, [, , show, about] = BOARDS[which]; at = Date.now(); what.textContent = about;
-      if (!B) { mine.replaceChildren(); body.replaceChildren(h('p', {}, 'Leaderboards need the online version. Sign in there to compare yourself with others.')); return; }
-      const on = g.s.settings.board;
-      mine.replaceChildren(h('div', {}, on ? h('b', {}, g.s.title.name) : 'You are not on the leaderboards.', on && h('span.myplace')), h('div.row', {}, on ? btn('Leave', async () => { try { await B.leave(); } catch { g.toast('No connection. Try again later.'); } load(); }, '.slim.quiet') : btn('Join', () => askName(g, load), '.go.slim'), on && btn('Change name', () => askName(g, load), '.slim')));
+      if (!B) { head = ''; mine.replaceChildren(); body.replaceChildren(h('p', {}, 'Leaderboards need the online version. Sign in there to compare yourself with others.')); return; }
+      const on = g.s.settings.board, now = `${on}|${g.s.title.name}`;
+      if (now !== head) { head = now; mine.replaceChildren(h('div', {}, on ? h('b', {}, g.s.title.name) : 'You are not on the leaderboards.', on && h('span.myplace')), h('div.row', {}, on ? btn('Leave', async () => { try { await B.leave(); } catch { g.toast('No connection. Try again later.'); } load(); }, '.slim.quiet') : btn('Join', () => askName(g, load), '.go.slim'), on && btn('Change name', () => askName(g, load), '.slim'))); }
       if (!body.children.length) body.replaceChildren(h('p.dim', {}, 'Looking everyone up\u2026'));
-      let r; try { if (on) await B.send(); r = await B.top(which); } catch (e) { console.warn(e); if (me === turn) body.replaceChildren(h('p', {}, 'The leaderboards cannot be reached right now. Check your internet, then open this page again.')); return; }
+      let r; try { if (on) await B.send(true); r = B.live(which, await B.top(which)); } catch (e) { console.warn(e); if (me !== turn) return; if (rows.size) what.textContent = `${about} No connection right now, so this is the last list.`; else body.replaceChildren(h('p', {}, 'The leaderboards cannot be reached right now. Check your internet, then open this page again.')); return; }
       if (me !== turn) return;
       const spot = mine.querySelector('.myplace'); if (spot && r.place) spot.textContent = `Place ${fmt(r.place)}`;
-      body.replaceChildren(...(r.list.length ? r.list.map((x, i) => h('div.rankrow', { class: `rankrow${x.uid === g.cloud.me.uid ? ' me' : ''}${i < 3 ? ` top${i + 1}` : ''}` }, h('b.no', {}, i < 3 ? icon('crown', 26) : '', String(i + 1)), face(x), h('div', {}, h('b', {}, x.name), h('span.dim.small', {}, `Level ${fmt(x.level)}`)), h('b.val', {}, show(x[which])))) : [h('p', {}, 'Nobody is here yet. The first place is yours to take.')]));
+      const next = new Map(), row = (x, i) => {
+        const key = JSON.stringify([which, i, x]), el = rows.get(key) || h('div', { class: `rankrow${x.uid === g.cloud.me.uid ? ' me' : ''}${i < 3 ? ` top${i + 1}` : ''}` }, h('b.no', {}, i < 3 ? icon('crown', 26) : '', String(i + 1)), face(x), h('div', {}, h('b', {}, x.name), h('span.dim.small', {}, `Level ${fmt(x.level)}`)), h('b.val', {}, show(x[which])));
+        next.set(key, el); return el;
+      };
+      const els = r.list.map(row); rows = next;
+      if (els.length !== body.children.length || els.some((e, i) => body.children[i] !== e)) body.replaceChildren(...(els.length ? els : [h('p', {}, 'Nobody is here yet. The first place is yours to take.')]));
     }
-    return { open() { load(); }, update() { if (Date.now() - at > 125e3) load(); } };
+    return { open() { touched = Date.now(); load(); }, update() { if (!g.dark && !document.hidden && Date.now() - at > (Date.now() - touched > FORGOTTEN ? SLOW : QUICK)) load(); } };
   },
 };

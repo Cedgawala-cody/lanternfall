@@ -3,7 +3,9 @@
 import { D, fmt } from '../core/bignum.js';
 import { heroLook } from '../config/cosmetics.js';
 
-const EVERY = 15 * 60e3, FRESH = 2 * 60e3, whole = (v, max = 1e9) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0)));
+/* How often my line goes up: while playing, and while the game runs in the background. The free Firebase plan allows
+   20,000 writes and 50,000 reads a day for everybody together; the published rules allow one line a minute. */
+const EVERY = 3 * 60e3, RESTING = 15 * 60e3, GAP = 62e3, FRESH = 25e3, whole = (v, max = 1e9) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0)));
 /** key: [name, icon, how to show the number, what it counts] */
 export const BOARDS = {
   floor: ['Deepest floor', 'flag', (v) => `Floor ${fmt(v)}`, 'The deepest floor ever reached.'],
@@ -31,16 +33,23 @@ export function createBoard(g, link) {
     /** Put my line up, if I want to be there and something changed. */
     async send(force = false) {
       const s = g.s; if (!s.settings.board || !cleanName(s.title.name)) return false;
-      const line = myLine(g), key = JSON.stringify(line); if (key === last || (!force && Date.now() - sent < EVERY) || Date.now() - sent < 61e3) return false;
+      const line = myLine(g), key = JSON.stringify(line); if (key === last || (!force && Date.now() - sent < (g.dark || document.hidden ? RESTING : EVERY)) || Date.now() - sent < GAP) return false;
       sent = Date.now(); try { await api.putLine(me.uid, line); last = key; for (const k in seen) delete seen[k]; return true; } catch (e) { console.warn('Leaderboard line not sent', e); return false; }
     },
     async leave() { g.s.settings.board = false; g.changed(true); last = ''; sent = 0; for (const k in seen) delete seen[k]; await api.dropLine(me.uid); },
-    /** The best fifty, and where I stand. Kept for two minutes, so flipping between boards costs nothing. */
+    /** The best fifty, and where I stand. Kept for a moment, so flipping between boards costs nothing. */
     async top(k) {
       if (seen[k] && Date.now() - seen[k].at < FRESH) return seen[k];
       const list = (await api.top(k, 50)).map(check), here = list.findIndex((x) => x.uid === me.uid); let place = here + 1;
       if (here < 0 && g.s.settings.board) place = (await api.above(k, myLine(g)[k])) + 1;
       return (seen[k] = { at: Date.now(), list, place });
+    },
+    /** The same list with my own line as it is this second, so my place moves without waiting for the internet. */
+    live(k, { list, place }) {
+      if (!g.s.settings.board || !cleanName(g.s.title.name)) return { list, place };
+      const mine = check({ ...myLine(g), uid: me.uid }), here = list.some((x) => x.uid === me.uid);
+      const all = (here ? list.map((x) => (x.uid === me.uid ? mine : x)) : [...list, mine]).sort((a, b) => b[k] - a[k]), at = all.findIndex((x) => x.uid === me.uid);
+      return { list: all.slice(0, 50), place: at < 50 && (here || at < list.length || list.length < 50) ? at + 1 : place };
     },
   };
   return board;
