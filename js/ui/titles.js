@@ -1,4 +1,6 @@
 /* titles.js - the title plate above the hero, and the page where you choose one. */
+import { paintName } from './paint.js';
+import { colours } from '../online/talk.js';
 import { h, text, bar, icon, show } from './dom.js';
 import { art } from '../engine/art.js';
 import { gradeOf } from '../engine/items.js';
@@ -25,9 +27,9 @@ export function createSign(g, heroImg) {
     el.style.setProperty('--head', row / n);
   });
   return { el, update() {
-    const t = worn(g.s), key = `${t?.id}${t?.n}${t?.text}|${g.s.title.name}`;
+    const t = worn(g.s), paint = g.cloud?.owner ? g.s.settings.paint : '', key = `${t?.id}${t?.n}${t?.text}|${g.s.title.name}|${paint}`;
     if (key === drawn) return;
-    drawn = key; slot.replaceChildren(...(t ? [plate(t)] : [])); text(name, g.s.title.name);
+    drawn = key; slot.replaceChildren(...(t ? [plate(t)] : [])); text(name, g.s.title.name); paintName(name, paint ? colours(paint) : null);
   } };
 }
 

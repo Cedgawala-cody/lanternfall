@@ -51,6 +51,7 @@ export function newState(now = Date.now()) {
     guild: null,                       // your own guild, see engine/guild.js
     heroes: Heroes.fresh(), wish: Wish.fresh(), pets: Pets.fresh(), mounts: Mounts.fresh(), skills: Skills.fresh(), cards: Skills.freshCards(), ...Trials.fresh(),
     war: War.fresh(), craft: Craft.fresh(), home: Home.fresh(), fest: Season.freshFest(), daily: Season.freshDaily(),
+    post: [],                          // presents already opened, by their number in the online box
     gifts: 1, tales: {}, rival: Bonds.freshRival(), presets: [], auto: Auto.fresh(),
     entry: { shape: 'none', el: 'light' }, emote: true,      // how the hero arrives, and whether they show feelings
     buffs: [],                         // { k, p, until } with until in seconds of play time
@@ -75,7 +76,7 @@ export function newState(now = Date.now()) {
     },
     settings: {
       autoEquip: true, salvageBelow: 2, salvageGrade: 0, keepSets: true, autoQuest: false, autoBuy: false, autoReturn: true,
-      sound: false, volume: 0.4, notation: 'suffix', reducedMotion: false, quality: 'high', blackAfter: 0, board: false, boardAsked: false,
+      sound: false, volume: 0.4, notation: 'suffix', reducedMotion: false, quality: 'high', blackAfter: 0, board: false, boardAsked: false, paint: '#ff5c7a,#ffd257,#8ee08a,#6fd3ff,#e06bff~',
       stripDock: 'bottom', mini: false, damageNumbers: true, webArt: true, music: false, musicVolume: 0.35, weather: true, daylight: true, quickPull: false, focus: false, popLock: false, popW: 500, popH: 580,
     },
   };
@@ -202,7 +203,7 @@ export function hydrate(raw) {
   }
   s.heroes = Heroes.clean(raw.heroes); s.wish = Wish.clean(raw.wish); s.pets = Pets.clean(raw.pets); s.mounts = Mounts.clean(raw.mounts); s.skills = Skills.clean(raw.skills); s.cards = Skills.cleanCards(raw.cards);
   Object.assign(s, Trials.clean(raw)); s.war = War.clean(raw.war); s.craft = Craft.clean(raw.craft); s.home = Home.clean(raw.home);
-  s.fest = Season.cleanFest(raw.fest); s.daily = Season.cleanDaily(raw.daily); s.gifts = int(raw.gifts, 1); s.tales = Bonds.cleanTales(raw.tales); s.rival = Bonds.cleanRival(raw.rival, s.bestFloor);
+  s.fest = Season.cleanFest(raw.fest); s.daily = Season.cleanDaily(raw.daily); s.gifts = int(raw.gifts, 1); s.post = (Array.isArray(raw.post) ? raw.post : []).filter((k) => typeof k === 'string' && k.length < 60).slice(0, 200); s.tales = Bonds.cleanTales(raw.tales); s.rival = Bonds.cleanRival(raw.rival, s.bestFloor);
   s.presets = Presets.clean(raw.presets, wear, dye); s.auto = Auto.clean(raw.auto);
   s.entry = { shape: /^[a-z]+$/.test(raw.entry?.shape || '') ? raw.entry.shape : 'none', el: ELEMENTS[raw.entry?.el] ? raw.entry.el : 'light' };
   s.nextId = Math.max(s.nextId, 1 + Math.max(0, ...s.cards.own.map((c) => c.id)));

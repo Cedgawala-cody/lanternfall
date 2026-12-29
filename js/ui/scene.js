@@ -4,7 +4,9 @@ import { h, text, bar, toggle, show, replay } from './dom.js';
 import { art } from '../engine/art.js';
 import { PLACES, person, line } from '../config/people.js';
 import { crowd } from '../engine/town.js';
-import { heroLook } from '../config/cosmetics.js';
+import { heroLook, personLook } from '../config/cosmetics.js';
+import { paintName } from './paint.js';
+import { meet } from './chat.js';
 import { RAIDS, RAID, VOICES } from '../config/house.js';
 import { duration } from '../core/bignum.js';
 import { createSign } from './titles.js';
@@ -148,7 +150,8 @@ export function createScene(g, root) {
     party.forEach((el, i) => wear(el, g.s.party[i]));
     const mine = new Set(g.s.party.map((m) => m.seed)), known = [...g.s.party.slice(party.length), ...[...(g.s.guild?.members || []), ...g.s.friends].filter((m) => !mine.has(m.seed))]; fans.forEach((el, i) => wear(el, stage && !g.sim.raid && !g.s.place ? known[i] : null));
     const team = g.sim.raid ? g.sim.raid.crew : []; raidTeam.forEach((el, i) => wear(el, team[i] && g.s.guild.members.find((m) => m.seed === team[i].seed)));
-    const here = g.sim.raid ? [] : crowd(g.s); locals.forEach((el, i) => wear(el, here[i]));
+    const here = g.sim.raid ? [] : crowd(g.s), real = g.sim.raid || root.ownerDocument !== document ? [] : (g.cloud?.talk?.around() || []).slice(0, 4);     // other players first, then the locals
+    locals.forEach((el, i) => { const p = real[i]; toggle(el, 'real', !!p); el.onclick = p ? (e) => { e.stopPropagation(); meet(g, p); } : null; if (!p) { paintName(el.tag, null); return wear(el, here[i - real.length]); } show(el, true); el.seed = `u:${p.uid}`; text(el.tag, p.name); paintName(el.tag, p.paint); const look = p.look || personLook(7, 3, { hat: 'hood', arm: 'sword', el: 'light', color: '#5d6b8c' }); try { art.hero(el.im, look); pup.wear(el.fig, look, 0, rgb('#fff3c4')); } catch { show(el, false); } });
   }
   function bubble(seed, words) {
     const el = [...party, ...locals, ...raidTeam, ...fans].find((x) => x.seed === seed && !x.hidden);
@@ -157,7 +160,7 @@ export function createScene(g, root) {
     el.quiet = later(() => { el.say.hidden = true; }, 2600 + words.length * 45);
   }
   /** Someone in the party comments, if they are not too busy. */
-  let lastChat = 0;
+  let lastChat = 0, folkKey = '';
   function chatter(what, chance) {
     const now = performance.now();
     if (!live() || !g.s.party.length || now - lastChat < 9000 || Math.random() > chance) return;
@@ -259,6 +262,7 @@ export function createScene(g, root) {
       if (g.sim.raid && Math.random() < Math.min(0.75, g.sim.raid.crew.length * 0.09)) return;      // a big team would bury the screen
       if (!calm()) { const at = spots(), u = unit(); const x = (el.offsetLeft + el.offsetWidth / 2) / u; if (x < at.fx) fx.play(c.skill.shape, c.el, { ...at, hx: x, hy: at.hy - 7 }, 0); else fx.play(c.skill.shape, c.el, { ...at, hx: at.fx, hy: at.fy, fx: x, fy: at.hy - 7 }, 0, null, true); }
     }),
+    g.bus.on('here', () => { if (live()) { const k = (g.cloud?.talk?.around() || []).map((p) => `${p.uid}${p.name}${p.at}`).join(); if (k !== folkKey) { folkKey = k; people(); } } }),
     g.bus.on('say', ({ seed, text: t }) => { if (live()) bubble(seed, t); }),
     g.bus.on('place', () => { if (!live()) return; paintBiome(true); paintFoe(g.sim.enemy, false); dress(); fx.stop(); }),
     g.bus.on('spawn', (e) => { if (e.boss) chatter('boss', 0.8); else chatter('idle', 0.12); }),

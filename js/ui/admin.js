@@ -2,6 +2,7 @@
    Open: press Insert, click the Lanternfall title seven times quickly, or type the word below. */
 import { h, text } from './dom.js';
 import { morePages, tend as tendRules } from './admin-more.js';
+import { consolePage } from './console.js';
 import { subnav } from './subnav.js';
 import { D, fmt } from '../core/bignum.js';
 import { pack, unpack } from '../core/storage.js';
@@ -44,6 +45,7 @@ export function listen(g) {
     if (e.key === 'Insert' && !e.ctrlKey && !e.shiftKey && !e.altKey) { e.preventDefault(); if (!e.repeat) toggle(g); return; }      // also from inside one of its own boxes
     if (e.key === 'Escape' && box && !document.querySelector('dialog[open]')) { toggle(g); return; }
     if (e.target.closest?.('input, textarea, select') || e.key.length !== 1) return;
+    if (e.key === '/' && !e.ctrlKey && !e.metaKey && !document.querySelector('dialog[open]')) { e.preventDefault(); page = 'console'; if (box) toggle(g); toggle(g); box.console.focus(); return; }
     typed = (typed + e.key.toLowerCase()).slice(-WORD.length);
     if (typed === WORD) { typed = ''; toggle(g); }
   });
@@ -196,7 +198,7 @@ function build(g) {
     part('Transcendence', line(...setter('Embers', 5, 0, 1e5, 'Set embers', (n) => { s().embers = n; s().emberTotal = n; return `${n} Embers, each \u00d71.5 power.`; })), line(...setter('Rarities past Mythic', 3, 0, 500, 'Open', (n) => { s().tierUnlock = n; return n ? `Gear up to ${rarity(5 + n).name} can drop, once you are deep enough.` : 'Gear stops at Mythic again.'; }))));
 
   /* ---------- Rules ---------- */
-  const rule = (label, note, key) => { const c = h('input', { type: 'checkbox', checked: !!g.cheat[key], onchange: () => { g.cheat[key] = g.sim.cheat[key] = c.checked; tendRules(g); } }); return h('label.check', {}, c, h('span', {}, label, h('br'), h('span.dim.small', {}, note))); };
+  const rule = (label, note, key) => { const c = h('input', { type: 'checkbox', checked: !!g.cheat[key], 'data-rule': key, onchange: () => { g.cheat[key] = g.sim.cheat[key] = c.checked; tendRules(g); } }); return h('label.check', {}, c, h('span', {}, label, h('br'), h('span.dim.small', {}, note))); };
   const dial = (label, key, list) => { const d = pick(label, list.map((x) => [x, `${fmt(D(x))}\u00d7`]), g.cheat[key]); d.addEventListener('change', () => { g.cheat[key] = g.sim.cheat[key] = Number(d.value); }); return d; };
   const skipH = field('Hours', 8);
   const rules = h('div', {},
@@ -225,10 +227,12 @@ function build(g) {
   const more = morePages(g, { btn, pick, field, line, part, say, done, whole, setter, gradePick, rule, busy, jump, fight, RELICS, COMPANIONS,
     keep: (why) => { checkpoint(g, why); drawPoints(); }, undo: () => { if (busy()) return; back(points[0]); }, wearAll: (rar) => { for (const k of SLOT_KEYS) g.sim.wear(forgeItem(s(), { slot: k, rar, floor: Math.max(100, s().bestFloor), perfect: true })); } });
   rules.prepend(...more.extra);
-  const pages = [['quick', 'Quick', [more.quick]], ['hero', 'Hero', [hero]], ['items', 'Items', [items]], ['collect', 'Collect', [collect]], ['squad', 'Squad and more', [squadP]], ['build', 'Build', [more.build]], ['fights', 'Fights', [fights]], ['people', 'People', [people]], ['world', 'World', [more.world]], ['watch', 'Watch', [more.watch]], ['progress', 'Progress', [progress]], ['rules', 'Rules', [rules]], ['values', 'Values', [more.values]], ['saves', 'Saves', [saves]]];
+  const cons = consolePage(g, { btn, field, line, part, say, done, busy, jump, keep: (why) => { checkpoint(g, why); drawPoints(); }, undo: () => back(points[0]) });
+  const pages = [['console', 'Console', [cons.el]], ['quick', 'Quick', [more.quick]], ['hero', 'Hero', [hero]], ['items', 'Items', [items]], ['collect', 'Collect', [collect]], ['squad', 'Squad and more', [squadP]], ['build', 'Build', [more.build]], ['fights', 'Fights', [fights]], ['people', 'People', [people]], ['world', 'World', [more.world]], ['watch', 'Watch', [more.watch]], ['progress', 'Progress', [progress]], ['rules', 'Rules', [rules]], ['values', 'Values', [more.values]], ['saves', 'Saves', [saves]]];
   const start = page, parts = h('div.parts', {}, pages.map(([, , [el]]) => el)), nav = subnav(pages, (id) => { page = id; parts.scrollTop = 0; });
   nav.pick(pages.some(([k]) => k === start) ? start : 'quick');
   /* Find: shows every part, from any page, whose words match. */
   const find = h('input.find', { type: 'search', placeholder: 'Find\u2026', 'aria-label': 'Find something in this panel', oninput: () => { const q = find.value.trim().toLowerCase(), on = !!q; parts.classList.toggle('finding', on); let n = 0; for (const x of parts.querySelectorAll('section')) { const hit = !on || x.textContent.toLowerCase().includes(q) || [...x.querySelectorAll('input[placeholder], select')].some((e) => (e.getAttribute('aria-label') || '').toLowerCase().includes(q)); x.hidden = !hit; n += hit; } nav.el.hidden = on; if (on) say(n ? `${n} part${n > 1 ? 's' : ''} with \u201c${find.value.trim()}\u201d` : 'Nothing like that here.', n > 0); else text(said, ''); } });
-  return h('aside', { id: 'admin', 'aria-label': 'Admin' }, h('header', {}, h('div.row.spread.grip', {}, h('h2', {}, 'Admin'), find, btn('Close', () => toggle(g))), nav.el, said), parts);
+  const all = h('aside', { id: 'admin', 'aria-label': 'Admin' }, h('header', {}, h('div.row.spread.grip', {}, h('h2', {}, 'Admin'), find, btn('Close', () => toggle(g))), nav.el, said), parts);
+  all.console = cons; return all;
 }

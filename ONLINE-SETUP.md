@@ -41,6 +41,77 @@ service cloud.firestore {
    `apiKey`, `authDomain`, `projectId` and `appId` into `js/config/online.js`. They are not secrets: the rules above are
    what protects the saves.
 
+6. **Realtime Database** > Create database > the location nearest to you > locked mode. This carries the chat, who is
+   online, announcements and presents. Copy its address into `databaseURL` in `js/config/online.js`, then open its **Rules**,
+   replace everything with this (with your own Player ID, see part 3) and press Publish:
+
+```json
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "chat": {
+      ".read": "auth != null",
+      ".indexOn": ["at"],
+      "$id": {
+        ".write": "auth != null && (newData.exists() ? (!data.exists() && newData.child('uid').val() === auth.uid && (auth.uid === 'YOUR-PLAYER-ID' || (!root.child('muted').child(auth.uid).exists() && newData.parent().parent().child('talk').child(auth.uid).val() === now))) : (auth.uid === 'YOUR-PLAYER-ID' || data.child('uid').val() === auth.uid || data.child('at').val() < now - 86400000))",
+        ".validate": "newData.hasChildren(['uid', 'name', 'text', 'look', 'at'])",
+        "uid": { ".validate": "newData.val() === auth.uid" },
+        "at": { ".validate": "newData.val() === now" },
+        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20" },
+        "text": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200" },
+        "look": { ".validate": "newData.isString() && newData.val().length <= 4000" },
+        "c": { ".validate": "auth.uid === 'YOUR-PLAYER-ID' && newData.isString() && newData.val().length <= 80" },
+        "news": { ".validate": "auth.uid === 'YOUR-PLAYER-ID' && newData.isBoolean()" },
+        "$other": { ".validate": false }
+      }
+    },
+    "talk": {
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid && newData.exists()",
+        ".validate": "newData.val() === now && (!data.exists() || data.val() < now - 1500)"
+      }
+    },
+    "here": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['name', 'look', 'level', 'floor', 'at'])",
+        "at": { ".validate": "newData.val() === now" },
+        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20" },
+        "look": { ".validate": "newData.isString() && newData.val().length <= 4000" },
+        "level": { ".validate": "newData.isNumber()" },
+        "floor": { ".validate": "newData.isNumber()" },
+        "place": { ".validate": "newData.isString() && newData.val().length <= 12" },
+        "title": { ".validate": "newData.isString() && newData.val().length <= 60" },
+        "tc": { ".validate": "newData.isString() && newData.val().length <= 40" },
+        "wave": { ".validate": "newData.isString() && newData.val().length <= 60" },
+        "waveAt": { ".validate": "newData.isNumber()" },
+        "c": { ".validate": "auth.uid === 'YOUR-PLAYER-ID' && newData.isString() && newData.val().length <= 80" },
+        "$other": { ".validate": false }
+      }
+    },
+    "news": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.uid === 'YOUR-PLAYER-ID'",
+      ".validate": "newData.hasChildren(['uid', 'name', 'text', 'at']) && newData.child('text').isString() && newData.child('text').val().length <= 200 && newData.child('at').val() === now"
+    },
+    "muted": {
+      "$uid": { ".write": "auth != null && auth.uid === 'YOUR-PLAYER-ID'", ".validate": "newData.val() === true" }
+    },
+    "gifts": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$id": {
+          ".write": "auth != null && (auth.uid === 'YOUR-PLAYER-ID' || (auth.uid === $uid && !newData.exists()))",
+          ".validate": "newData.hasChildren(['kind', 'id', 'n', 'at']) && newData.child('kind').isString() && newData.child('id').isString() && newData.child('n').isNumber() && newData.child('n').val() > 0"
+        }
+      }
+    }
+  }
+}
+```
+
 ## 2. GitHub Pages
 
 1. Make a new **public** repository, for example `lanternfall`, and put the contents of this folder in it.
@@ -49,4 +120,5 @@ service cloud.firestore {
 
 ## 3. You
 
-Open the site, sign in, and copy your **Player ID** from Settings. Put it in `OWNERS` in `js/config/online.js`.
+Open the site, sign in, and copy your **Player ID** from Settings. Put it in `OWNERS` in `js/config/online.js`,
+and in the Realtime Database rules in place of every `YOUR-PLAYER-ID`, so that you can announce things and send presents.

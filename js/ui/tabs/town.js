@@ -12,6 +12,7 @@ import { apply } from '../../engine/guild.js';
 import * as T from '../../engine/town.js';
 import { gradeOf } from '../../engine/items.js';
 import { gradeClass } from '../fancy.js';
+import { face, nameOf, meet } from '../chat.js';
 
 export default {
   id: 'town', label: 'Town', icon: 'mug',
@@ -42,8 +43,9 @@ export default {
       return [id, h('button.place', { type: 'button', onclick: () => { g.travel(id); redraw(); } }, im, h('b', {}, PLACES[id].name), h('span.small.dim', {}, PLACES[id].blurb))];
     }));
     const friends = h('div.people'), friendsHead = h('h2', {}, 'Friends');
+    const real = h('div.realfolk'), realHead = h('h2', { style: { 'margin-bottom': '4px' } }), realNote = h('p.dim.small', { style: { 'margin-bottom': '10px' } }), realBox = h('section.sect', { hidden: true, style: { 'margin-top': '22px' } }, realHead, realNote, real);
     const placeBox = h('div', {}, h('div.places', {}, Object.values(go)),
-      h('div.well.rest', {}, restText, restBar, h('label.check', {}, auto, 'Head back by ourselves once fully rested')), body);
+      h('div.well.rest', {}, restText, restBar, h('label.check', {}, auto, 'Head back by ourselves once fully rested')), realBox, body);
     const partyNote = h('p.dim.small', { style: { 'margin-bottom': '12px' } });
     const partySect = h('section.sect', {}, h('h2', { style: { 'margin-bottom': '4px' } }, 'Your party'), partyNote, partyNone, party), friendSect = h('section.sect', { style: { 'margin-top': '26px' } }, friendsHead, friends);
     const nav = subnav([['places', 'Places', [placeBox]], ['party', 'Party and friends', [partySect, friendSect]]]);
@@ -80,11 +82,21 @@ export default {
     activity.house = () => [h('div.row.gap', { style: { 'margin-top': '20px' } }, btn('Open the guild page', () => g.renderer.open('guild'), '.go'), h('span.dim', {}, 'Call a meeting or a raid there.'))];
     activity.tavern = activity.square = activity.people;
 
+    /* Real people who are playing at this moment. */
+    let met = null;
+    function players() {
+      const talk = g.cloud?.talk, list = talk ? Object.values(talk.here).filter((p) => p.uid !== g.cloud.me.uid && !talk.hides(p.uid)) : [], at = g.s.place, near = (p) => at && at !== 'house' && p.place === at;
+      list.sort((a, b) => near(b) - near(a) || !!b.place - !!a.place || b.floor - a.floor); show(realBox, talk); if (!talk) return;
+      const key = JSON.stringify([at, talk.online, list.map((p) => [p.uid, p.name, p.place, p.level, p.at])]); if (key === met) return; met = key;
+      text(realHead, 'Other players'); text(realNote, !talk.online ? 'Connecting\u2026' : list.length ? 'Real people who are playing right now. Go to the same place to stand together, and use the chat to talk.' : 'Nobody else is playing right now. When someone is, you can meet them here.');
+      real.replaceChildren(...list.slice(0, 60).map((p) => h('button.realone', { type: 'button', onclick: () => meet(g, p) }, face(p.look), h('span', {}, nameOf(p), p.title && h('span.small', { style: p.tc ? { color: p.tc } : {} }, p.title), h('span.small.dim', {}, near(p) ? 'Right here' : p.place ? `At: ${PLACES[p.place].name}` : `Floor ${fmt(p.floor)}`)))));
+    }
+
     let drawn = '';
     const view = {
-      open() { drawn = ''; },
+      open() { drawn = ''; met = null; if (g.cloud?.talk) g.cloud.talk.watch(); },
       update() {
-        const { s } = g; auto.checked = s.settings.autoReturn;
+        players(); const { s } = g; auto.checked = s.settings.autoReturn;
         text(where, s.place ? `${PLACES[s.place].name}, ${s.town.city}` : cityOf(s.runBest)); text(blurb, s.place ? PLACES[s.place].blurb : 'The nearest town. Travel there whenever you want a break; the stairs will wait.');
         show(back, s.place);
         restBar.set(s.rested / (REST.cap * 60), s.rested >= 1 ? `${duration(s.rested)} rested` : 'Not rested');

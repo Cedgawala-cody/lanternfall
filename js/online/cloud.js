@@ -7,8 +7,11 @@ import { unpack, toBase64, fromBase64, KEY } from '../core/storage.js';
 import { duration } from '../core/bignum.js';
 import { h, icon } from '../ui/dom.js';
 import { dialog } from '../ui/overlay.js';
-import { createBoard } from './board.js';
-import { askName } from '../ui/tabs/ranks.js';
+import { createBoard, cleanName } from './board.js';
+import { createPost } from './post.js';
+import { createTalk } from './talk.js';
+import { setupChat } from '../ui/chat.js';
+import { askName, newPlayer } from '../ui/tabs/ranks.js';
 
 const META = 'lanternfall.cloud', ASIDE = 'lanternfall.aside', EVERY = 5 * 60e3;
 const meta = () => { try { return JSON.parse(localStorage.getItem(META)) || {}; } catch { return {}; } }, keep = (m) => localStorage.setItem(META, JSON.stringify(m));
@@ -27,8 +30,8 @@ const inChat = () => /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|Viber|; w
 /** The door: a title screen that waits until someone is signed in. */
 async function door(api) {
   let who = await api.who(); if (who) return who;
-  const note = h('p.gatenote', { role: 'status' }, inChat() ? 'You opened this inside a chat app, where Google does not allow signing in. Open this page in Chrome or Safari instead.' : ''), btn = h('button.btn.go', { type: 'button' }, 'Sign in with Google');
-  const box = h('div.gate', {}, h('img', { src: 'assets/app/icon-512.png', alt: '', width: 144, height: 144 }), h('h1', {}, 'Lanternfall'), h('p', {}, 'An idle RPG that climbs by itself.'), btn, note, h('p.dim.small', {}, 'Signing in keeps your progress online, so you can carry on from any phone or computer. The game stores only your save.'));
+  const note = h('p.gatenote', { role: 'status' }, inChat() ? 'You opened this inside a chat app, where Google does not allow signing in. Open this page in Chrome or Safari instead.' : ''), btn = h('button.btn.go', { type: 'button' }, 'Continue with Google');
+  const box = h('div.gate', {}, h('img', { src: 'assets/app/icon-512.png', alt: '', width: 144, height: 144 }), h('h1', {}, 'Lanternfall'), h('p', {}, 'An idle RPG that climbs by itself.'), h('h2', {}, 'Create your account'), h('p.dim', {}, 'New here or coming back, it is the same button.'), btn, note, h('p.dim.small', {}, 'It is free, and there is no new password to remember. Your progress is kept online, so you can carry on from any phone or computer. Other players never see your Google name or email.'));
   document.body.append(box); btn.focus();
   who = await new Promise((done) => { btn.onclick = async () => { btn.disabled = true; note.textContent = 'Waiting for Google\u2026'; try { done(await api.signIn()); } catch (e) { note.textContent = WHY[e.code] ?? `Signing in did not work (${e.code || e.message}).`; btn.disabled = false; } }; });
   box.remove(); return who;
@@ -61,7 +64,7 @@ export async function enter(save) {
 /** While the game runs: send it up now and then. */
 export function follow(g, link) {
   g.cloud = link; if (!link || !link.api) return;
-  link.board = createBoard(g, link);
+  link.board = createBoard(g, link); link.post = createPost(g, link); link.sentRev = () => seen;
   let busy = null, seen = -1;
   const lost = async () => {                                                              // the same game went on somewhere else
     if (link.asking) return; link.asking = true; g.save.save(true); const cloud = await link.api.read(link.me.uid), text = cloud?.text ? await grow(cloud.text) : null, here = await g.save.peek();
@@ -76,9 +79,11 @@ export function follow(g, link) {
     try { const st = g.s; await link.api.write(link.me.uid, link.rev, { text: await shrink(g.save.packed()), floor: st.bestFloor, level: st.level }); link.rev++; keep({ uid: link.me.uid, rev: link.rev }); seen = rev; link.sent = Date.now(); link.state = 'saved'; link.board.send(); return true; }
     catch (e) { if (e.conflict) { link.state = 'conflict'; lost(); } else { console.error(e); link.state = 'offline'; } return false; }
   })().finally(() => { busy = null; });
-  setInterval(() => link.push(), EVERY); setInterval(() => { if (!g.stopped) link.board.send(); }, 30e3); setTimeout(() => link.push(), 20e3);
+  setInterval(() => link.push(), EVERY); setInterval(() => { if (!g.stopped) link.board.send(); }, 30e3);
+  link.api.live?.().then((live) => { if (!live) return; link.live = live; link.talk = createTalk(g, link, live); setupChat(g, link.talk); }).catch((e) => console.warn('No chat', e)); setTimeout(() => link.push(), 20e3);
+  if (!cleanName(g.s.title.name) || g.s.title.name === 'Lamplighter') newPlayer(g);            // the account needs a name before anything else
   /* Ask once about the leaderboards, when nothing else is open and there is something to show. */
-  const ask = setInterval(() => { if (g.s.settings.boardAsked) return clearInterval(ask); if (g.dark || document.hidden || g.s.bestFloor < 5 || document.querySelector('dialog[open], .cinema, .gate')) return; clearInterval(ask); askName(g); }, 3000);
+  const ask = setInterval(() => { if (g.s.settings.boardAsked) return clearInterval(ask); if (g.dark || document.hidden || g.s.bestFloor < 5 || document.querySelector('dialog[open], .cinema, .gate, #admin')) return; clearInterval(ask); askName(g); }, 3000);
   document.addEventListener('visibilitychange', () => { if (document.hidden && Date.now() - link.sent > 30e3) link.push(); });
   addEventListener('online', () => link.push());
   link.leave = async () => { if (!(await link.push(true))) { g.toast('Could not save online. Check your internet, then sign out.'); return; } g.save.stop(); g.stopped = true; await g.save.adopt(null); localStorage.removeItem(META); await link.api.signOut(); location.reload(); };

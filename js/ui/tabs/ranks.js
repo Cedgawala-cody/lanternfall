@@ -2,7 +2,7 @@
 import { h, icon } from '../dom.js';
 import { fmt } from '../../core/bignum.js';
 import { art } from '../../engine/art.js';
-import { personLook } from '../../config/cosmetics.js';
+import { personLook, heroLook } from '../../config/cosmetics.js';
 import { dialog } from '../overlay.js';
 import { btn } from '../page.js';
 import { subnav } from '../subnav.js';
@@ -12,11 +12,18 @@ const START = 'Lamplighter';
 /** Look again every 15 seconds; after ten minutes without a tap, every three minutes, so a forgotten page costs little. */
 const QUICK = 15e3, SLOW = 180e3, FORGOTTEN = 600e3;
 /** Ask for a name. Joining is a choice, because everyone who plays can see it. */
-export function askName(g, done = () => {}) {
+export function askName(g, done = () => {}, chat = false) {
   const now = g.s.title.name === START ? '' : g.s.title.name, box = h('input.nameask', { type: 'text', maxlength: '20', placeholder: 'Your name in the game', 'aria-label': 'Your name in the game', value: now, autocomplete: 'off' }), note = h('p.small.bad', { role: 'status' });
-  const join = () => { const n = cleanName(box.value); if (!n) { note.textContent = 'Type a name first.'; box.focus(); return false; } g.s.title.name = n; g.s.settings.board = true; g.s.settings.boardAsked = true; g.changed(true); g.cloud.board.send(true).then(done); g.toast(`Welcome to the leaderboards, ${n}`); return true; };
-  const d = dialog('Join the leaderboards', h('div', {}, h('p', {}, 'Pick a name that other players will see, together with your floor, power and how your hero looks. Your Google name and email are never shown.'), box, note), [{ label: 'Join', kind: 'go', run: join }, { label: 'Not now', run: () => { g.s.settings.boardAsked = true; g.changed(true); } }]);
+  const join = () => { const n = cleanName(box.value); if (!n) { note.textContent = 'Type a name first.'; box.focus(); return false; } g.s.title.name = n; if (chat) { g.changed(true); done(); return true; } g.s.settings.board = true; g.s.settings.boardAsked = true; g.changed(true); g.cloud.board.send(true).then(done); g.toast(`Welcome to the leaderboards, ${n}`); return true; };
+  const d = dialog(chat ? 'Choose your name' : 'Join the leaderboards', h('div', {}, h('p', {}, chat ? 'Everyone in the chat will see this name and how your hero looks. Your Google name and email are never shown.' : 'Pick a name that other players will see, together with your floor, power and how your hero looks. Your Google name and email are never shown.'), box, note), [{ label: chat ? 'Use this name' : 'Join', kind: 'go', run: join }, { label: 'Not now', run: () => { if (chat) return; g.s.settings.boardAsked = true; g.changed(true); } }]);
   box.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (join()) d?.closeNow?.(); } }); setTimeout(() => box.focus(), 50);
+}
+/** The last step of making an account: a name. There is no way around it, because chat, town and leaderboards all use it. */
+export function newPlayer(g) {
+  const box = h('input.nameask', { type: 'text', maxlength: '20', placeholder: 'Your name in the game', 'aria-label': 'Your name in the game', autocomplete: 'off' }), note = h('p.small.bad', { role: 'status' }), join = h('input', { type: 'checkbox', checked: true }), im = h('img', { alt: '' }); art.hero(im, heroLook(g.s, g.sim.st.cls));
+  const start = () => { const n = cleanName(box.value); if (!n || n === START) { note.textContent = n ? 'Choose a name of your own.' : 'Type a name first.'; box.focus(); return false; } g.s.title.name = n; g.s.settings.board = join.checked; g.s.settings.boardAsked = true; g.changed(true); g.cloud.board.send(true); g.cloud.talk?.be(true); g.cloud.push(); g.toast(`Welcome to Lanternfall, ${n}`); return true; };
+  const d = dialog('Create your account', h('div.newplayer', {}, im, h('div', {}, h('p', {}, 'Choose a name. Other players see it in the chat, in town and on the leaderboards. Better not your real name.'), box, note, h('label.check', {}, join, 'Show me on the leaderboards'))), [{ label: 'Start playing', kind: 'go', run: start }], { locked: true });
+  box.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (start()) d.closeNow(); } }); setTimeout(() => box.focus(), 50);
 }
 function face(line) { const im = h('img', { alt: '' }); try { art.hero(im, line.look || personLook(7, 3, { hat: 'hood', arm: 'sword', el: 'light', color: '#5d6b8c' })); } catch { try { art.hero(im, personLook(7, 3, { hat: 'hood', arm: 'sword', el: 'light', color: '#5d6b8c' })); } catch { /* no picture */ } } return im; }
 
