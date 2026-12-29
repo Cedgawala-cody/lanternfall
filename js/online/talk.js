@@ -4,7 +4,8 @@ import { OWNERS } from '../config/online.js';
 import { heroLook } from '../config/cosmetics.js';
 import { worn } from '../config/titles.js';
 import { PLACES } from '../config/people.js';
-import { cleanName } from './board.js';
+import { cleanName, readLook } from './board.js';
+import { tierOf } from '../config/nametier.js';
 
 export const LONGEST = 200, KEEP = 50;
 const NEWS = 'lanternfall.news', HIDE = 'lanternfall.hidden', GAP = 2100, DAY = 864e5, SLEEP = 5 * 60e3;
@@ -12,13 +13,12 @@ const stored = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d
 export const cleanText = (v, n = LONGEST) => String(v ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, ' ').replace(/(\p{M}{3})\p{M}+/gu, '$1').replace(/\s+/g, ' ').trim().slice(0, n);
 /** "#ff0000,#00ff00~" -> { list, moving }; the ~ makes the colours run. */
 export function colours(v) { const m = /^(#[0-9a-f]{6}(?:,#[0-9a-f]{6}){0,6})(~?)$/i.exec(String(v || '')); return m ? { list: m[1].split(','), moving: !!m[2] } : null; }
-const lookOf = (v) => { try { const l = JSON.parse(v); return l && typeof l === 'object' ? l : null; } catch { return null; } };
 const whole = (v) => (Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0);
-const person = (x) => { const owner = OWNERS.includes(x.uid); return { uid: String(x.uid), name: cleanName(x.name) || 'Traveller', look: lookOf(x.look), owner, paint: owner ? colours(x.c) : null }; };
+const person = (x) => { const owner = OWNERS.includes(x.uid), { look, paint } = readLook(x.look); return { uid: String(x.uid), name: cleanName(x.name) || 'Traveller', look, owner, paint: (owner && colours(x.c)) || paint }; };
 
 export function createTalk(g, link, live) {
   const uid = link.me.uid, bus = g.bus; let open = false, last = '', said = 0, stop = null, asleep = 0, tag = {}, hidden = new Set(stored(HIDE, []));
-  const face = () => JSON.stringify(heroLook(g.s, g.sim.st.cls)).slice(0, 4000), named = () => { const n = cleanName(g.s.title.name); return n && n !== 'Lamplighter' ? n : ''; };
+  const face = () => JSON.stringify({ ...heroLook(g.s, g.sim.st.cls), tier: tierOf(g.s) }).slice(0, 4000), named = () => { const n = cleanName(g.s.title.name); return n && n !== 'Lamplighter' ? n : ''; };
   const mine = () => ({ name: named() || 'Traveller', look: face(), ...(link.owner && colours(g.s.settings.paint) ? { c: g.s.settings.paint } : {}) });
   const talk = {
     list: [], here: {}, get online() { return open; }, named,

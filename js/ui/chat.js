@@ -65,8 +65,8 @@ export function setupChat(g, talk) {
 
 /** The strip from side to side: a picture in its frame, the name in its colours, then the words. */
 export function banner(n, still = false) {
-  const words = h('span.newstext', {}, nameOf(n, 'b'), h('b.newscolon', {}, ': '), h('span', {}, n.text)), lane = h('div.newslane', {}, words), el = h('div.newsbar', { role: 'alert' }, h('div.newsstrip', {}, lane), h('div.newsface', {}, face(n.look)));
-  const out = { el, ms: Math.max(10e3, 5000 + n.text.length * 110), start() { const over = words.offsetWidth - lane.clientWidth; if (over > 0) { if (still) { el.classList.add('wrap'); return; } const sec = Math.max(8, (words.offsetWidth + lane.clientWidth) / 110); words.style.setProperty('--run', `${lane.clientWidth}px`); words.style.setProperty('--sec', `${sec}s`); el.classList.add('run'); out.ms = sec * 1000 + 300; } } };
+  const words = h('span.newstext', {}, nameOf(n, 'b'), h('b.newscolon', {}, ': '), h('span', {}, n.text)), lane = h('div.newslane', {}, words), el = h('div.newsbar', { role: 'alert' }, h('div.newsstrip', {}, h('div.newsface', {}, face(n.look)), lane));
+  const out = { el, ms: Math.max(10e3, 5000 + n.text.length * 110), start() { const over = words.offsetWidth - lane.clientWidth; if (over > 1) { if (still) { el.classList.add('wrap'); return; } const sec = Math.max(9, 6 + over / 60); words.style.setProperty('--run', `${-over}px`); words.style.setProperty('--sec', `${sec}s`); el.classList.add('run'); out.ms = sec * 1000 + 300; } } };
   if (n.paint?.list.length) { el.style.setProperty('--edge', n.paint.list[0]); el.style.setProperty('--edge2', n.paint.list.at(-1)); }
   return out;
 }

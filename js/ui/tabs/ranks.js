@@ -6,6 +6,7 @@ import { personLook, heroLook } from '../../config/cosmetics.js';
 import { dialog } from '../overlay.js';
 import { btn } from '../page.js';
 import { subnav } from '../subnav.js';
+import { nameOf } from '../chat.js';
 import { BOARDS, cleanName } from '../../online/board.js';
 
 const START = 'Lamplighter';
@@ -22,7 +23,7 @@ export function askName(g, done = () => {}, chat = false) {
 export function newPlayer(g) {
   const box = h('input.nameask', { type: 'text', maxlength: '20', placeholder: 'Your name in the game', 'aria-label': 'Your name in the game', autocomplete: 'off' }), note = h('p.small.bad', { role: 'status' }), join = h('input', { type: 'checkbox', checked: true }), im = h('img', { alt: '' }); art.hero(im, heroLook(g.s, g.sim.st.cls));
   const start = () => { const n = cleanName(box.value); if (!n || n === START) { note.textContent = n ? 'Choose a name of your own.' : 'Type a name first.'; box.focus(); return false; } g.s.title.name = n; g.s.settings.board = join.checked; g.s.settings.boardAsked = true; g.changed(true); g.cloud.board.send(true); g.cloud.talk?.be(true); g.cloud.push(); g.toast(`Welcome to Lanternfall, ${n}`); return true; };
-  const d = dialog('Create your account', h('div.newplayer', {}, im, h('div', {}, h('p', {}, 'Choose a name. Other players see it in the chat, in town and on the leaderboards. Better not your real name.'), box, note, h('label.check', {}, join, 'Show me on the leaderboards'))), [{ label: 'Start playing', kind: 'go', run: start }], { locked: true });
+  const d = dialog('Create your account', h('div.newplayer', {}, im, h('div', {}, h('p', {}, 'Choose a name. Other players see it in the chat, in town and on the leaderboards. Better not your real name.'), box, note, !g.cloud.owner && h('label.check', {}, join, 'Show me on the leaderboards'))), [{ label: 'Start playing', kind: 'go', run: start }], { locked: true });
   box.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (start()) d.closeNow(); } }); setTimeout(() => box.focus(), 50);
 }
 function face(line) { const im = h('img', { alt: '' }); try { art.hero(im, line.look || personLook(7, 3, { hat: 'hood', arm: 'sword', el: 'light', color: '#5d6b8c' })); } catch { try { art.hero(im, personLook(7, 3, { hat: 'hood', arm: 'sword', el: 'light', color: '#5d6b8c' })); } catch { /* no picture */ } } return im; }
@@ -36,14 +37,14 @@ export default {
     async function load() {
       const B = g.cloud?.board, me = ++turn, [, , show, about] = BOARDS[which]; at = Date.now(); what.textContent = about;
       if (!B) { head = ''; mine.replaceChildren(); body.replaceChildren(h('p', {}, 'Leaderboards need the online version. Sign in there to compare yourself with others.')); return; }
-      const on = g.s.settings.board, now = `${on}|${g.s.title.name}`;
-      if (now !== head) { head = now; mine.replaceChildren(h('div', {}, on ? h('b', {}, g.s.title.name) : 'You are not on the leaderboards.', on && h('span.myplace')), h('div.row', {}, on ? btn('Leave', async () => { try { await B.leave(); } catch { g.toast('No connection. Try again later.'); } load(); }, '.slim.quiet') : btn('Join', () => askName(g, load), '.go.slim'), on && btn('Change name', () => askName(g, load), '.slim'))); }
+      const boss = !!g.cloud.owner, on = !boss && g.s.settings.board, now = `${on}|${g.s.title.name}`;
+      if (now !== head) { head = now; mine.replaceChildren(h('div', {}, on ? h('b', {}, g.s.title.name) : boss ? 'The admin account is not ranked.' : 'You are not on the leaderboards.', on && h('span.myplace')), h('div.row', {}, on ? btn('Leave', async () => { try { await B.leave(); } catch { g.toast('No connection. Try again later.'); } load(); }, '.slim.quiet') : !boss && btn('Join', () => askName(g, load), '.go.slim'), on && btn('Change name', () => askName(g, load), '.slim'))); }
       if (!body.children.length) body.replaceChildren(h('p.dim', {}, 'Looking everyone up\u2026'));
       let r; try { if (on) await B.send(true); r = B.live(which, await B.top(which)); } catch (e) { console.warn(e); if (me !== turn) return; if (rows.size) what.textContent = `${about} No connection right now, so this is the last list.`; else body.replaceChildren(h('p', {}, 'The leaderboards cannot be reached right now. Check your internet, then open this page again.')); return; }
       if (me !== turn) return;
       const spot = mine.querySelector('.myplace'); if (spot && r.place) spot.textContent = `Place ${fmt(r.place)}`;
       const next = new Map(), row = (x, i) => {
-        const key = JSON.stringify([which, i, x]), el = rows.get(key) || h('div', { class: `rankrow${x.uid === g.cloud.me.uid ? ' me' : ''}${i < 3 ? ` top${i + 1}` : ''}` }, h('b.no', {}, i < 3 ? icon('crown', 26) : '', String(i + 1)), face(x), h('div', {}, h('b', {}, x.name), h('span.dim.small', {}, `Level ${fmt(x.level)}`)), h('b.val', {}, show(x[which])));
+        const key = JSON.stringify([which, i, x]), el = rows.get(key) || h('div', { class: `rankrow${x.uid === g.cloud.me.uid ? ' me' : ''}${i < 3 ? ` top${i + 1}` : ''}` }, h('b.no', {}, i < 3 ? icon('crown', 26) : '', String(i + 1)), face(x), h('div', {}, nameOf(x), h('span.dim.small', {}, `Level ${fmt(x.level)}`)), h('b.val', {}, show(x[which])));
         next.set(key, el); return el;
       };
       const els = r.list.map(row); rows = next;

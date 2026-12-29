@@ -91,7 +91,7 @@ export default {
           check('webArt', 'Collect monsters from the web', 'Downloads one small picture at a time and keeps it for offline play.', () => { g.library.start(); g.bus.emit('gear'); g.sim.dirty.inventory = true; }),
           artStatus, h('p.small.dim', { style: { 'margin-top': '6px' } }, 'Source: ', PACKS.flatMap((p, i) => [i ? ', ' : '', h('a', { href: p.home, target: '_blank', rel: 'noreferrer' }, p.title), `, ${p.licence}`]))),
         h('section.sect', {}, h('h2', {}, 'Sound'), check('music', 'Background music', null, () => g.music.sync()), h('label.row.spread', {}, 'Music volume', mvol), check('sound', 'Play chimes', null, () => g.chimes.play('rare')), h('label.row.spread', {}, 'Volume', vol))),
-      cloudPanel(g), h('section.sect', {}, h('h2', {}, 'Your save'), status, where,
+      cloudPanel(g), !g.cloud?.api && h('section.sect', {}, h('h2', {}, 'Your save'), status, where,
         h('div.row', { style: { margin: '12px 0' } },
           h('button.btn.go.slim', { type: 'button', onclick: () => g.save.save(true) }, 'Save now'),
           h('button.btn.slim', { type: 'button', onclick: copy }, 'Copy save'), h('button.btn.slim', { type: 'button', onclick: download }, 'Download save')),

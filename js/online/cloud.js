@@ -83,7 +83,7 @@ export function follow(g, link) {
   link.api.live?.().then((live) => { if (!live) return; link.live = live; link.talk = createTalk(g, link, live); setupChat(g, link.talk); }).catch((e) => console.warn('No chat', e)); setTimeout(() => link.push(), 20e3);
   if (!cleanName(g.s.title.name) || g.s.title.name === 'Lamplighter') newPlayer(g);            // the account needs a name before anything else
   /* Ask once about the leaderboards, when nothing else is open and there is something to show. */
-  const ask = setInterval(() => { if (g.s.settings.boardAsked) return clearInterval(ask); if (g.dark || document.hidden || g.s.bestFloor < 5 || document.querySelector('dialog[open], .cinema, .gate, #admin')) return; clearInterval(ask); askName(g); }, 3000);
+  const ask = setInterval(() => { if (g.s.settings.boardAsked || link.owner) return clearInterval(ask); if (g.dark || document.hidden || g.s.bestFloor < 5 || document.querySelector('dialog[open], .cinema, .gate, #admin')) return; clearInterval(ask); askName(g); }, 3000);
   document.addEventListener('visibilitychange', () => { if (document.hidden && Date.now() - link.sent > 30e3) link.push(); });
   addEventListener('online', () => link.push());
   link.leave = async () => { if (!(await link.push(true))) { g.toast('Could not save online. Check your internet, then sign out.'); return; } g.save.stop(); g.stopped = true; await g.save.adopt(null); localStorage.removeItem(META); await link.api.signOut(); location.reload(); };

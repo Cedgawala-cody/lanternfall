@@ -5,7 +5,8 @@ import { morePages, tend as tendRules } from './admin-more.js';
 import { consolePage } from './console.js';
 import { subnav } from './subnav.js';
 import { D, fmt } from '../core/bignum.js';
-import { pack, unpack } from '../core/storage.js';
+import { pack, unpack, parseImport } from '../core/storage.js';
+import { giveFile } from './phone.js';
 import { CURRENCIES, SHOPS } from '../config/shops.js';
 import { SLOTS, SLOT_KEYS, SETS, ELEMENTS, AFFIXES, affixStrength, rarity, CONSTELLATION, GACHA, GACHA_TIERS, RELICS, COMPANIONS } from '../config/balance.js';
 import { BUFFS, BUFF_KEYS, BUFF_SIZES } from '../config/buffs.js';
@@ -221,8 +222,9 @@ function build(g) {
   const back = (p) => { checkpoint(g, 'Before going back'); Object.assign(g.cheat, FRESH); g.sim.cheat = {}; g.importState(unpack(p.data).state); box.remove(); box = build(g); popUp(box); g.toast(`Back to ${p.at.toLocaleTimeString()}`); };
   const drawPoints = () => list.replaceChildren(...points.map((p) => h('div.row.spread', {}, h('span', {}, h('b', {}, p.at.toLocaleTimeString()), h('span.dim.small', {}, ` ${p.why}. Floor ${p.floor}, level ${p.level}`)), btn('Go back', () => back(p)))));
   drawPoints();
+  const pickFile = h('input', { type: 'file', accept: '.txt,text/plain', hidden: true, onchange: async () => { const f = pickFile.files[0]; pickFile.value = ''; if (!f || busy()) return; try { const got = parseImport(await f.text()); checkpoint(g, 'Before loading a file'); g.importState(got.state); drawPoints(); say(`Loaded: floor ${got.state.bestFloor}, level ${got.state.level}.`); } catch (e) { say(e.message || 'That is not a save file.', false); } } });
   const saves = h('div', {}, part('Checkpoints', h('p.dim.small', {}, 'One is made each time you open this panel. The newest 8 are kept until you close or reload the game.'), line(btn('Make a checkpoint', () => { checkpoint(g, 'Made by you'); drawPoints(); say('Checkpoint made.'); }, '.go')), list),
-    part('Keep a copy', h('p.dim.small', {}, 'For something that lasts, download your save.'), line(btn('Open Settings', () => g.renderer.open('settings')))));
+    part('Keep a copy', h('p.dim.small', {}, 'For something that lasts, download your save. Loading one makes a checkpoint first.'), line(btn('Download save', () => { giveFile(`lanternfall-save-floor-${s().bestFloor}.txt`, g.save.exportText()); say('Save downloaded.'); }), btn('Load a save file', () => pickFile.click())), pickFile));
 
   const more = morePages(g, { btn, pick, field, line, part, say, done, whole, setter, gradePick, rule, busy, jump, fight, RELICS, COMPANIONS,
     keep: (why) => { checkpoint(g, why); drawPoints(); }, undo: () => { if (busy()) return; back(points[0]); }, wearAll: (rar) => { for (const k of SLOT_KEYS) g.sim.wear(forgeItem(s(), { slot: k, rar, floor: Math.max(100, s().bestFloor), perfect: true })); } });

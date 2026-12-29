@@ -2,6 +2,8 @@
    A line holds a chosen name, a few numbers and how the hero looks. Never the Google name or email. */
 import { D, fmt } from '../core/bignum.js';
 import { heroLook } from '../config/cosmetics.js';
+import { tierOf, tierPaint } from '../config/nametier.js';
+import { OWNERS } from '../config/online.js';
 
 /* How often my line goes up: while playing, and while the game runs in the background. The free Firebase plan allows
    20,000 writes and 50,000 reads a day for everybody together; the published rules allow one line a minute. */
@@ -19,12 +21,14 @@ export const cleanName = (v) => String(v || '').replace(/[\u0000-\u001f\u007f-\u
 export function myLine(g) {
   const { s, sim } = g, count = (o) => Object.keys(o).length, p = sim.power;
   return { name: cleanName(s.title.name), floor: Math.max(1, whole(s.bestFloor, 1e8)), level: Math.max(1, whole(s.level, 1e8)), power: Math.max(0, Math.round(D(p).max(1).log10() * 1000) / 1000), tower: whole(s.tower.best), climbs: whole(s.stats.ascensions + s.transcensions * 5),
-    found: whole(count(s.heroes.own) + s.pets.own.length + count(s.mounts.own) + count(s.relics) + count(s.companions)), look: JSON.stringify(heroLook(s, sim.st.cls)).slice(0, 4000) };
+    found: whole(count(s.heroes.own) + s.pets.own.length + count(s.mounts.own) + count(s.relics) + count(s.companions)), look: JSON.stringify({ ...heroLook(s, sim.st.cls), tier: tierOf(s) }).slice(0, 4000) };
 }
+/** How somebody looks, and the colours their floor and gear give their name. */
+export function readLook(v) { try { const l = JSON.parse(v); if (!l || typeof l !== 'object') return { look: null, paint: null }; const { tier, ...look } = l; return { look: Object.keys(look).length ? look : null, paint: tierPaint(tier) }; } catch { return { look: null, paint: null }; } }
 /** Other people's lines are only data: check every field before showing it. */
 function check(x) {
-  const n = (v) => (Number.isFinite(v) ? Math.max(0, v) : 0); let look = null; try { look = JSON.parse(x.look); if (!look || typeof look !== 'object') look = null; } catch { /* drawn as a plain hero */ }
-  return { uid: String(x.uid), name: cleanName(x.name) || 'Traveller', level: n(x.level), look, ...Object.fromEntries(Object.keys(BOARDS).map((k) => [k, n(x[k])])) };
+  const n = (v) => (Number.isFinite(v) ? Math.max(0, v) : 0); const { look, paint } = readLook(x.look);
+  return { uid: String(x.uid), name: cleanName(x.name) || 'Traveller', owner: OWNERS.includes(x.uid), paint, level: n(x.level), look, ...Object.fromEntries(Object.keys(BOARDS).map((k) => [k, n(x[k])])) };
 }
 
 export function createBoard(g, link) {
@@ -32,7 +36,7 @@ export function createBoard(g, link) {
   const board = {
     /** Put my line up, if I want to be there and something changed. */
     async send(force = false) {
-      const s = g.s; if (!s.settings.board || !cleanName(s.title.name)) return false;
+      const s = g.s; if (link.owner || !s.settings.board || !cleanName(s.title.name)) return false;
       const line = myLine(g), key = JSON.stringify(line); if (key === last || (!force && Date.now() - sent < (g.dark || document.hidden ? RESTING : EVERY)) || Date.now() - sent < GAP) return false;
       sent = Date.now(); try { await api.putLine(me.uid, line); last = key; for (const k in seen) delete seen[k]; return true; } catch (e) { console.warn('Leaderboard line not sent', e); return false; }
     },
@@ -40,17 +44,18 @@ export function createBoard(g, link) {
     /** The best fifty, and where I stand. Kept for a moment, so flipping between boards costs nothing. */
     async top(k) {
       if (seen[k] && Date.now() - seen[k].at < FRESH) return seen[k];
-      const list = (await api.top(k, 50)).map(check), here = list.findIndex((x) => x.uid === me.uid); let place = here + 1;
-      if (here < 0 && g.s.settings.board) place = (await api.above(k, myLine(g)[k])) + 1;
+      const list = (await api.top(k, 50 + OWNERS.length)).filter((x) => !OWNERS.includes(x.uid)).slice(0, 50).map(check), here = list.findIndex((x) => x.uid === me.uid); let place = here + 1;
+      if (here < 0 && g.s.settings.board && !link.owner) place = (await api.above(k, myLine(g)[k])) + 1;
       return (seen[k] = { at: Date.now(), list, place });
     },
     /** The same list with my own line as it is this second, so my place moves without waiting for the internet. */
     live(k, { list, place }) {
-      if (!g.s.settings.board || !cleanName(g.s.title.name)) return { list, place };
+      if (link.owner || !g.s.settings.board || !cleanName(g.s.title.name)) return { list, place: link.owner ? 0 : place };
       const mine = check({ ...myLine(g), uid: me.uid }), here = list.some((x) => x.uid === me.uid);
       const all = (here ? list.map((x) => (x.uid === me.uid ? mine : x)) : [...list, mine]).sort((a, b) => b[k] - a[k]), at = all.findIndex((x) => x.uid === me.uid);
       return { list: all.slice(0, 50), place: at < 50 && (here || at < list.length || list.length < 50) ? at + 1 : place };
     },
   };
+  if (link.owner) api.dropLine(me.uid).catch(() => {});             // the admin does not compete
   return board;
 }

@@ -1,6 +1,7 @@
 /* titles.js - the title plate above the hero, and the page where you choose one. */
 import { paintName } from './paint.js';
 import { colours } from '../online/talk.js';
+import { tierOf, tierPaint } from '../config/nametier.js';
 import { h, text, bar, icon, show } from './dom.js';
 import { art } from '../engine/art.js';
 import { gradeOf } from '../engine/items.js';
@@ -27,9 +28,9 @@ export function createSign(g, heroImg) {
     el.style.setProperty('--head', row / n);
   });
   return { el, update() {
-    const t = worn(g.s), paint = g.cloud?.owner ? g.s.settings.paint : '', key = `${t?.id}${t?.n}${t?.text}|${g.s.title.name}|${paint}`;
+    const t = worn(g.s), paint = (g.cloud?.owner && colours(g.s.settings.paint)) || tierPaint(tierOf(g.s)), key = `${t?.id}${t?.n}${t?.text}|${g.s.title.name}|${JSON.stringify(paint)}`;
     if (key === drawn) return;
-    drawn = key; slot.replaceChildren(...(t ? [plate(t)] : [])); text(name, g.s.title.name); paintName(name, paint ? colours(paint) : null);
+    drawn = key; slot.replaceChildren(...(t ? [plate(t)] : [])); text(name, g.s.title.name); paintName(name, paint);
   } };
 }
 
@@ -59,7 +60,7 @@ export default {
         if (key === drawn) return;
         drawn = key;
         const t = worn(s), on = t && `${t.id}:${t.n}`;
-        now.replaceChildren(t ? plate(t) : h('span.dim', {}, 'No title'), h('div.pname', {}, s.title.name));
+        now.replaceChildren(t ? plate(t) : h('span.dim', {}, 'No title'), paintName(h('div.pname', {}, s.title.name), (g.cloud?.owner && colours(s.settings.paint)) || tierPaint(tierOf(s))), h('p.dim.small', { style: { 'margin-top': '6px' } }, 'The colours of your name grow with your deepest floor (left half) and the grade of your gear (right half).'));
         text(count, s.title.found.length ? `${s.title.found.length} found. Bosses leave them behind now and then, and so do raids. No two are alike.` : 'Bosses leave these behind now and then, and so do raids. Or pay the sign painter for one. No two are alike.');
         show(more, s.title.found.length > shown);
         grid.replaceChildren(...s.title.found.slice(0, shown).map((f) => { const x = foundTitle(f), gr = gradeOf(f.r); return h('button.titlepick', { type: 'button', 'aria-pressed': String(s.title.pick === `f:${f.s}`), title: `Wear ${x.text}`, onclick: choose(`f:${f.s}`) }, plate(x), h('b.gr' + gradeClass(f.r), { style: { color: gr.color } }, gr.text)); }));
