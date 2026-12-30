@@ -23,6 +23,7 @@ import { DROPS } from '../config/shops.js';
 import { tickShops, buy, canBuy } from './shops.js';
 import { claimQuests, fillBoard } from './quests.js';
 import { run as autopilot } from '../features/auto.js';
+import * as Mind from '../features/mind.js';
 import { warm, addEgg, find as findPet, PETS } from '../features/pets.js';
 import { CARDS, findCard, trim as trimCards } from '../features/skills.js';
 import { gather } from '../features/craft.js';
@@ -410,7 +411,7 @@ export class Sim {
     for (let i = 0; i < drops; i++) this.drop(e.calamity ? CALAMITY.minRarity : e.boss && i === 0 ? 1 : 0);
 
     if (e.boss) {
-      s.stats.bosses++;
+      s.stats.bosses++; Mind.learn(this, true);
       const first = f > s.bestBoss;
       const gems = (e.calamity ? (first ? CALAMITY.gems : CALAMITY.repeatGems) : first ? GEMS.firstBoss : GEMS.repeatBoss) * (this.event?.gems || 1);
       if (first) s.bestBoss = f;
@@ -488,6 +489,7 @@ export class Sim {
     const wait = Math.min(COMBAT.retry.max, COMBAT.retry.base * COMBAT.retry.growth ** (fails - 1));
     s.retry = { floor: target, at: s.stats.playTime + wait, fails, power: this.rating };
     s.floor = Math.max(1, f - 2 ** Math.min(12, this.losses - 1)); s.kills = 0;
+    Mind.learn(this, false);
     this.log(reason === 'timeout' ? `${e.name} outlasted you. Farming floor ${s.floor}` : `${e.name} wins. Farming floor ${s.floor}`, '#ff8b8b');
     this.enemy = null; this.phase = 'down'; this.phaseT = COMBAT.reviveTime;
     this.bus.emit('fail', { reason, wait });
@@ -496,6 +498,7 @@ export class Sim {
   checkRetry() {
     const r = this.s.retry;
     if (!r || !this.s.autoAdvance || this.phase === 'down') return;
+    const said = Mind.verdict(this); if (said !== null) { if (said) this.retryNow(); return; }          // Autopilot+ knows when
     const stronger = this.rating >= r.power + Math.log10(COMBAT.retry.powerJump);
     if (this.s.stats.playTime < r.at && !stronger) return;
     this.retryNow();

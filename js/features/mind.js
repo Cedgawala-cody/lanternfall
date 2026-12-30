@@ -1,0 +1,200 @@
+/* mind.js - Autopilot+. It works out fights before they happen, finds what is holding you back, tries every idea on paper
+   first and only then does it. It also learns: each boss tells it whether it was too brave or too careful.
+   It never does a job whose switch is off; it only says what that job would bring. */
+import { D, Decimal, curve } from '../core/bignum.js';
+import { CURVE, COMBAT, BIOMES, FLOORS_PER_BIOME, SLOT_KEYS, SLOTS, HERO, CONSTELLATION, ASCEND } from '../config/balance.js';
+import { bossFor } from '../config/bosses.js';
+import { classFor } from '../config/classes.js';
+import { derive, rating, elementMult, mitigate, forgeCost } from '../engine/stats.js';
+import { mainStat } from '../engine/items.js';
+import { switchClass } from '../engine/kit.js';
+import { ranked, slotKey, slotCount, TOKEN } from '../engine/gacha.js';
+import { shardGain, canAscend, canBuyNode, nodeCost, buyNode } from '../engine/progress.js';
+import { HERO_RULES, levelCost, ranked as rankedHeroes, setLine } from './heroes.js';
+import { TREE, NODES, rankOf, nodeOpen, nodeCost as pointCost, pointsLeft, book, slots, skillsInUse } from './skills.js';
+import { price, canWish } from './wish.js';
+import { num, int } from './clean.js';
+
+export const fresh = () => ({ bias: 0, seen: 0, right: 0, from: 0 });
+export const clean = (r) => (r && typeof r === 'object' ? { bias: num(r.bias, 0, -0.5, 0.5), seen: int(r.seen), right: int(r.right), from: num(r.from, 0) } : fresh());
+export const thinks = (sim) => !!sim.plus && sim.s.auto.on && sim.s.auto.think;
+
+/* ---------- Seeing a fight before it happens ---------- */
+const plain = (f) => ({ hp: curve(CURVE.enemyHp, f - 1), atk: curve(CURVE.enemyAtk, f - 1), el: BIOMES[Math.floor((f - 1) / FLOORS_PER_BIOME) % BIOMES.length].el, aspd: 1, regen: 0, critCut: 1, enrage: 0, time: 1e6, boss: false });
+const foe = (f, boss) => { const e = plain(f); if (!boss) return e; const b = bossFor(f); return { ...e, ...b, hp: e.hp.mul(b.hp), atk: e.atk.mul(b.atk), boss: true }; };
+/** Seconds to win, seconds to fall, and by how much (in powers of ten) damage and life are enough. */
+export function forecast(st, f, boss) {
+  const e = foe(f, boss), m = st.elem * (boss ? st.boss : 1);
+  let rate = st.aspd * (1 + st.crit / 100 * st.critDmg / 100 * e.critCut) * elementMult(st.weaponEl, e.el);
+  for (const c of st.companions) rate += c.hit / c.every * elementMult(c.el, e.el);
+  for (const k of st.skills) rate += k.hit / k.cd * elementMult(k.el, e.el);
+  for (const b of st.bursts) rate += b.hit / b.cd * elementMult(b.el, e.el);
+  let dps = st.atk.mul(rate * m); if (e.regen) dps = Decimal.max(dps.sub(e.hp.mul(e.regen)), dps.mul(1e-6));
+  const kill = Math.max(1 / st.aspd, Math.min(1e6, e.hp.div(dps).toNumber() + 0.4 / st.aspd)), hits = COMBAT.enemyAspd * e.aspd;
+  const net = mitigate(e.atk, st.def).mul(hits * (1 + e.enrage * Math.min(kill, e.time) / 2)).sub(st.hp.mul(st.regen / 100 + st.skillHeal + st.burstHeal));
+  const die = kill * hits < 1 || net.lte(0) ? Infinity : Math.max(1 / hits, Math.min(1e9, st.hp.div(net).toNumber()));
+  const hurt = Math.log10(e.time / kill), life = Math.min(3, Math.log10(die / kill));
+  return { kill, die, time: e.time, hurt, life, margin: Math.min(hurt, life) };
+}
+const wallOf = (s) => (s.retry ? s.retry.floor : Math.ceil(s.runBest / COMBAT.bossEvery) * COMBAT.bossEvery);
+const isBoss = (f) => f % COMBAT.bossEvery === 0;
+
+/** Try something on paper. change() alters the game, undo() puts it back. Help from squad and events is kept in the numbers. */
+function paper(sim, change, undo) {
+  const k = sim.mind.k; change(); let st; try { st = derive(sim.s); } finally { undo(); }
+  if (k) { st.atk = st.atk.mul(k.atk); st.hp = st.hp.mul(k.hp); st.dps = st.dps.mul(k.atk); } return st;
+}
+/** How good a set-up is against the fight that stands in the way, with a little weight on being strong in general. */
+const worth = (st, f) => { const p = forecast(st, f, isBoss(f)); return p.margin + 0.15 * Math.min(2, Math.max(p.hurt, p.life) - p.margin) + 0.25 * rating(st); };
+
+/* ---------- Spending gold and dust ---------- */
+/** Buys whatever moves you most for its price: forging any one slot, or the squad member furthest behind. */
+export function spend(sim, heroes, forge, limit = 150) {
+  const s = sim.s, frail = sim.mind?.lack === 'life', parts = { atk: D(HERO.atk), hp: D(HERO.hp), def: D(HERO.def) }, own = {}; let forged = 0, n = 0;
+  for (const k of SLOT_KEYS) { own[k] = s.equipped[k] ? mainStat(s.equipped[k], s.forge[k]) : D(0); parts[SLOTS[k].stat] = parts[SLOTS[k].stat].add(own[k]); }
+  const step = Math.log10(CURVE.forge.growth), care = { atk: 1, hp: frail ? 0.9 : 0.25, def: frail ? 0.7 : 0.2 }, lift = (Math.log10(HERO_RULES.perLevel) + Math.log10(HERO_RULES.jump) / HERO_RULES.every) / HERO_RULES.size;
+  while (n++ < limit) {
+    let best = null, top = 0;
+    if (heroes && s.heroes.line.length) { const o = s.heroes.line.map((id) => s.heroes.own[id]).reduce((a, b) => (b.lv < a.lv ? b : a)), c = levelCost(o.lv); if (c.lte(s.gold)) { top = lift / c.div(s.gold).toNumber(); best = () => { s.gold = s.gold.sub(c); o.lv++; }; } }
+    if (forge) for (const k of SLOT_KEYS) {
+      const c = forgeCost(s, k), stat = SLOTS[k].stat; if (c.gold.gt(s.gold) || c.dust.gt(s.dust)) continue;
+      const v = (step * own[k].div(parts[stat]).toNumber() * care[stat] + 0.0004) / (c.gold.div(s.gold).toNumber() + 0.35 * c.dust.div(s.dust).toNumber());
+      if (v > top) { top = v; best = () => { s.gold = s.gold.sub(c.gold); s.dust = s.dust.sub(c.dust); s.forge[k]++; s.stats.forges++; forged++; const was = own[k]; own[k] = was.mul(CURVE.forge.growth); parts[stat] = parts[stat].add(own[k].sub(was)); }; }
+    }
+    if (!best) break; best();
+  }
+  if (n > 1) { sim.recompute(); if (forged) { sim.dirty.inventory = true; sim.bus.emit('forge'); } }
+  return n > 1;
+}
+
+/* ---------- Choosing a set-up by trying it ---------- */
+/** Improve a list of chosen things one swap at a time while the paper fight gets better. */
+function better(sim, now, pool, size, put) {
+  const f = sim.mind.wall, test = (l) => worth(paper(sim, () => put(l), () => put(now)), f);
+  let cur = [...now], top = test(cur), moved = false;
+  for (let round = 0; round < 2; round++) {
+    let any = false;
+    for (let i = 0; i < size; i++) for (const x of pool) {
+      if (cur.includes(x) || i > cur.length) continue; const l = [...cur]; l[i] = x; const v = test(l);
+      if (v > top + 0.004) { top = v; cur = l; any = moved = true; }
+    }
+    if (!any) break;
+  }
+  if (moved) put(cur); return moved;
+}
+function dress(sim, did) {
+  const s = sim.s, a = s.auto, out = [];
+  if (a.slots) for (const b of ['relics', 'companions']) { const key = slotKey[b], size = slotCount[b](s); if (better(sim, s[key].slice(0, size), ranked(s, b).slice(0, 14), size, (l) => { s[key] = l; })) out.push(b); }
+  if (a.heroes) {
+    const now = [...s.heroes.line], lv = now.map((id) => s.heroes.own[id].lv), pool = rankedHeroes(s).slice(0, 10), real = Object.fromEntries([...new Set([...pool, ...now])].map((id) => [id, s.heroes.own[id].lv])); let want = null;
+    if (better(sim, now, pool, HERO_RULES.size, (l) => { for (const id in real) s.heroes.own[id].lv = real[id]; if (l !== now) l.forEach((id, i) => { s.heroes.own[id].lv = lv[i] ?? 1; }); s.heroes.line = want = l; })) {
+      for (const id in real) s.heroes.own[id].lv = real[id]; s.heroes.line = now; setLine(s, want); out.push('squad');
+    }
+  }
+  if (a.learn) { const all = book(s).map((k) => k.key), now = skillsInUse(s).map((k) => k.key); if (all.length > now.length && better(sim, now, all, slots(s), (l) => { s.skills.pick = l; })) out.push('skills'); }
+  if (a.cls && s.roster.length) {
+    const f = sim.mind.wall; let top = worth(paper(sim, () => {}, () => {}), f) + 0.03, pick = -1;
+    s.roster.forEach((_, i) => { const v = worth(paper(sim, () => switchClass(s, i), () => switchClass(s, i)), f); if (v > top) { top = v; pick = i; } });
+    if (pick >= 0) { switchClass(s, pick); out.push('class'); did.push(`Changed to ${classFor(s.cls).name}, who fares better here`); }
+  }
+  if (out.length) { sim.recompute(); sim.dirty.collection = true; } return out;
+}
+/** Skill points go where they help most for their price. A spare one is saved while the fourth slot is near. */
+function study(sim) {
+  const s = sim.s; let left = pointsLeft(s), n = 0;
+  while (left > 0 && n++ < 60) {
+    if (nodeOpen(s, 'fourth') && !rankOf(s, 'fourth')) { if (left < 10) break; s.skills.pts.fourth = 1; left -= 10; continue; }
+    const base = worth(paper(sim, () => {}, () => {}), sim.mind.wall), open = NODES.filter((k) => k !== 'fourth' && nodeOpen(s, k) && !(TREE[k].cap && rankOf(s, k) >= TREE[k].cap) && pointCost(s, k) <= left);
+    if (!open.length) break; const need = open.find((k) => !rankOf(s, k)) || (rankOf(s, 'quick') < 5 && open.includes('quick') && 'quick');      // open every road first
+    const k = need || open.map((k_) => { const was = rankOf(s, k_); return [k_, (worth(paper(sim, () => { s.skills.pts[k_] = was + 1; }, () => { s.skills.pts[k_] = was; }), sim.mind.wall) - base) / pointCost(s, k_)]; }).sort((x, y) => y[1] - x[1])[0][0];
+    left -= pointCost(s, k); s.skills.pts[k] = rankOf(s, k) + 1;
+  }
+  return n > 0;
+}
+/** Soul Shards: what each star is worth, divided by its price. */
+const STAR = { wick: 1, glass: 0.55, oil: 0.75, primer: 0.6, tally: 0.8, stride: 1.2, leash: 3, keyring: 3, anvil: 1.5, bellows: 0.5, moth: 0.6, clover: 0.4, flicker: 0.6, flare: 0.9 };
+export function stars(s) {
+  for (let n = 0; n < 2000; n++) { const k = Object.keys(CONSTELLATION).filter((id) => canBuyNode(s, id)).sort((x, y) => STAR[y] / nodeCost(s, y).toNumber() - STAR[x] / nodeCost(s, x).toNumber())[0]; if (!k) break; buyNode(s, k); }
+}
+
+/* ---------- Where to fight, and when to go back ---------- */
+/** The floor that pays best per second without being dangerous. */
+function pasture(sim, top) {
+  let best = Math.max(1, top - 1), v = -Infinity;
+  for (let f = Math.max(1, top - 1); f > Math.max(0, top - 40); f--) {
+    const p = forecast(sim.st, f, false); if (p.life < 0.15) continue;
+    const x = (f - top) * Math.log10(1.17) - Math.log10(p.kill + COMBAT.travelTime); if (x > v) { v = x; best = f; }
+  }
+  return best;
+}
+const SURE = 0.02;
+function plan(sim) {
+  const s = sim.s, m = sim.mind, a = s.auto, f = m.wall = wallOf(s), p = m.view = forecast(sim.st, f, isBoss(f));
+  m.margin = p.margin + a.mind.bias; m.lack = p.life < p.hurt ? 'life' : 'damage'; const ready = m.margin >= SURE;
+  if (sim.trial || sim.duel || sim.raid || s.place || !s.autoAdvance) return;
+  if (s.retry) {
+    m.go = ready || s.stats.playTime >= m.dare;                             // now and then it tries anyway, to find out if it was too careful
+    if (!m.go) { const at = pasture(sim, f); if (Math.abs(at - s.floor) > 1 && sim.phase !== 'down') { const r = s.retry; sim.goTo(at); s.retry = r; } }
+  } else if (isBoss(s.floor) && s.floor === f && m.margin < -0.08 && !sim.enemy?.boss && s.stats.playTime >= (m.skip || 0)) {   // no point in losing half a minute
+    s.retry = { floor: f, at: s.stats.playTime + 60, fails: 1, power: sim.rating }; m.dare = s.stats.playTime + 240; m.go = false; m.saved = (m.saved || 0) + 1; const r = s.retry; sim.goTo(pasture(sim, f)); s.retry = r;
+  }
+}
+/** Asked by the game before it goes back up after a loss: true, false, or null for "as usual". */
+export function verdict(sim) { return thinks(sim) && sim.mind && sim.s.retry ? !!sim.mind.go : null; }
+/** After a boss: was the forecast right? */
+export function learn(sim, won) {
+  const m = sim.mind, k = sim.s.auto.mind; if (!m || !thinks(sim) || sim.enemy?.boss === false) { if (m && !won) wait(sim); return; }
+  if (m.margin !== undefined && m.wall === sim.s.floor && Math.abs(m.margin) < 0.4) {
+    const said = m.margin >= SURE; k.seen++; if (said === won) k.right++; else k.bias = Math.max(-0.5, Math.min(0.5, k.bias + (won ? 0.012 : -0.02)));
+  }
+  if (!won) wait(sim);
+}
+function wait(sim) { const m = sim.mind, t = sim.s.retry; m.go = false; m.dare = sim.s.stats.playTime + Math.min(420, 60 * 1.5 ** Math.min(6, t?.fails || 0)); m.skip = 0; }
+
+/** Is a fresh start worth more than staying? It works out on paper how much stronger the Soul Shards would make you,
+    and compares that with how fast this run is still climbing. */
+export function gain(s) {
+  if (!canAscend(s)) return 0; const c = { constellation: { ...s.constellation }, shards: s.shards.add(shardGain(s)) }, was = s.constellation; stars(c);
+  let g = 0; for (const k of ['wick', 'glass', 'oil', 'primer']) g += ((c.constellation[k] || 0) - (was[k] || 0)) * { wick: 0.097, glass: 0.05, oil: 0.03, primer: 0.02 }[k];
+  return g + Math.log10((1 + ASCEND.perAscension * (s.stats.ascensions + 1)) / (1 + ASCEND.perAscension * s.stats.ascensions));
+}
+export function ripe(sim) {
+  const s = sim.s, k = s.auto.mind, now = s.stats.playTime, W = 300; if (now < k.from) k.from = now;
+  const t = now - k.from, m = sim.mind; if (!m) return false;
+  if (!m.look || m.look.run !== k.from || now < m.look.at) { m.look = { run: k.from, at: now, best: s.runBest }; return false; }
+  if (now - m.look.at < W) return false;
+  const pace = (s.runBest - m.look.best) / s.runBest / ((now - m.look.at) / 600); m.look.at = now; m.look.best = s.runBest;
+  return t >= W && pace < 0.02 && gain(s) >= 0.3;
+}
+export const newRun = (s) => { s.auto.mind.from = s.stats.playTime;  };
+
+/* ---------- One round of thinking ---------- */
+export function think(sim) {                                                  // quick: every couple of seconds
+  sim.mind ??= {}; const s = sim.s, raw = derive(s); sim.mind.k = { atk: sim.st.atk.div(raw.atk), hp: sim.st.hp.div(raw.hp) }; plan(sim);
+}
+export function ponder(sim, did) {                                            // slow: about twice a minute of play
+  const m = sim.mind, s = sim.s, key = [m.wall, Object.keys(s.relics).length, Object.keys(s.companions).length, Object.keys(s.heroes.own).length, s.roster.length].join();
+  if (s.auto.learn) study(sim);
+  if (key === m.key && s.stats.playTime - (m.at || 0) < 300) return false;
+  m.key = key; m.at = s.stats.playTime; const changed = dress(sim, did); m.dressed = changed.length ? changed : m.dressed; think(sim); return changed.length > 0;
+}
+
+/* ---------- Saying it in words ---------- */
+const sec = (x) => (x >= 1e5 ? 'far too long' : x >= 100 ? `${Math.round(x)} s` : `${Math.round(x * 10) / 10} s`);
+export function words(sim) {
+  const s = sim.s, m = sim.mind, k = s.auto.mind; if (!m?.view) return null;
+  const p = m.view, name = isBoss(m.wall) ? `${bossFor(m.wall).name} on floor ${m.wall}` : `floor ${m.wall}`, chance = Math.round(100 / (1 + 10 ** (-m.margin * 12)));
+  const doing = sim.trial || sim.duel || sim.raid ? 'Busy with a special fight.' : s.place ? 'Resting. The climb goes on when you are back on the stairs.' : s.retry ? `Gathering strength on floor ${s.floor}, where it pays best.` : `Climbing. Next: ${name}.`;
+  const why = m.margin >= SURE ? `Winning should take ${sec(p.kill)}${p.time < 1e6 ? ` of the ${p.time} s allowed` : ''}.` : m.lack === 'damage' ? `Winning would take ${sec(p.kill)}, but only ${p.time} s are allowed. So gold goes into damage.` : `You would fall after ${sec(p.die)}, and winning takes ${sec(p.kill)}. So more gold goes into life and defense.`;
+  return { doing, target: name, chance, why, learned: k.seen ? `Right about ${k.right} of ${k.seen} close bosses. ${k.bias > 0.01 ? 'It has grown braver.' : k.bias < -0.01 ? 'It has grown more careful.' : 'Its judgement needs no correction.'}` : 'It learns from every close boss fight.' };
+}
+/** What a switched-off job would bring right now. [switch, sentence] */
+export function advice(sim) {
+  const s = sim.s, a = s.auto, out = [];
+  if (!a.wish && canWish(s, 10) && s.gems - price(s, 10).gems >= a.reserve) out.push(['wish', 'You can afford ten hero summons and still keep your gem reserve.']);
+  if (!a.pulls && (s[TOKEN.relics] >= 10 || s[TOKEN.companions] >= 10)) out.push(['pulls', `${s[TOKEN.relics]} Vault Keys and ${s[TOKEN.companions]} Bell Chimes are lying around.`]);
+  if (!a.stable && s.mounts.bridles >= 10) out.push(['stable', `${s.mounts.bridles} Golden Horseshoes would call new mounts.`]);
+  if (!a.ascend && canAscend(s) && ripe(sim)) out.push(['ascend', 'This run has slowed down. Ascending now would pay more than staying.']);
+  for (const [k, t] of [['heroes', 'Your squad is not being levelled.'], ['forge', 'Your gear is not being forged.'], ['slots', 'Your relics and companions are not being chosen for you.']]) if (!a[k]) out.push([k, t]);
+  return out.slice(0, 3);
+}

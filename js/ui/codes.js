@@ -15,7 +15,7 @@ export function openCodes(g) {
     busy = false; go.disabled = false;
   };
   const go = h('button.btn.go', { type: 'submit' }, 'Claim');
-  dialog('Claim a code', h('div', {}, h('p.dim', {}, 'Got a gift code? Every code works once for each player.'), h('form.row.gap.codeform', { onsubmit: send }, inp, go), note), [{ label: 'Close' }]); inp.focus();
+  dialog('Claim a code', h('div', {}, h('p.dim', {}, 'Got a gift code, or a key for Autopilot+? Type it here.'), h('form.row.gap.codeform', { onsubmit: send }, inp, go), note), [{ label: 'Close' }]); inp.focus();
 }
 /** A class nobody can roll has arrived: show it, and offer to become it. Waits for other windows to close. */
 export function greetClasses(g) {

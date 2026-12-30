@@ -84,7 +84,7 @@ export function newState(now = Date.now()) {
     settings: {
       autoEquip: true, salvageBelow: 2, salvageGrade: 0, keepSets: true, autoQuest: false, autoBuy: false, autoReturn: true,
       sound: false, volume: 0.4, notation: 'suffix', reducedMotion: false, quality: 'high', blackAfter: 0, board: false, boardAsked: false, helpOut: true, paint: '#ff5c7a,#ffd257,#8ee08a,#6fd3ff,#e06bff~',
-      stripDock: 'bottom', mini: false, damageNumbers: true, webArt: true, music: false, musicVolume: 0.35, weather: true, daylight: true, quickPull: false, focus: false, popLock: false, popW: 500, popH: 580,
+      stripDock: 'bottom', mini: false, damageNumbers: true, lootPops: 'all', webArt: true, music: false, musicVolume: 0.35, weather: true, daylight: true, quickPull: false, focus: false, popLock: false, popW: 500, popH: 580,
     },
   };
 }

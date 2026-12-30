@@ -1,5 +1,6 @@
 /* hub.js - what players do together besides talking: boards and prizes, the world boss, the market, clans, visits and gift codes.
    Everything that comes from outside is checked here before the game touches it. */
+import { newKey, isKey } from '../config/plus.js';
 import { fmt } from '../core/bignum.js';
 import { cleanItem } from '../core/state.js';
 import { OWNERS } from '../config/online.js';
@@ -93,8 +94,17 @@ export function createHub(g, link, live) {
     async guests() { if (!up()) return; const l = await live.get(`likes/${uid}`); if (!l) return; const names = Object.values(l).map((x) => cleanName(x?.n) || 'Somebody'); await live.patch({ [`likes/${uid}`]: null }); const s = s_(); s.league.visits.likes = (s.league.visits.likes || 0) + names.length; s.pets.treats += names.length * 2; s.gems += Math.min(100, names.length * 5); g.changed(true); g.toast(`${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''} visited your house and liked it: +${Math.min(100, names.length * 5)} gems, ${names.length * 2} Pet Treats`, { color: 'var(--gold)', ms: 9000 }); },
 
     /* ---------- Gift codes ---------- */
+    /* Autopilot+: a key is claimed by one account, for good. The database checks both steps. */
+    async claimKey(key) {
+      if (link.plus) throw new Error('This account already has Autopilot+. Keep the key for somebody else.'); if (!up()) throw new Error('No connection right now. Try again in a moment.');
+      const x = await live.get(`keys/${key}`); if (!x) throw new Error('That key does not exist. Check every letter.'); if (x.u && x.u !== uid) throw new Error('That key has already been used.');
+      if (!x.u) await live.patch({ [`keys/${key}/u`]: uid }); await live.patch({ [`plus/${uid}`]: { k: key, at: live.now() } }); return 'Autopilot+, for good';
+    },
+    async makeKeys(n) { const l = Array.from({ length: n }, newKey), o = {}; for (const k of l) o[`keys/${k}`] = { at: live.now() }; await live.patch(o); return l; },
+    keys: () => live.get('keys'), dropKey: (k) => live.patch({ [`keys/${k}`]: null }),
+    async setPlus(who, on) { const was = await live.get(`plus/${who}`); await live.patch({ [`plus/${who}`]: on ? { k: 'gift', at: live.now() } : null, ...(!on && was && isKey(was.k) ? { [`keys/${was.k}`]: null } : {}) }); },
     tidy: (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20),
-    async redeem(code) { code = hub.tidy(code); if (code.length < 3) throw new Error('Type the code first.'); if (s_().league.codes.includes(code)) throw new Error('You already used that code.'); need(); const c = await live.get(`codes/${code}`); if (!c) throw new Error('That code does not exist.'); if (c.until && now() > c.until) throw new Error('That code has run out.'); const p = { kind: c.k, id: c.i, n: c.x, text: c.t }; if (!Give.check(p)) throw new Error('That code does not work.'); s_().league.codes.unshift(code); const what = Give.hand(g.sim, p); g.changed(true); g.save.save(true); return what; },
+    async redeem(code) { code = hub.tidy(code); if (code.length < 3) throw new Error('Type the code first.'); if (isKey(code)) return hub.claimKey(code); if (s_().league.codes.includes(code)) throw new Error('You already used that code.'); need(); const c = await live.get(`codes/${code}`); if (!c) throw new Error('That code does not exist.'); if (c.until && now() > c.until) throw new Error('That code has run out.'); const p = { kind: c.k, id: c.i, n: c.x, text: c.t }; if (!Give.check(p)) throw new Error('That code does not work.'); s_().league.codes.unshift(code); const what = Give.hand(g.sim, p); g.changed(true); g.save.save(true); return what; },
     async makeCode(code, p, days) { code = hub.tidy(code); if (code.length < 3) throw new Error('The code needs at least three letters.'); await live.patch({ [`codes/${code}`]: { k: p.kind, i: p.id || '', x: p.n, ...(p.text ? { t: p.text } : {}), ...(days ? { until: Math.floor(now() + days * 864e5) } : {}), at: live.now() } }); return code; },
     codes: () => live.get('codes'), dropCode: (code) => live.patch({ [`codes/${hub.tidy(code)}`]: null }),
 

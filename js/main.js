@@ -27,6 +27,7 @@ import { createBlack } from './ui/black.js';
 import { enter, follow } from './online/cloud.js';
 import { setupPhone, isPhone } from './ui/phone.js';
 import { Taskbar } from './ui/taskbar.js';
+import { setupLoot } from './ui/loot.js';
 import { toast, dialog, awaySummary } from './ui/overlay.js';
 
 const AWAY_DIALOG = 60;               // seconds away before the welcome-back summary appears
@@ -147,7 +148,7 @@ async function boot() {
     b.hidden = false; b.textContent = `${loaded.blocked}. Your save has not been changed. Update the game files, then reload.`;
     return;
   }
-  game = new Game(loaded.state || newState());
+  game = new Game(loaded.state || newState()); game.sim.plus = !!link?.plus;
   game.save = save;
   game.applySettings();
 
@@ -161,7 +162,7 @@ async function boot() {
   game.renderer = new Renderer(game); setupEvents(game);
   game.renderer.layoutChanged();
   game.black = createBlack(game); setupPhone(game); setupModes(game); setupRooms(game); setupTogether(game); setupExplore(game);
-  connectFeedback(game);
+  connectFeedback(game); setupLoot(game);
   game.startHeart();
   game.library.start();
   save.start(); save.touch();
@@ -199,8 +200,8 @@ function connectFeedback(g) {
   g.bus.on('raidEnd', (r) => { if (!r) return; if (r.won && Math.random() < FOUND.raidChance) r.title = findTitle(g.s); g.chimes.play(r.won ? 'prestige' : 'fail'); if (g.renderer.fullOn && !document.querySelector('dialog[open]')) raidReport(g, r); else g.toast(`${r.won ? 'Raid won' : 'Raid lost'}: ${r.boss}`, { ms: 8000 }); g.changed(true); });
   g.bus.on('trial', () => g.chimes.play('boss'));
   g.bus.on('trialEnd', (r) => { if (!r || r.t) return; g.chimes.play(r.won ? 'legendary' : 'fail'); g.toast(r.kind === 'tower' ? (r.won ? `Tower floor ${r.floor} cleared: +${r.got.gems} gems${r.got.comets ? ', a Comet Ticket' : ''}${r.got.egg ? ', an egg' : ''}` : `Tower floor ${r.floor} held. Come back stronger.`) : r.result.won ? `${r.name} is beaten! +${r.result.won.gems} gems, 2 Comet Tickets and an egg` : `You took ${(r.result.dealt * 100).toFixed(1)}% off ${r.name}`, { ms: 7000 }); g.changed(true); });
-  g.bus.on('hatch', (p) => { g.chimes.play('rare'); g.toast(`An egg hatched: ${petInfo(p).name}, a ${petInfo(p).kind}`, { color: '#8ee08a' }); g.changed(true); });
-  g.bus.on('card', (c) => { if (c.boss) { g.chimes.play('legendary'); g.toast(`Boss card found: ${c.name}`, { color: 'var(--gold)' }); } g.changed(); });
+  g.bus.on('hatch', (p) => { g.chimes.play('rare'); g.toast(`An egg hatched: ${petInfo(p).name}, a ${petInfo(p).kind}`, { color: '#8ee08a', pic: art.pet(new Image(), petInfo(p).look) }); g.changed(true); });
+  g.bus.on('card', (c) => { if (c.boss) { g.chimes.play('legendary'); g.toast(`Boss card found: ${c.name}`, { color: 'var(--gold)', pic: art.applyEnemy(new Image(), { name: c.name, art: c.art, color: c.color }) }); } g.changed(); });
   g.bus.on('rival', (r) => { if (g.renderer.visible) g.toast(`You passed your rival: \u201c${r.line}\u201d +${r.gems} gems`, { ms: 6000 }); });
   g.bus.on('war', (r) => { g.toast(`The guild war is over. Place ${r.place}: +${r.gems} gems, ${r.comets} Comet Tickets, ${r.marks} Guild Marks`, { color: 'var(--gold)', ms: 9000 }); g.changed(true); });
   g.bus.on('auto', (t) => { if (/^(Summoned|Ascended|Transcended|World|Promoted|New class|Ten mounts)/.test(t)) g.toast(`Autopilot: ${t}`, { ms: 6000 }); g.bus.emit('gear'); g.changed(true); });
@@ -209,7 +210,8 @@ function connectFeedback(g) {
   g.bus.on('meet', () => { g.chimes.play('rare'); g.changed(); });
   g.bus.on('buff', () => { g.chimes.play('rare'); g.changed(); });
   g.bus.on('skill', () => { if (g.renderer.visible) g.chimes.play('skill'); });
-  g.bus.on('trophy', (e) => { g.chimes.play('prestige'); g.toast(`Trophy won: ${e.name}. See it under Quests.`, { color: 'var(--gold)', ms: 8000 }); g.changed(true); });
+  g.bus.on('trophy', (e) => { g.chimes.play('prestige'); g.toast(`Trophy won: ${e.name}. See it under Quests.`, { color: 'var(--gold)', ms: 8000, pic: art.applyEnemy(new Image(), e) }); g.changed(true); });
+  g.bus.on('plus', () => { g.chimes.play('legendary'); g.toast('Autopilot+ is yours! See what it is thinking under Menu, Autopilot chores.', { color: 'var(--gold)', ms: 9000, pic: 'auto' }); });
   g.bus.on('kill', () => g.save.touch());
   g.bus.on('level', () => g.chimes.play('level'));
   g.bus.on('hit', () => { if (g.renderer.visible) g.chimes.play('hit'); });

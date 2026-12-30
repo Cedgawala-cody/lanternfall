@@ -85,6 +85,7 @@ export default {
         h('section.sect', {}, h('h2', {}, 'Display'),
           select('notation', 'Numbers', [['suffix', '1.23M'], ['scientific', '1.23e6'], ['engineering', '1.23e6 (steps of 3)']], () => { setNotation(o().notation); g.sim.dirty.inventory = true; }),
           select('stripDock', 'Taskbar strip', [['bottom', 'Bottom edge'], ['corner', 'Bottom-right corner']], () => g.taskbar.applyDock()),
+          select('lootPops', 'Loot pop-ups', [['all', 'Everything found'], ['best', 'Only the best'], ['off', 'Off']]),
           check('damageNumbers', 'Damage numbers'), check('weather', 'Weather'), check('daylight', 'Day and night', 'A day on the stairs lasts 24 minutes.'),
           check('reducedMotion', 'Reduce motion', null, () => g.applySettings())),
         h('section.sect', {}, h('h2', {}, 'Extra art'),

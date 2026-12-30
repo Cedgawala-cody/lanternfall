@@ -53,6 +53,7 @@ export async function enter(save) {
   if (window.top !== window.self) { document.body.replaceChildren(h('p.boot', {}, 'Open Lanternfall in its own tab: ', h('a', { href: location.href, target: '_blank' }, 'open'))); await new Promise(() => {}); }      // never inside somebody else's page
   const time = trustTime(); let api; try { api = shield((await import('./firebase.js')).connect(ONLINE), ['live', 'read', 'who', 'signIn', 'write']); } catch (e) { console.error(e); return { off: 'Could not reach the sign-in service' }; }
   const me = await door(api), m = meta(), link = { me, api, owner: OWNERS.includes(me.uid), rev: 0, sent: 0, state: 'saved' };
+  link.plus = link.owner || !!(await Promise.race([api.live?.().then((l) => l?.get(`plus/${me.uid}`)).catch(() => null), new Promise((r) => setTimeout(r, 5000))]));
   await time; useSeal(me.uid);
   if (m.uid && m.uid !== me.uid) { await save.setAside(ASIDE); keep({}); }               // someone else played here
   const mine = m.uid === me.uid ? m : {}, here = await save.peek();
@@ -89,7 +90,7 @@ export function follow(g, link) {
     catch (e) { if (e.conflict) { link.state = 'conflict'; lost(); } else { console.error(e); link.state = 'offline'; } return false; }
   })().finally(() => { busy = null; });
   setInterval(() => link.push(), EVERY); setInterval(() => { if (!g.stopped) link.board.send(); }, 30e3);
-  link.api.live?.().then((live) => { if (!live) return; live = shield(live, ['now', 'time', 'key']); link.live = live; link.talk = createTalk(g, link, live); setupChat(g, link.talk); watchInvites(g); link.hub = createHub(g, link, live); g.bus.emit('hub'); }).catch((e) => console.warn('No chat', e)); setTimeout(() => link.push(), 20e3);
+  link.api.live?.().then((live) => { if (!live) return; live = shield(live, ['now', 'time', 'key']); link.live = live; link.talk = createTalk(g, link, live); setupChat(g, link.talk); watchInvites(g); link.hub = createHub(g, link, live); if (!link.owner) live.on(`plus/${link.me.uid}`, (v) => { const was = link.plus; link.plus = g.sim.plus = !!v; if (v && !was) g.bus.emit('plus'); }); g.bus.emit('hub'); }).catch((e) => console.warn('No chat', e)); setTimeout(() => link.push(), 20e3);
   if (!cleanName(g.s.title.name) || g.s.title.name === 'Lamplighter') newPlayer(g);            // the account needs a name before anything else
   /* Ask once about the leaderboards, when nothing else is open and there is something to show. */
   const ask = setInterval(() => { if (g.s.settings.boardAsked || link.owner) return clearInterval(ask); if (g.dark || document.hidden || g.s.bestFloor < 5 || document.querySelector('dialog[open], .cinema, .gate, #admin')) return; clearInterval(ask); askName(g); }, 3000);

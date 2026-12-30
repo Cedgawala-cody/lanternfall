@@ -468,6 +468,41 @@ service cloud.firestore {
         }
       }
     },
+    "keys": {
+      ".read": "auth != null && auth.uid === 'YOUR-PLAYER-ID'",
+      "$key": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === 'YOUR-PLAYER-ID'",
+        ".validate": "$key.matches(/^LP[A-Z0-9]{12}$/) && newData.hasChildren(['at'])",
+        "at": {
+          ".validate": "newData.isNumber()"
+        },
+        "u": {
+          ".write": "auth != null && root.child('keys/' + $key + '/at').exists() && !data.exists() && newData.val() === auth.uid",
+          ".validate": "newData.isString() && newData.val().length <= 128"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "plus": {
+      ".read": "auth != null && auth.uid === 'YOUR-PLAYER-ID'",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && (auth.uid === 'YOUR-PLAYER-ID' || (auth.uid === $uid && !data.exists() && newData.child('k').isString() && newData.child('k').val().matches(/^LP[A-Z0-9]{12}$/) && root.child('keys/' + newData.child('k').val() + '/u').val() === auth.uid))",
+        ".validate": "newData.hasChildren(['k','at'])",
+        "k": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "at": {
+          ".validate": "newData.val() === now"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
     "codes": {
       ".read": "auth != null && auth.uid === 'YOUR-PLAYER-ID'",
       "$code": {

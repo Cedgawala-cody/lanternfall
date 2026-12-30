@@ -15,6 +15,7 @@ import { claimAll, canAscend, ascend, canTranscend, transcend, emberGain, canBuy
 import { claimQuests } from '../engine/quests.js';
 import { CONSTELLATION } from '../config/balance.js';
 import { num } from './clean.js';
+import * as Mind from './mind.js';
 
 /* Each job: name, what it does, on at first?, group. Off at first = spends something you may want to enjoy yourself. */
 export const GROUPS = { fight: 'Fighting', grow: 'Gear and squad', call: 'Summoning', world: 'Town and guild', modes: 'Fishing, mining, garden and online', far: 'The long climb' };
@@ -48,11 +49,12 @@ export const SWITCHES = {
   ascend: ['Ascend when stuck', 'When half an hour brings hardly any new floors. Also spends the Soul Shards.', false, 'far'],
   transcend: ['Transcend when stuck', 'The same, one step further: five ascensions and floor 200 become Embers.', false, 'far'],
 };
-export const fresh = () => ({ on: true, reserve: 5000, did: [], ...Object.fromEntries(Object.entries(SWITCHES).map(([k, v]) => [k, v[2]])) });
+export const fresh = () => ({ on: true, think: true, mind: Mind.fresh(), reserve: 5000, did: [], ...Object.fromEntries(Object.entries(SWITCHES).map(([k, v]) => [k, v[2]])) });
 export function clean(raw) {
   const d = fresh(); if (!raw) return d;
-  for (const k in d) if (k !== 'did' && typeof raw[k] === typeof d[k]) d[k] = typeof d[k] === 'number' ? num(raw[k], d[k]) : raw[k];
+  for (const k in d) if (k !== 'did' && k !== 'mind' && typeof raw[k] === typeof d[k]) d[k] = typeof d[k] === 'number' ? num(raw[k], d[k]) : raw[k];
   if (raw.stable === undefined && raw.wish === true) d.stable = true;     // mounts used to be part of summoning heroes
+  d.mind = Mind.clean(raw.mind);
   d.did = (Array.isArray(raw.did) ? raw.did : []).filter((x) => x && typeof x.t === 'string').slice(0, KEEP).map((x) => ({ at: num(x.at, 0), t: x.t.slice(0, 160) }));
   return d;
 }
@@ -63,8 +65,10 @@ export function run(sim) {
   const s = sim.s, a = s.auto, did = [];
   if (!a.on) return did;
   let dirty = false, collection = false;
-  if (a.heroes) dirty = levelSquad(s, 0.5) > 0 || dirty;
-  if (a.forge && sim.forgeAll(50)) dirty = false;                 // forging already works everything out again
+  const smart = Mind.thinks(sim);                                  // Autopilot+
+  if (smart) { Mind.think(sim); if (a.heroes || a.forge) Mind.spend(sim, a.heroes, a.forge); }
+  else if (a.heroes) dirty = levelSquad(s, 0.5) > 0 || dirty;
+  if (!smart && a.forge && sim.forgeAll(50)) dirty = false;                 // forging already works everything out again
   const now = s.stats.playTime;
   if (now - (sim.slowAt ?? -1e9) >= 30 || now < sim.slowAt) {
     sim.slowAt = now;
@@ -75,12 +79,13 @@ export function run(sim) {
     }
     if (a.wish) while (s.wish.glimmer >= WISH.ticket && trade(s));
     if (a.wish) for (let i = 0; i < 5 && canWish(s, 10) && s.gems - price(s, 10).gems >= a.reserve; i++) { const r = wish(s, 'a', 10, sim.rng); collection = true; const five = r.filter((x) => x.stars === 5); if (five.length) did.push(`Summoned ${five.length} five-star hero${five.length > 1 ? 'es' : ''}`); }
-    if (a.heroes) dirty = bestLine(s) || dirty;
-    if (a.slots) { const was = `${s.relicSlots}|${s.companionSlots}`; slotStrongest(s, 'relics'); slotStrongest(s, 'companions'); if (was !== `${s.relicSlots}|${s.companionSlots}`) dirty = true; }
+    if (a.heroes && !(smart && s.heroes.line.length)) dirty = bestLine(s) || dirty;
+    if (a.slots && !(smart && s.relicSlots.length && s.companionSlots.length)) { const was = `${s.relicSlots}|${s.companionSlots}`; slotStrongest(s, 'relics'); slotStrongest(s, 'companions'); if (was !== `${s.relicSlots}|${s.companionSlots}`) dirty = true; }
     if (a.pets) { dirty = tend(s) || dirty; dirty = saddleUp(s) || dirty; }
 for (const k of ['pulls', 'stable', 'cls', 'tidy']) if (a[k]) dirty = More[k](sim, did) || dirty;
-    if (a.learn) { dirty = learnAll(s) > 0 || dirty; const was = JSON.stringify(s.cards.on); const gone = sortCards(s); if (gone) sim.cardDust(gone); if (was !== JSON.stringify(s.cards.on)) dirty = true; }
+    if (a.learn) { dirty = (smart ? false : learnAll(s) > 0) || dirty; const was = JSON.stringify(s.cards.on); const gone = sortCards(s); if (gone) sim.cardDust(gone); if (was !== JSON.stringify(s.cards.on)) dirty = true; }
     if (dirty) sim.recompute();
+    if (smart) Mind.ponder(sim, did);
     for (const k of ['shops', 'party', 'town', 'guild']) if (a[k]) More[k](sim, did);
     sim.recompute();
     if (a.raids && !sim.trial && !sim.duel && !sim.raid) More.raids(sim, did);
@@ -107,13 +112,17 @@ export function trials(sim, did = []) {
 }
 /** Every half hour, look back: if the run has slowed to a crawl, start over, stronger. */
 function stuck(sim, did) {
+  if (Mind.thinks(sim)) { if (!Mind.ripe(sim)) return; return again(sim, did); }
   const s = sim.s, run_ = sim.run ??= { best: 0, at: s.stats.playTime, from: s.stats.playTime };
   if (s.stats.playTime - run_.at < 1800) return;
   const slow = s.runBest < run_.best * 1.025 + 1; run_.best = s.runBest; run_.at = s.stats.playTime;
-  if (!slow) return;
-  if (s.auto.transcend && canTranscend(s) && emberGain(s) > 0) { did.push(`Transcended for ${transcend(s)} Embers`); sim.run = null; sim.afterAscend = true; return; }
+  if (slow) again(sim, did);
+}
+function again(sim, did) {
+  const s = sim.s;
+  if (s.auto.transcend && canTranscend(s) && emberGain(s) > 0) { did.push(`Transcended for ${transcend(s)} Embers`); Mind.newRun(s); sim.run = null; sim.afterAscend = true; return; }
   if (!s.auto.ascend || !canAscend(s)) return;
   const got = ascend(s); did.push(`Ascended for ${got.toString()} Soul Shards`);
-  for (let n = 0; n < 500; n++) { const c = Object.keys(CONSTELLATION).filter((id) => canBuyNode(s, id)).sort((x, y) => nodeCost(s, x).cmp(nodeCost(s, y)))[0]; if (!c) break; buyNode(s, c); }
+  Mind.newRun(s); if (Mind.thinks(sim)) Mind.stars(s); else for (let n = 0; n < 500; n++) { const c = Object.keys(CONSTELLATION).filter((id) => canBuyNode(s, id)).sort((x, y) => nodeCost(s, x).cmp(nodeCost(s, y)))[0]; if (!c) break; buyNode(s, c); }
   sim.run = null; sim.afterAscend = true;
 }

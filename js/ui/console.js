@@ -10,13 +10,14 @@ import { readFx, cleanFx } from '../config/titles.js';
 import { fxEditor } from './titles.js';
 import { AFFIXES } from '../config/balance.js';
 import { EVENTS, EVENT_KEYS, findEvent, comingUp } from '../config/events.js';
+import { showKey } from '../config/plus.js';
 import { banner } from './chat.js';
 import { colours } from '../online/talk.js';
 import { heroLook } from '../config/cosmetics.js';
 
 const ATTRS = Object.values(AFFIXES).map((a) => a.name.toLowerCase()).join(', '), packFx = (b) => Object.entries(b).map(([k, v]) => `${k}:${v}`).join();
 const HELP = [
-  ['/give ITEM PLAYER AMOUNT', 'Send something, for example /give gems Ced 500'], ['/announce WORDS', 'A banner across everyone\u2019s screen'], ['/event NAME MINUTES', 'Start a world event for everyone, for example /event Blood Moon 10'], ['/event stop', 'End the one you started'], ['/boss MINUTES', 'Call the world boss for everyone, right now'], ['/code NAME ITEM AMOUNT', 'Make a gift code, for example /code XMAS2026 gems 500'], ['/code delete NAME', 'Stop a gift code'], ['/codes', 'All gift codes'], ['/events', 'All events, and what comes next'], ['/title PLAYER WORDS with ATTRIBUTES', 'Give a title, for example /title Ced Gold King with gold 200, luck 50'], ['/attributes', 'What a title can give'], ['/mute PLAYER', 'They can no longer write in the chat'], ['/unmute PLAYER', 'They can again'], ['/suspects', 'Players whose numbers look odd'], ['/ban PLAYER because REASON', 'Shut somebody out of everything online'], ['/unban PLAYER', 'Let them back in'], ['/bans', 'Everybody who is banned'], ['/items WORD', 'What can be given'], ['/players', 'Who can be given something'],
+  ['/give ITEM PLAYER AMOUNT', 'Send something, for example /give gems Ced 500'], ['/announce WORDS', 'A banner across everyone\u2019s screen'], ['/event NAME MINUTES', 'Start a world event for everyone, for example /event Blood Moon 10'], ['/event stop', 'End the one you started'], ['/boss MINUTES', 'Call the world boss for everyone, right now'], ['/keys 10', 'Make Autopilot+ keys to sell, each for one player'], ['/keys', 'Which keys are unused, and how many were used'], ['/plus PLAYER', 'Give Autopilot+ to a player. /plus PLAYER off takes it away'], ['/code NAME ITEM AMOUNT', 'Make a gift code, for example /code XMAS2026 gems 500'], ['/code delete NAME', 'Stop a gift code'], ['/codes', 'All gift codes'], ['/events', 'All events, and what comes next'], ['/title PLAYER WORDS with ATTRIBUTES', 'Give a title, for example /title Ced Gold King with gold 200, luck 50'], ['/attributes', 'What a title can give'], ['/mute PLAYER', 'They can no longer write in the chat'], ['/unmute PLAYER', 'They can again'], ['/suspects', 'Players whose numbers look odd'], ['/ban PLAYER because REASON', 'Shut somebody out of everything online'], ['/unban PLAYER', 'Let them back in'], ['/bans', 'Everybody who is banned'], ['/items WORD', 'What can be given'], ['/players', 'Who can be given something'],
   ['/floor N', 'Go to a floor'], ['/level N', 'Set my level'], ['/speed N', 'Game speed, 1 to 50'], ['/skip HOURS', 'Let time pass'], ['/god', 'I cannot be hurt, on or off'], ['/onehit', 'One hit defeats anything, on or off'],
   ['/heal', 'Full health'], ['/kill', 'Defeat the enemy'], ['/undo', 'Back to the last checkpoint'], ['/clear', 'Empty this window'],
 ];
@@ -78,6 +79,15 @@ export function consolePage(g, { btn, field, line, part, say, done, busy, jump, 
     async code(rest) {
       const hub = g.cloud?.hub; if (!hub?.online) return bad('This needs the online version and a connection.'); const del = /^(?:delete|remove|stop)\s+(\S+)$/i.exec(rest); if (del) { await hub.dropCode(del[1]); return ok(`${hub.tidy(del[1])} no longer works.`); }
       const m = /^(\S+)\s+(.+)$/.exec(rest); if (!m) return bad('Try /code XMAS2026 gems 500'); const r = Give.parse(m[2]), good = r?.good; if (!good) return bad('I do not know that item. Try /items gems'); const p = { kind: good.kind, id: good.id, n: r.n || 1 }; if (!Give.check(p)) return bad('That cannot be put in a code.'); const c = await hub.makeCode(m[1], p); ok(`${c} gives ${Give.describe(Give.check(p))}, once for every player. Players type it under Menu > Codes.`);
+    },
+    async keys(rest) {
+      const hub = g.cloud?.hub; if (!hub?.online) return bad('This needs the online version and a connection.');
+      if (rest) { const n = num(rest, 1, 200); if (!n) return; const l = await hub.makeKeys(n); ok(`${n} new key${n > 1 ? 's' : ''}. Each unlocks Autopilot+ for one account:`); for (const k of l) put(showKey(k)); return; }
+      const all = Object.entries(await hub.keys() || {}), left = all.filter(([, x]) => !x.u); put(`${all.length - left.length} used, ${left.length} unused.`); for (const [k] of left.slice(0, 200)) put(showKey(k));
+    },
+    async plus(rest) {
+      const hub = g.cloud?.hub; if (!hub?.online) return bad('This needs the online version and a connection.'); const m = /^(.*?)(\s+off)?$/i.exec(rest); if (!m[1]) return bad('Who? For example /plus Ced'); const l = await who(m[1]); if (typeof l === 'string') return bad(l); if (l.length > 1 || l[0].me) return bad('Choose one other player.');
+      await hub.setPlus(l[0].uid, !m[2]); ok(m[2] ? `${l[0].name} no longer has Autopilot+, and the key they used is gone.` : `${l[0].name} now has Autopilot+.`);
     },
     async codes() { const hub = g.cloud?.hub; if (!hub?.online) return bad('This needs the online version and a connection.'); const l = Object.entries(await hub.codes() || {}); if (!l.length) return put('There are no gift codes.'); for (const [k, c] of l) { const x = Give.check({ kind: c.k, id: c.i, n: c.x, text: c.t }); put(`${k}: ${x ? Give.describe(x) : 'nothing'}`); } },
     events() { const t = g.cloud?.live?.time() ?? Date.now(); for (const e of Object.values(EVENTS)) put(`${e.name}: ${e.text}`); put(`Next on the clock: ${comingUp(t, 5).map((e) => `${EVENTS[e.id].name} in ${Math.ceil((e.from - t) / 60e3)} min`).join(', ')}`); },
