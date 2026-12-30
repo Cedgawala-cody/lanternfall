@@ -29,7 +29,7 @@ service cloud.firestore {
       function num(k) { return request.resource.data[k] is number && request.resource.data[k] >= 0 && request.resource.data[k] <= 1000000000; }
       function mins() { return (request.time.toMillis() - resource.data.at.toMillis()) / 60000.0; }
       // the first line ever, or what was there plus what an honest game can add in the time since (js/config/fair.js)
-      function pace(k, first, each, more) { return num(k) && (request.resource.data[k] <= first || (resource != null && request.resource.data[k] <= resource.data[k] + mins() * each + more)); }
+      function pace(k, first, perMinute, more) { return num(k) && (request.resource.data[k] <= first || (resource != null && request.resource.data[k] <= resource.data[k] + mins() * perMinute + more)); }
       allow read: if request.auth != null;
       allow delete: if request.auth != null && (request.auth.uid == uid || request.auth.uid == 'YOUR-PLAYER-ID');
       allow create, update: if request.auth != null && request.auth.uid == uid
