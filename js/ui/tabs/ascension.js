@@ -1,10 +1,12 @@
 /* ascension.js - prestige, the constellation tree and Transcendence. */
-import { h, text, show, disable, toggle, attr } from '../dom.js';
+import { h, icon, text, show, disable, toggle, attr } from '../dom.js';
 import { fmt } from '../../core/bignum.js';
 import { ASCEND, TRANSCEND, CONSTELLATION, rarity, LAST_BASE_TIER } from '../../config/balance.js';
 import { shardGain, canAscend, ascend, nodeCost, nodeOpen, nodeMaxed, canBuyNode, buyNode, canTranscend, emberGain, transcend } from '../../engine/progress.js';
 import { rank } from '../../engine/stats.js';
 import { dialog } from '../overlay.js';
+
+const STAR_PIC = { wick: 'sword', glass: 'heart', oil: 'gold', stride: 'flag', anvil: 'hammer', primer: 'scroll', leash: 'paw', keyring: 'keys', moth: 'moon', clover: 'clover', flicker: 'bolt', bellows: 'dust', flare: 'embers', tally: 'shards' };
 
 export default {
   id: 'ascension', label: 'Ascension', icon: 'star',
@@ -12,7 +14,7 @@ export default {
     let pick = 'wick';
     const nodes = {}, NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('aria-hidden', 'true');
-    const map = h('div.sky-map', {}, svg);
+    const map = h('div.sky-map', {}, h('div.stars'), h('div.stars.far'), svg);
     for (const [id, n] of Object.entries(CONSTELLATION)) {
       let line = null;
       if (n.req) {
@@ -21,11 +23,11 @@ export default {
         for (const [k, v] of Object.entries({ x1: a.x, y1: a.y, x2: n.x, y2: n.y })) line.setAttribute(k, v);
         svg.append(line);
       }
-      const lv = h('span'), el = h('button.node', { type: 'button', style: { left: n.x + '%', top: n.y + '%' }, onclick: () => { pick = id; view.update(); }, ondblclick: () => buy(false) }, h('span.orb', {}, lv), n.name);
+      const lv = h('span'), el = h('button.node', { type: 'button', style: { left: n.x + '%', top: n.y + '%' }, onclick: () => { pick = id; view.update(); }, ondblclick: () => buy(false) }, h('span.orb', {}, icon(STAR_PIC[id] || 'star', 26)), h('em', {}, lv), h('span.nname', {}, n.name));
       nodes[id] = { el, lv, line }; map.append(el);
     }
     const buy = (max) => { if (buyNode(g.s, pick, max)) { g.sim.recompute(); g.chimes.play('forge'); g.gear(true); view.update(); } };
-    const nName = h('h3'), nText = h('p'), nInfo = h('p.dim.small');
+    const nPic = h('span.nodepic'), meter = (c) => { const i = h('i'), t = h('b'), el = h('div.ascmeter', { style: { '--c': c } }, h('div', {}, i), t); el.set = (p, w) => { i.style.width = `${Math.max(0, Math.min(1, p)) * 100}%`; text(t, w); }; return el; }, aM = meter('#b98bff'), tM = meter('#ff8a3c'), tA = meter('#ff5c9a'), aGain = h('b.ascgain'), nName = h('h3'), nText = h('p'), nInfo = h('p.dim.small');
     const b1 = h('button.btn.go', { type: 'button', onclick: () => buy(false) }), bMax = h('button.btn', { type: 'button', onclick: () => buy(true) }, 'Buy max');
 
     const aText = h('p'), aBtn = h('button.btn.go', { type: 'button', onclick: askAscend });
@@ -46,9 +48,9 @@ export default {
     root.append(h('div.cols.asc', {},
       h('section', {}, h('h2', { style: { 'margin-bottom': '12px' } }, 'Constellation'), map),
       h('div', {},
-        h('section.sect', {}, h('div.well', {}, nName, h('div', { style: { margin: '6px 0 12px' } }, nText, nInfo), h('div.row', {}, b1, bMax))),
-        h('section.sect', {}, h('h2', {}, 'Ascend'), aText, h('div', { style: { margin: '12px 0 8px' } }, aBtn), bonus),
-        h('section.sect', {}, h('h2', {}, 'Transcend'), tText, h('div', { style: { margin: '12px 0 0' } }, tBtn)))));
+        h('section.sect', {}, h('div.well.nodecard', {}, h('div.nodehead', {}, nPic, h('div', {}, nName, nInfo)), h('div', { style: { margin: '6px 0 12px' } }, nText), h('div.row', {}, b1, bMax))),
+        h('section.sect.ascbox', {}, h('div.nodehead', {}, h('span.nodepic', {}, icon('shards', 40)), h('div', {}, h('h2', {}, 'Ascend'), aGain)), aM, aText, h('div', { style: { margin: '12px 0 8px' } }, aBtn), bonus),
+        h('section.sect.ascbox.trans', {}, h('div.nodehead', {}, h('span.nodepic', {}, icon('embers', 40)), h('div', {}, h('h2', {}, 'Transcend'))), tM, tA, tText, h('div', { style: { margin: '12px 0 0' } }, tBtn)))));
 
     const view = {
       update() {
@@ -60,6 +62,8 @@ export default {
           if (v.line) attr(v.line, 'class', lv > 0 ? 'lit' : '');
         }
         const n = CONSTELLATION[pick], lv = rank(s, pick), maxed = nodeMaxed(s, pick), open = nodeOpen(s, pick);
+        if (nPic.dataset.id !== pick) { nPic.dataset.id = pick; nPic.replaceChildren(icon(STAR_PIC[pick] || 'star', 40)); }
+        aM.set(s.runBest / ASCEND.minFloor, `Floor ${fmt(s.runBest)} of ${ASCEND.minFloor}`); tM.set(s.runBest / TRANSCEND.minFloor, `Floor ${fmt(s.runBest)} of ${TRANSCEND.minFloor}`); tA.set(s.ascensions / TRANSCEND.minAscensions, `Ascensions ${s.ascensions} of ${TRANSCEND.minAscensions}`); text(aGain, canAscend(s) ? `+${fmt(shardGain(s))} Soul Shards` : 'Not yet');
         text(nName, n.name); text(nText, n.text);
         text(nInfo, maxed ? 'Fully lit.' : !open ? `Light ${CONSTELLATION[n.req].name} first.` : `Rank ${lv}${n.cap ? ` of ${n.cap}` : ''}. You have ${fmt(s.shards)} Soul Shards.`);
         text(b1, maxed ? 'Complete' : `Light for ${fmt(nodeCost(s, pick))} shards`); disable(b1, !canBuyNode(s, pick)); disable(bMax, !canBuyNode(s, pick)); show(bMax, n.cap !== 1);

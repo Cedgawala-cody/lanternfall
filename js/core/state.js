@@ -78,12 +78,12 @@ export function newState(now = Date.now()) {
     milestones: {},
     log: [],                           // newest first, capped at LOG_CAP
     stats: {
-      playTime: 0, kills: 0, bosses: 0, elites: 0, deaths: 0, items: 0, legendaries: 0,
+      playTime: 0, online: 0, offline: 0, kills: 0, bosses: 0, elites: 0, deaths: 0, items: 0, legendaries: 0,
       forges: 0, pulls: 0, ascensions: 0, salvaged: 0, climbed: 0, levels: 0, allies: 0, fish: 0, crafts: 0, tales: 0, taps: 0, bestRarity: 0, bestGrade: 0, goldEarned: D(0), bestHit: D(0),
     },
     settings: {
       autoEquip: true, salvageBelow: 2, salvageGrade: 0, keepSets: true, autoQuest: false, autoBuy: false, autoReturn: true,
-      sound: false, volume: 0.4, notation: 'suffix', reducedMotion: false, quality: 'high', blackAfter: 0, board: false, boardAsked: false, helpOut: true, paint: '#ff5c7a,#ffd257,#8ee08a,#6fd3ff,#e06bff~',
+      sound: false, volume: 0.4, notation: 'suffix', reducedMotion: false, quality: 'high', blackAfter: 0, blackInfo: true, board: false, boardAsked: false, helpOut: true, paint: '#ff5c7a,#ffd257,#8ee08a,#6fd3ff,#e06bff~',
       stripDock: 'bottom', mini: false, damageNumbers: true, lootPops: 'all', webArt: true, music: false, musicVolume: 0.35, weather: true, daylight: true, quickPull: false, focus: false, popLock: false, popW: 500, popH: 580,
     },
   };

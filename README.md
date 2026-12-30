@@ -30,7 +30,7 @@ weather in `js/ui/weather.js`, the summoning film in `js/ui/cinema.js`.
 **Online** play with Google sign-in and cloud saves: see `ONLINE-SETUP.md`. Off until `js/config/online.js` is filled in.
 Firebase's library in `js/vendor/firebase` is Apache 2.0.
 
-**Picture quality:** Settings has Ultra, High, Low end, Pure performance and Background (a black screen; press B, a click comes
+**Picture quality:** Settings has Ultra, High, Low end, Pure performance and Background (a dark page with live details of what you gained; press B, a click comes
 back). What each one draws is one table in `js/ui/quality.js`.
 
 **Exclusive mounts:** breeds, rates and prices are at the top of `js/features/mounts.js`; `js/engine/steeds.js` draws them and
@@ -118,3 +118,6 @@ One-of-a-kind titles are grown from a seed: words and drop chances are in the sa
 
 **Autopilot+** (`js/features/mind.js`) is the thinking version of Autopilot for the online game. What can be bought, and the prices, are in
 `js/config/packs.js`; orders are handled in `js/online/till.js`. Pop-ups are drawn in `js/ui/overlay.js`, and the card with found gear in `js/ui/loot.js` (Settings > Display > Loot pop-ups).
+
+**The look:** `css/polish.css` holds the finish on top of everything. `js/ui/banner.js` draws the scenic strip on each page, `js/ui/wallet.js` the purse, `js/ui/idle.js` and `js/ui/black.js` what you see
+after and while being away. Time online and offline are counted apart (Battle > Arena > So far).

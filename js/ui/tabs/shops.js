@@ -4,7 +4,8 @@ import { art } from '../../engine/art.js';
 import { D, fmt, duration } from '../../core/bignum.js';
 import { SHOPS, SHOP_KEYS, CURRENCIES } from '../../config/shops.js';
 import { BUFFS, BOOSTS, buffName } from '../../config/buffs.js';
-import { awaySummary, dialog } from '../overlay.js';
+import { dialog } from '../overlay.js';
+import { awaySummary } from '../idle.js';
 import { SLOTS, AFFIXES, SETS, rarity } from '../../config/balance.js';
 import { price, contents, canBuy, reroll, rerollCost, shopOpen } from '../../engine/shops.js';
 import { itemName, mainStat, grade, gradeScore } from '../../engine/items.js';
@@ -25,7 +26,7 @@ export default {
       const r = g.sim.buy(id, o.id);
       if (!r) return;
       g.chimes.play(r.type === 'gear' && r.item.rar >= 4 ? 'legendary' : 'rare');
-      if (r.summary) dialog('Bottled Hours', awaySummary(r.summary), [{ label: 'Carry on', kind: 'go' }]);
+      if (r.summary) dialog('Bottled Hours', awaySummary(r.summary, g), [{ label: 'Carry on', kind: 'go' }]);
       g.toast(r.type === 'buff' ? `${buffName(r)} for ${r.min} minutes` : r.type === 'boost' ? BOOSTS[r.k].text(r.n) : r.type === 'gear' ? `Bought ${itemName(r.item)}${r.equipped ? ' and put it on' : '. It is in your bag'}` : `Bought ${label(r.type, r.amount)}`);
       if (r.type === 'gear' || r.type === 'boost') g.gear(true); else g.changed(true);
       view.update();

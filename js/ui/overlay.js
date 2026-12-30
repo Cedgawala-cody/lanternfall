@@ -1,6 +1,5 @@
 /* overlay.js - toasts and dialogs. */
 import { h, icon } from './dom.js';
-import { fmt, duration } from '../core/bignum.js';
 
 /* Which picture goes with a message that did not bring its own. The first match counts. */
 const PICS = [[/did not work|could not|no connection|check your internet|not enough|no longer|not allow|finish the/i, 'bell'], [/^autopilot/i, 'auto'], [/world boss|has fallen|got away/i, 'sword'], [/tower/i, 'tower'], [/title|leaderboard|promoted|season/i, 'crown'], [/guild|crest|war is over/i, 'banner'], [/party|squad|climb/i, 'party'], [/raid|duel|beat|lost to|rival/i, 'sword'],
@@ -29,17 +28,7 @@ export function dialog(title, body, buttons = [{ label: 'Close', kind: 'go' }], 
     h('button.btn' + (b.kind ? '.' + b.kind : ''), { type: 'button', onclick: () => { if (b.run?.() !== false) close(); } }, b.label))));
   box.addEventListener('cancel', (e) => { e.preventDefault(); if (!locked) close(); });
   document.body.append(box);
-  box.showModal();
+  box.showModal(); box.scrollTop = 0;
   box.closeNow = close;
   return box;
-}
-
-export function awaySummary(r) {
-  const rows = [
-    ['Enemies defeated', fmt(r.kills)], ['Bosses defeated', fmt(r.bosses)], ['Floors gained', r.floors > 0 ? `+${r.floors}` : '0'],
-    ['Levels gained', r.levels > 0 ? `+${r.levels}` : '0'], ['Gold earned', fmt(r.gold)], ['Items found', fmt(r.items)],
-    ['Legendary or better', fmt(r.legendaries)], ['Gems', `+${fmt(Math.max(0, r.gems))}`],
-  ];
-  return [h('p.dim', { style: { 'margin-bottom': '14px' } }, `You were away for ${duration(r.seconds)}. The lantern stayed lit.`),
-    h('dl.kv', {}, rows.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]))];
 }

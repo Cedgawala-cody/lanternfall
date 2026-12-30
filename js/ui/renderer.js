@@ -43,6 +43,8 @@ import ranks from './tabs/ranks.js';
 import online from './tabs/online.js';
 import explore from './tabs/explore.js';
 import topup from './tabs/topup.js';
+import { openWallet, MONEY } from './wallet.js';
+import { addBanner } from './banner.js';
 
 /* Five groups along the bottom (keys 1 to 5), the pages of the open group in a row above the page.
    Groups marked true have no button of their own: they are opened from the Menu button at the top right. */
@@ -74,7 +76,7 @@ export class Renderer {
     this.coins = {};
     const names = Object.fromEntries(Object.entries(CURRENCIES).map(([k, c]) => [k, `${c.name}. ${c.from}`]));
     const purse = h('div.purse', {}, Object.keys(names).map((k) => {
-      const v = h('span'), box = h('span.coin', { title: names[k] }, icon(k), v);
+      const v = h('span'), box = h('button.coin', { type: 'button', title: names[k], style: { '--c': MONEY[k][0] }, onclick: () => openWallet(this.g, k) }, icon(k), v);
       this.coins[k] = { v, box };
       return box;
     }));
@@ -99,7 +101,7 @@ export class Renderer {
   /** Under the ground: what you are worth, then every skill and burst as a round button. */
   buildHud() {
     const block = (pic, label, cls) => { const v = h('b'), el = h(`div.under.${cls}`, {}, pic && icon(pic), h('div', {}, v, h('span', {}, label))); el.v = v; return el; };
-    this.lifeB = block('heart', 'Life', 'red'); this.atkB = block('sword', 'Your attack', 'orange'); this.dpsB = block('', 'Damage per second', 'violet'); this.teamB = block('', 'Squad per second', 'teal');
+    this.lifeB = block('heart', 'Life', 'red'); this.atkB = block('sword', 'Your attack', 'orange'); this.dpsB = block('bolt', 'Damage per second', 'violet'); this.teamB = block('party', 'Squad per second', 'teal');
     this.hp = bar('var(--hp)', false); this.xp = bar('var(--xp)', true); this.lv = h('div.lv'); this.pow = h('b'); this.sky = h('span.dim'); this.lifeB.append(this.hp);
     document.getElementById('hud').append(this.lifeB, this.dpsB, this.atkB, this.teamB, h('div.levelrow', {}, this.lv, this.xp, h('span', {}, 'Power ', this.pow), this.sky));
     this.kit = createKitBar(this.g); this.meet = createMeeting(this.g); this.squad = createSquadBar(this.g);
@@ -134,9 +136,9 @@ export class Renderer {
     const t = this.tabs[id], G = this.groups[t.group]; G.last = id; document.body.dataset.group = t.group;
     for (const [k, x] of Object.entries(this.tabs)) { attr(x.btn, 'aria-selected', k === id); show(x.page, k === id); show(x.btn, x.group === t.group && (!x.def.when || x.def.when(this.g))); }
     for (const [k, x] of Object.entries(this.groups)) attr(x.btn, 'aria-current', !this.focused && k === t.group);
-    t.view ??= t.def.mount(t.page, this.g);          // built once, on first visit
+    if (!t.view) { t.view = t.def.mount(t.page, this.g); t.facts = addBanner(this.g, t.def, t.page); }          // built once, on first visit
     t.view.open?.(); if (part) t.view.show?.(part);
-    t.view.update();
+    t.view.update(); t.facts?.();
     if (!keep && this.focused) this.focus(false);
     if (document.body.classList.contains('phone')) t.btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     document.getElementById('panel').scrollTop = 0; if (scrollY > this.panelTop()) scrollTo({ top: this.panelTop() });
@@ -174,11 +176,11 @@ export class Renderer {
       this.lastTab = now;
       text(this.popItem.lastChild, this.g.taskbar.popped ? 'Bring battle back' : 'Pop out'); text(this.pause.words, s.paused ? 'Resume' : 'Pause'); this.pause.classList.toggle('go', s.paused);
       text(this.lv, `Level ${s.level}`); text(this.dpsB.v, fmt(sim.st.dps)); text(this.atkB.v, fmt(sim.st.atk)); { const st = sim.st, m = st.companions.reduce((n, c) => n + (c.hero ? c.hit / c.every : 0), 0) + st.bursts.reduce((n, b) => n + b.hit / b.cd, 0); text(this.teamB.v, fmt(st.atk.mul(m * st.elem))); } text(this.pow, fmt(sim.power));
-      for (const k in this.coins) { text(this.coins[k].v, fmt(k === 'comets' ? s.wish.comets : s[k])); }
+      for (const k in this.coins) { const c = this.coins[k], v = fmt(k === 'comets' ? s.wish.comets : s[k]); if (c.was !== undefined && c.was !== v && k !== 'gold' && k !== 'dust' && Number(s[k] ?? s.wish.comets) > c.num) { c.box.classList.remove('got'); void c.box.offsetWidth; c.box.classList.add('got'); } c.was = v; c.num = Number(s[k] ?? s.wish.comets); text(c.v, v); }
       this.pilot.classList.toggle('go', s.auto.on); this.music.classList.toggle('go', s.settings.music); text(this.music.words, s.settings.music ? 'Music is on' : 'Music is off'); for (const k of ['forge', 'heroes', 'pets']) document.body.classList.toggle(`auto-${k}`, !!(s.auto.on && s.auto[k])); text(this.sky, `${timeName()}, ${WEATHER_NAMES[weatherNow(biomeOf(s.floor))].toLowerCase()}`);
       for (const k of ['keys', 'chimes', 'marks', 'scales']) show(this.coins[k].box, s[k] > 0);
       show(this.coins.shards.box, s.stats.ascensions > 0); show(this.coins.embers.box, s.transcensions > 0);
-      if (!this.focused && !document.hidden) this.tabs[this.current].view.update();
+      if (!this.focused && !document.hidden) { this.tabs[this.current].view.update(); this.tabs[this.current].facts?.(); }
     }
     if (force || now - this.lastSlow > 1000) { this.lastSlow = now; this.badges(); this.saveLabel(); }
   }

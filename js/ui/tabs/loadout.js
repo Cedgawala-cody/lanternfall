@@ -19,7 +19,7 @@ export default {
     let sort = 'power', stale = true;
 
     /* ----- worn gear ----- */
-    const gear = {}, gearBox = h('div.gear');
+    const gear = {}, gearBox = h('div.gear.gearbox');
     for (const slot of SLOT_KEYS) {
       const im = h('img.art', { alt: '' }), plus = h('span.pl'), lk = icon('lock'); lk.classList.add('lk');
       const tile = h('button.tile.sm', { type: 'button', 'aria-label': SLOTS[slot].name, onclick: () => { pick = { slot }; stale = true; view.update(); } }, im, plus, lk);

@@ -544,6 +544,7 @@ export class Sim {
     else if (this.shouldSalvage(it)) { this.salvageItem(it); fate = 'salvaged'; }
     else { s.inventory.push(it); this.trimInventory(); fate = 'kept'; this.dirty.inventory = true; }
     if (rar >= 3 || fate === 'equipped') this.log(`[${grade(it).text}] ${rarity(rar).name} ${itemName(it)}${fate === 'kept' ? '' : ` (${fate})`}`, rarity(rar).color);
+    if (rar >= 2 || fate === 'equipped') { const H = this.haul ??= []; H.push({ item: { ...it }, fate }); if (H.length > 24) { H.sort((a, b) => b.item.rar - a.item.rar || gradeScore(b.item) - gradeScore(a.item)); H.length = 12; } }
     this.bus.emit('drop', { item: it, fate });
   }
 
@@ -688,7 +689,7 @@ export class Sim {
       if (!this.s.place) { this.recompute(); this.heroHp = this.st.hp; } else seconds = 0;
     }
     const s = this.s, total = Math.min(seconds, COMBAT.maxOffline);
-    const before = this.snapshot();
+    const before = this.snapshot(), first = s.level; this.haul = [];
     this.bus.quiet = true;
     let t = 0, n = 0, sinceForge = 0;
     if (this.phase === 'down') { this.heroHp = this.st.hp; this.phase = 'travel'; }
@@ -717,12 +718,14 @@ export class Sim {
     this.bus.emit('floor', s.floor); this.bus.emit('biome', biomeOf(s.floor));
     const after = this.snapshot();
     return {
-      seconds: total, floors: after.best - before.best, floor: s.floor, levels: s.level - before.level,
+      seconds: total, floors: after.best - before.best, floor: s.floor, levels: s.level - before.level, fromLevel: first, level: s.level, best: after.best, haul: this.takeHaul(),
       gold: after.gold.sub(before.gold), kills: after.kills - before.kills, bosses: after.bosses - before.bosses,
       items: after.items - before.items, legendaries: after.legendaries - before.legendaries,
       gems: s.gems - before.gems, dust: Decimal.max(0, s.dust.sub(before.dust)),
     };
   }
+  /** The finest things found since the last time somebody asked. */
+  takeHaul(n = 6) { const H = (this.haul || []).sort((a, b) => b.item.rar - a.item.rar || gradeScore(b.item) - gradeScore(a.item)).slice(0, n); this.haul = []; return H; }
   snapshot() {
     const s = this.s;
     return { gold: s.stats.goldEarned, dust: s.dust, kills: s.stats.kills, bosses: s.stats.bosses, items: s.stats.items, legendaries: s.stats.legendaries, gems: s.gems, level: s.level, best: s.runBest };

@@ -27,7 +27,7 @@ export default {
     for (const k of KEYED) add(k, AFFIXES[k].name);
 
     const totals = {}, life = h('dl.statgrid.plain');
-    for (const [k, label] of [['best', 'Deepest floor'], ['kills', 'Enemies defeated'], ['hit', 'Biggest hit'], ['grade', 'Best gear grade found'], ['time', 'Time fighting']]) { totals[k] = h('dd'); life.append(h('div', {}, h('dt', {}, label), totals[k])); }
+    for (const [k, label] of [['best', 'Deepest floor'], ['kills', 'Enemies defeated'], ['hit', 'Biggest hit'], ['grade', 'Best gear grade found'], ['online', 'Time online'], ['offline', 'Time offline']]) { totals[k] = h('dd'); life.append(h('div', {}, h('dt', {}, label), totals[k])); }
     const log = h('ol.log'), empty = h('p.dim', {}, 'Notable finds, bosses and defeats will be listed here.');
 
     const bossPic = h('img', { alt: '' }), bossName = h('h2'), bossAt = h('span.bossat'), road = h('i'); let drawn = 0;
@@ -60,7 +60,7 @@ export default {
         text(rows.aspd, st.aspd.toFixed(2) + (st.aspd >= HERO.maxAspd ? ' (max)' : ''));
         text(rows.crit, pct(st.crit)); text(rows.critDmg, '+' + pct(st.critDmg)); text(rows.regen, pct(st.regen));
         for (const k of KEYED) text(rows[k], '+' + pct(st.pools[k]));
-        text(totals.best, s.bestFloor); text(totals.kills, fmt(s.stats.kills)); text(totals.hit, fmt(s.stats.bestHit)); const bg = gradeOf(s.stats.bestGrade); text(totals.grade, s.stats.items ? bg.text : 'None yet'); totals.grade.style.color = s.stats.items ? bg.color : ''; text(totals.time, duration(s.stats.playTime));
+        text(totals.best, s.bestFloor); text(totals.kills, fmt(s.stats.kills)); text(totals.hit, fmt(s.stats.bestHit)); const bg = gradeOf(s.stats.bestGrade); text(totals.grade, s.stats.items ? bg.text : 'None yet'); totals.grade.style.color = s.stats.items ? bg.color : ''; text(totals.online, duration(s.stats.online)); text(totals.offline, duration(s.stats.offline)); totals.online.title = `Played in all, also before this was counted apart: ${duration(s.stats.playTime)}`;
         if (s.log[0] !== top) {
           top = s.log[0];
           show(empty, !top);

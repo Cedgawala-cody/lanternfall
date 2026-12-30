@@ -29,7 +29,7 @@ export default {
     };
 
     const choice = (id, name, line, run) => h('button.quality', { type: 'button', role: 'radio', 'data-q': id, onclick: run }, h('b', {}, name), h('span.dim.small', {}, line));
-    const quality = h('div.qualities', { role: 'radiogroup', 'aria-label': 'Picture quality' }, Object.entries(LEVELS).map(([id, l]) => choice(id, l.name, l.note, () => { o().quality = id; g.applySettings(); g.beatRate(); g.changed(true); marks(); })), choice('black', 'Background', 'The screen turns fully black and nothing is drawn, while the game keeps running.' + (matchMedia('(pointer: coarse)').matches ? ' Your screen stays on, so plug in for long sessions.' : ' Press B any time.'), () => g.black.on()));
+    const quality = h('div.qualities', { role: 'radiogroup', 'aria-label': 'Picture quality' }, Object.entries(LEVELS).map(([id, l]) => choice(id, l.name, l.note, () => { o().quality = id; g.applySettings(); g.beatRate(); g.changed(true); marks(); })), choice('black', 'Background', 'The battle is not drawn at all. You see a dark page with what you gained, or nothing if you choose so there.' + (matchMedia('(pointer: coarse)').matches ? ' Your screen stays on, so plug in for long sessions.' : ' Press B any time.'), () => g.black.on()));
     const marks = () => { for (const b of quality.children) b.setAttribute('aria-checked', String(b.dataset.q === o().quality)); }; sync.push(marks);
     const artStatus = h('p.small');
     const vol = h('input', { type: 'range', min: '0', max: '1', step: '0.05', 'aria-label': 'Volume', oninput: () => { o().volume = Number(vol.value); g.changed(); }, onchange: () => g.chimes.play('rare') });

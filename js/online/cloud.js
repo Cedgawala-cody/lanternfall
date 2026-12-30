@@ -10,6 +10,10 @@ import { trustTime } from '../core/clock.js';
 import { setupGuard } from './guard.js';
 import { duration } from '../core/bignum.js';
 import { h, icon } from '../ui/dom.js';
+import { art } from '../engine/art.js';
+import { classFor } from '../config/classes.js';
+import { classLook } from '../config/cosmetics.js';
+import { bossFor } from '../config/bosses.js';
 import { dialog } from '../ui/overlay.js';
 import { createBoard, cleanName } from './board.js';
 import { createPost } from './post.js';
@@ -37,7 +41,9 @@ const inChat = () => /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|Viber|; w
 async function door(api) {
   let who = await api.who(); if (who) return who;
   const note = h('p.gatenote', { role: 'status' }, inChat() ? 'You opened this inside a chat app, where Google does not allow signing in. Open this page in Chrome or Safari instead.' : ''), btn = h('button.btn.go', { type: 'button' }, 'Continue with Google');
-  const box = h('div.gate', {}, h('img', { src: 'assets/app/icon-512.png', alt: '', width: 144, height: 144 }), h('h1', {}, 'Lanternfall'), h('p', {}, 'An idle RPG that climbs by itself.'), h('h2', {}, 'Create your account'), h('p.dim', {}, 'New here or coming back, it is the same button.'), btn, note, h('p.dim.small', {}, 'It is free, and there is no new password to remember. Your progress is kept online, so you can carry on from any phone or computer. Other players never see your Google name or email.'));
+  const view = h('div.gatescene'), crowd = h('div.gatecrowd'), fact = (pic, t) => h('span', {}, icon(pic, 24), t);
+  try { art.placeLayer(view, 'market', {}); [[7, 6], [21, 8], [33, 7], [58, 9]].forEach(([seed, score], i) => { const im = h('img', { alt: '', style: { '--i': i } }); art.hero(im, classLook(classFor({ seed, score })), 1); crowd.append(im); }); const b = bossFor(150), im = h('img.gateboss', { alt: '' }); art.applyEnemy(im, { ...b, boss: true }); crowd.append(im); } catch (e) { console.warn('The title picture could not be drawn', e); }
+  const box = h('div.gate', {}, view, crowd, h('div.gatecard', {}, h('div.gatetop', {}, h('img', { src: 'assets/app/icon-512.png', alt: '', width: 96, height: 96 }), h('div', {}, h('h1', {}, 'Lanternfall'), h('p', {}, 'An idle RPG that climbs by itself.'))), h('div.gatefacts', {}, fact('flag', 'Endless floors'), fact('shirt', 'Summon heroes'), fact('party', 'Play together'), fact('fish', 'Fish, mine, garden')), h('h2', {}, 'Create your account'), h('p.dim', {}, 'New here or coming back, it is the same button.'), btn, note, h('p.dim.small', {}, 'It is free, and there is no new password to remember. Your progress is kept online, so you can carry on from any phone or computer. Other players never see your Google name or email.')));
   document.body.append(box); btn.focus();
   who = await new Promise((done) => { btn.onclick = async () => { btn.disabled = true; note.textContent = 'Waiting for Google\u2026'; try { done(await api.signIn()); } catch (e) { note.textContent = WHY[e.code] ?? `Signing in did not work (${e.code || e.message}).`; btn.disabled = false; } }; });
   box.remove(); return who;

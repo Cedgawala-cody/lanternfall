@@ -31,7 +31,9 @@ import { PASS } from './config/packs.js';
 import { dayOf } from './features/clean.js';
 import { setupGuide } from './ui/guide.js';
 import { setupLoot } from './ui/loot.js';
-import { toast, dialog, awaySummary } from './ui/overlay.js';
+import { toast, dialog } from './ui/overlay.js';
+import { awaySummary, idleCard } from './ui/idle.js';
+import { COMBAT } from './config/balance.js';
 
 const AWAY_DIALOG = 60;               // seconds away before the welcome-back summary appears
 
@@ -76,7 +78,7 @@ class Game {
     if (this.stopped) return;
     const now = Date.now(), dt = Math.max(0, (now - this.last) / 1000);
     this.last = now;
-    const away = this.sim.advance(dt < 1.5 ? dt * this.cheat.speed : dt);
+    const away = this.sim.advance(dt < 1.5 ? dt * this.cheat.speed : dt); this.s.stats[away ? 'offline' : 'online'] += Math.min(dt, 86400);
     if (away) {                                     // the computer slept, or the tab was frozen
       if (away.seconds >= AWAY_DIALOG) this.welcome(away);
       this.renderer.scene.refresh(); this.taskbar.scene.refresh();
@@ -100,7 +102,7 @@ class Game {
   welcome(r) {
     if (this.dark) return;
     this.away?.closeNow();
-    this.away = dialog('Welcome back', awaySummary(r), [{ label: 'Carry on', kind: 'go' }]);
+    this.away = dialog('Welcome back!', awaySummary(r, this), [{ label: 'Carry on', kind: 'go' }]);
   }
 
   startHeart() {
@@ -158,7 +160,7 @@ async function boot() {
   // Offline progress, before anything is drawn.
   const gap = loaded.state ? (Date.now() - Math.max(loaded.savedAt, loaded.state.lastSeen)) / 1000 : 0;
   let summary = null;
-  if (gap > 2 && !game.s.paused) summary = game.sim.fastForward(gap);
+  if (gap > 2 && !game.s.paused) { summary = game.sim.fastForward(gap); game.s.stats.offline += Math.min(gap, COMBAT.maxOffline); }
   game.last = Date.now();
 
   game.taskbar = new Taskbar(game);
@@ -180,12 +182,11 @@ async function boot() {
   let left = null;
   document.addEventListener('visibilitychange', () => {
     if (game.stopped) return;
-    if (document.hidden) left = { at: Date.now(), ...game.sim.snapshot() };
+    if (document.hidden) { game.sim.takeHaul(); left = { at: Date.now(), ...game.sim.snapshot() }; }
     else {
       game.beat();
       if (left && Date.now() - left.at > AWAY_DIALOG * 1000 && !document.querySelector('dialog[open]')) {
-        const now = game.sim.snapshot(), floors = now.best - left.best;
-        toast(`While you were in other tabs: ${now.kills - left.kills} enemies defeated${floors > 0 ? `, ${floors} floors deeper` : ''}, ${now.items - left.items} items found.`, { ms: 9000 });
+        idleCard(game, left, (Date.now() - left.at) / 1000);
       }
     }
     game.beatRate(); game.renderer.layoutChanged();
