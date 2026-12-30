@@ -29,6 +29,7 @@ import { setupPhone, isPhone } from './ui/phone.js';
 import { Taskbar } from './ui/taskbar.js';
 import { PASS } from './config/packs.js';
 import { dayOf } from './features/clean.js';
+import { setupGuide } from './ui/guide.js';
 import { setupLoot } from './ui/loot.js';
 import { toast, dialog, awaySummary } from './ui/overlay.js';
 
@@ -164,7 +165,7 @@ async function boot() {
   game.renderer = new Renderer(game); setupEvents(game);
   game.renderer.layoutChanged();
   game.black = createBlack(game); setupPhone(game); setupModes(game); setupRooms(game); setupTogether(game); setupExplore(game);
-  connectFeedback(game); setupLoot(game);
+  connectFeedback(game); setupLoot(game); setupGuide(game);
   game.startHeart();
   game.library.start();
   save.start(); save.touch();

@@ -171,8 +171,9 @@ export function createScene(g, root) {
   function bubble(seed, words) {
     const el = [...party, ...locals, ...raidTeam, ...fans].find((x) => x.seed === seed && !x.hidden);
     if (!el) return;
-    el.say.textContent = words; el.say.hidden = false; el.say.style.marginLeft = '0px'; const R = root.getBoundingClientRect(), b = el.say.getBoundingClientRect(); el.say.style.marginLeft = `${Math.max(0, R.left + 6 - b.left) - Math.max(0, b.right - R.right + 6)}px`; quit(el.quiet);
-    el.quiet = later(() => { el.say.hidden = true; }, 2600 + words.length * 45);
+    const fit = () => { el.say.style.marginLeft = '0px'; const R = root.getBoundingClientRect(), b = el.say.getBoundingClientRect(); el.say.style.marginLeft = `${Math.max(0, R.left + 6 - b.left) - Math.max(0, b.right - R.right + 6)}px`; };
+    el.say.textContent = words; el.say.hidden = false; el.classList.add('talks'); fit(); later(fit, 700); quit(el.quiet);
+    el.quiet = later(() => { el.say.hidden = true; el.classList.remove('talks'); }, 2600 + words.length * 45);
   }
   /** Someone in the party comments, if they are not too busy. */
   let lastChat = 0, folkKey = '', mateKey = '';
