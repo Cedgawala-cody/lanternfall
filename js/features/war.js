@@ -15,9 +15,9 @@ const START = [[8, 13], [0, 3], [2, 6], [16, 12], [18, 15], [9, 4]];          //
 const HUE = [0, 210, 130, 290, 28, 170];
 export function rivalOf(s, n) {
   const seed = hash(s.war.week, n, 41), r = seeded(seed), leader = { seed: hash(seed, 3), score: Math.max(2, Math.round(prowess(s) + n * 0.6)) };
-  return { n, name: guildName(r), emblem: EMBLEMS[Math.floor(r() * EMBLEMS.length)], color: `hsl(${HUE[n]} 55% 58%)`, leader: person(leader), ref: leader, might: s.war.might[n] };
+  return { n, name: guildName(r), emblem: EMBLEMS[Math.floor(r() * EMBLEMS.length)], color: `hsl(${HUE[n]} 78% 56%)`, leader: person(leader), ref: leader, might: s.war.might[n] };
 }
-export const colorOf = (s, n) => (n === 0 ? s.guild.color : `hsl(${HUE[n]} 55% 58%)`);
+export const colorOf = (s, n) => (n === 0 ? s.guild.color : `hsl(${HUE[n]} 78% 56%)`);
 /** Your side: members, training, guild level, and you at the front. */
 export const myMight = (s) => (3 + s.guild.members.reduce((t, m) => t + might(m), 0)) * (1 + guildLevel(s.guild) * 0.04) * (1 + prowess(s) * 0.05);
 export const held = (s) => Array.from({ length: WAR.rivals + 1 }, (_, n) => s.war.land.filter((o) => o === n).length);

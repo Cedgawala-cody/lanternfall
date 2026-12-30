@@ -9,7 +9,7 @@ body.phone .purse { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; 
 body.phone .topright { flex: none; flex-wrap: nowrap; margin-left: 0; gap: 6px; } body.phone .topright > .btn, body.phone .menubtn { padding-left: 9px; padding-right: 9px; }
 body.phone .menubox { position: fixed; left: auto; right: 8px; top: calc(50px + var(--safe-t)); grid-template-columns: repeat(2, minmax(0, 150px)); max-height: calc(100dvh - 130px); overflow-y: auto; } body.phone .menuitem.desk { display: none; }
 
-body.phone #shell { flex: 1; min-height: 0; height: auto; display: flex; flex-direction: column; padding: 0 0 calc(var(--bar) + var(--safe-b)); overflow: hidden; background: #0c0a1a; }
+body.phone #shell { flex: 1; min-height: 0; height: auto; display: flex; flex-direction: column; padding: 0 0 calc(var(--bar) + var(--safe-b)); overflow: hidden; background: #0c091e; }
 body.phone #stage { width: 100%; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border: 0; justify-self: auto; }
 body.phone #stage > #arena-scene.scene { flex: 1 1 0; height: auto; min-height: 0; }
 body.phone.focus #arena-scene { --wing: 0px; clip-path: none; overflow: hidden; }
@@ -36,6 +36,6 @@ body.phone:not(.focus) #stage > #arena-scene.scene { min-height: 0; } body.phone
 body.phone #panel { overflow-x: auto; }
 
 /* ================= Signing in ================= */
-.gate { position: fixed; inset: 0; z-index: 80; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; background: radial-gradient(circle at 50% 32%, #3a2f52, #12142e 62%); } .gate img { image-rendering: pixelated; width: 144px; height: 144px; } .gate h1 { font: 400 54px/1 var(--display); margin: 0; } .gate .btn { font-size: 22px; padding: 12px 26px; margin-top: 8px; } .gate p { max-width: 380px; margin: 0; } .gatenote { min-height: 22px; color: var(--gold); }
+.gate { position: fixed; inset: 0; z-index: 80; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; background: radial-gradient(circle at 50% 32%, #3c2c5e, #111335 62%); } .gate img { image-rendering: pixelated; width: 144px; height: 144px; } .gate h1 { font: 400 54px/1 var(--display); margin: 0; } .gate .btn { font-size: 22px; padding: 12px 26px; margin-top: 8px; } .gate p { max-width: 380px; margin: 0; } .gatenote { min-height: 22px; color: var(--gold); }
 .twosaves { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .twosaves .well { padding: 12px; } @media (max-width: 480px) { .twosaves { grid-template-columns: 1fr; } } .pid { user-select: all; font-family: monospace; word-break: break-all; }
 @media (max-height: 760px) { body.phone .kit:not(.compact) { min-height: 0; padding: 5px 8px 8px; } }

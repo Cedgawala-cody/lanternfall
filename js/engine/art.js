@@ -42,7 +42,15 @@ export function hueShift(c, deg) {
   h = (h * 60 + deg + 360) % 360;
   return rgb(`hsl(${h.toFixed(1)} ${(s * 100).toFixed(1)}% ${(l * 100).toFixed(1)}%)`);
 }
-export const css = (c) => `rgb(${rgb(c).join(' ')})`;
+/** The last step of every picture: richer colours. Dull ones gain most, strong ones little, greys and outlines nothing, so
+    nothing turns neon and light and dark stay where they were. One number (RICH) sets how much. */
+const RICH = 0.62, vivids = new Map();
+export function vivid(c) {
+  const [r, g, b] = c, key = (r << 16) | (g << 8) | b; let v = vivids.get(key); if (v) return v;
+  const hi = Math.max(r, g, b), lo = Math.min(r, g, b), sat = hi ? (hi - lo) / hi : 0, y = r * 0.3 + g * 0.59 + b * 0.11, k = 1 + RICH * (1 - sat) * Math.min(1, sat * 6), up = 1 + 0.07 * Math.min(1, sat * 3) * (hi > 70 ? 1 : 0);
+  v = [r, g, b].map((x) => Math.max(0, Math.min(255, Math.round((y + (x - y) * k) * up)))); if (vivids.size > 50000) vivids.clear(); vivids.set(key, v); return v;
+}
+export const css = (c) => `rgb(${vivid(rgb(c)).join(' ')})`;
 
 /* ================= Pixel canvas ================= */
 /** Tiny rasteriser: primitives shade themselves from a top-left light, then
@@ -100,7 +108,7 @@ export class Px {
   url() {
     const cv = document.createElement('canvas'); cv.width = this.w; cv.height = this.h;
     const g = cv.getContext('2d'), im = g.createImageData(this.w, this.h);
-    this.d.forEach((c, i) => { if (c) im.data.set([c[0], c[1], c[2], c[3] ?? 255], i * 4); });
+    this.d.forEach((c, i) => { if (c) { const v = vivid(c); im.data.set([v[0], v[1], v[2], c[3] ?? 255], i * 4); } });
     g.putImageData(im, 0, 0);
     return cv.toDataURL();
   }

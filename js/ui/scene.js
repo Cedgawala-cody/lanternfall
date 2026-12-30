@@ -14,7 +14,7 @@ import { createSign, plates } from './titles.js';
 import { createFx } from './fx.js';
 import { createPuppets } from './puppets.js';
 import { createSparks } from './sparks.js';
-import { rgb } from '../engine/art.js';
+import { rgb, css } from '../engine/art.js';
 import { info } from '../config/collect.js';
 import { BUFFS } from '../config/buffs.js';
 import { fmt, ratio } from '../core/bignum.js';
@@ -126,7 +126,7 @@ export function createScene(g, root) {
     root.classList.toggle('in-town', !!place && !raid); root.classList.toggle('in-house', place === 'house'); root.classList.toggle('raiding', !!raid);
     for (const k in layers) { layers[k].hidden = !!place && k !== 'sky'; if (!place) art.layer(layers[k], b, k); }
     if (place) art.placeLayer(layers.sky, place, place === 'house' ? { color: gu.color, emblem: gu.emblem } : raid ? { hue: (raid.tier * 47) % 360 } : {});
-    if (!place) { root.style.setProperty('--floor', b.ground[1]); root.parentElement?.style.setProperty('--under', b.ground[1]); if (stage) towers.forEach((t, i) => { t.style.backgroundImage = `url("${art.procedural('ledge', 'x', { wall: b.mid, top: b.ground[0], seed: i + b.index * 3 })}")`; }); }
+    if (!place) { root.style.setProperty('--floor', css(b.ground[1])); root.parentElement?.style.setProperty('--under', css(b.ground[1])); if (stage) towers.forEach((t, i) => { t.style.backgroundImage = `url("${art.procedural('ledge', 'x', { wall: b.mid, top: b.ground[0], seed: i + b.index * 3 })}")`; }); }
     if (stage && !place) paintStages();
     text(biomeName, raid ? raid.boss : place === 'house' ? gu.name : place ? g.s.town.city : b.cycle && !b.grown ? `${b.name} ${['', 'II', 'III', 'IV', 'V'][b.cycle] || '\u00d7' + (b.cycle + 1)}` : b.name);
     seen = place ? -1 : b.map; quit(moving); moving = 0;
