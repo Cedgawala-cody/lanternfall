@@ -23,15 +23,26 @@ function pay(g, id) {
   dialog(P.name, h('div.payment', {}, pick, body, note, h('p.small.dim', {}, `This costs real money. If you are under 18, ask a parent or guardian first.${p.help ? ` Something wrong? ${p.help}` : ''}`)), [{ label: 'Close' }]);
   if (can.length) show(can[0]); else body.replaceChildren(h('p', {}, 'This pack cannot be paid for right now.'));
 }
+/** Is there a store at all, and can it take money right now? */
+export const isOpen = (g) => !!till(g)?.pay.on && ways(till(g).pay).length > 0;
+const CHIP = { gems: 'gems', comets: 'comets', keys: 'keys', chimes: 'chimes', bridles: 'bridles' }, NAMES = { gems: 'Gems', comets: 'Comet Tickets', keys: 'Vault Keys', chimes: 'Bell Chimes', bridles: 'Golden Horseshoes' }, num = (n) => n.toLocaleString('en-US');
+/** How much more a pack gives for the same money than the smallest pack of its kind. */
+const extra = (id) => { const P = PACKS[id], one = (p) => p.has[0][2] / p.php, first = Object.values(PACKS).find((p) => p.part === P.part && p.has.length === 1 && p.pic === P.pic); return P.part === 'bundle' || P.has.length !== 1 || first === P ? 0 : Math.round((one(P) / one(first) - 1) * 100); };
+const holds = (P) => (P.has[0]?.[0] === 'pass' ? [['gems', PASS.gems], ['comets', PASS.comets]] : P.has.map(([, k, n]) => [k, n]));
 export default {
-  id: 'topup', label: 'Top up', icon: 'gems', when: (g) => !!till(g)?.pay.on && ways(till(g).pay).length > 0,
+  id: 'topup', label: 'Store', icon: 'chest', when: (g) => !!till(g),
   mount(root, g) {
     const view = page(root, g, { stamp: () => JSON.stringify([till(g)?.pay, till(g)?.mine, g.sim.plus, g.s.pass.left]), draw: () => {
-      const T = till(g); if (!T || !T.pay.on) return [h('p.dim', {}, 'The shop is closed right now.')]; const w = ways(T.pay);
-      const card = ([id, P]) => { const had = T.has(id), able = w.includes('gcash') || P.usd; return h(`article.pack${P.part === 'bundle' ? '.wide' : ''}`, {}, face(P, 52), h('div', {}, h('b', {}, P.name), P.has.length > 1 && P.part === 'bundle' && h('p.small', {}, '10,000 gems, 25 Comet Tickets, 15 Vault Keys, 15 Bell Chimes'), P.note && h('p.small.dim', {}, P.note)), h('button.btn.go', { type: 'button', disabled: had || !able, onclick: () => pay(g, id) }, had ? 'Yours' : able ? (w.includes('gcash') ? peso(P.php) : `$${P.usd}`) : 'GCash only')); };
-      return [h('div.headrow', {}, h('div', {}, h('h2', {}, 'Top up'), h('p.dim.small', {}, 'Real money. Everything in the game can also be reached without paying.'))),
-        g.s.pass.left > 0 && h('p.passnow', {}, icon('gems', 20), ` Lantern Pass: ${g.s.pass.left} day${g.s.pass.left > 1 ? 's' : ''} left. Each day you play brings ${PASS.gems.toLocaleString('en-US')} gems and ${PASS.comets} Comet Tickets.`),
-        ...Object.entries(PARTS).map(([k, name]) => h('section.sect', {}, h('h3', {}, name), h('div.packs', {}, Object.entries(PACKS).filter(([, P]) => P.part === k).map(card)))),
+      const T = till(g); if (!T) return [h('p.dim', {}, 'The store needs an internet connection.')]; const open = isOpen(g), w = ways(T.pay), usd = open && !w.includes('gcash');
+      const buy = (id) => { const P = PACKS[id], had = T.has(id), able = !usd || P.usd; return h('button.btn.go.price', { type: 'button', disabled: had || !open || !able, onclick: () => pay(g, id) }, had ? 'Yours' : !able ? 'GCash only' : usd ? `$${P.usd}` : peso(P.php)); };
+      const chips = (P) => h('div.packhas', {}, holds(P).map(([k, n]) => h('span', { title: NAMES[k] }, icon(CHIP[k], 20), num(n))), P.has[0]?.[0] === 'pass' && h('span.dim', {}, 'every day, 30 times'));
+      const wide = (id) => { const P = PACKS[id]; return h(`article.pack.wide.k-${id}`, {}, h('div.packpic', {}, face(P, 72)), h('div', {}, h('b.packname', {}, P.name), chips(P), h('p.small', {}, { starter: 'The best start for a new player. Once per player.', pass: 'A present on every day you play. Days you miss are not lost.', plus: 'Autopilot that thinks: it plans fights, spending and the right moment to ascend. Yours for good.' }[id])), buy(id)); };
+      const tall = ([id, P]) => { const more = extra(id); return h('article.pack.tall', {}, more > 0 && h('span.packmore', {}, `+${more}% more`), h('div.packpic', {}, P.has.map(([, k]) => icon(CHIP[k], P.has.length > 1 ? 42 : 58))), h('b.packname', {}, P.has.map(([, , n]) => num(n)).join(' + ')), h('span.small.dim', {}, P.has.map(([, k]) => NAMES[k]).join(' and ')), buy(id)); };
+      const part = (k) => Object.entries(PACKS).filter(([, P]) => P.part === k);
+      return [h('section.storehead', {}, h('div', {}, h('h2', {}, 'Store'), h('p', {}, open ? 'Everything arrives in your game by itself.' : 'Opening soon. You can already look around.'), h('p.small', {}, 'These cost real money. Everything needed to climb can also be earned by playing.')), h('div.storehave', {}, h('span', {}, icon('gems', 22), num(Math.floor(g.s.gems))), h('span', {}, icon('comets', 22), num(g.s.wish.comets)))),
+        g.s.pass.left > 0 && h('p.passnow', {}, icon('gems', 20), ` Lantern Pass: ${g.s.pass.left} day${g.s.pass.left > 1 ? 's' : ''} left.`),
+        h('section.sect', {}, h('h3', {}, PARTS.bundle), h('div.packs', {}, part('bundle').map(([id]) => wide(id)))),
+        ...['gems', 'tickets'].map((k) => h('section.sect', {}, h('h3', {}, PARTS[k]), h('div.packs', {}, part(k).map(tall)))),
         T.mine.length > 0 && h('section.sect', {}, h('h3', {}, 'Your orders'), h('div.orders', {}, T.mine.slice(0, 12).map((o) => h('div.order', { 'data-s': o.state }, h('span', {}, new Date(o.at).toLocaleDateString()), h('b', {}, PACKS[o.pack].name), h('span', {}, o.state === 'new' && o.how === 'kofi' ? `Waiting for payment, code ${o.code}` : STATE[o.state] + (o.state === 'no' && o.why ? `: ${o.why}` : ''))))))];
     } });
     return view;

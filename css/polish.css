@@ -1,0 +1,34 @@
+/* polish.css - the finish on top of everything: a colour for every section, cards with depth, buttons that answer. */
+body { --theme: #ff4f2e; } body[data-group=team] { --theme: #1fa0ea; } body[data-group=pull] { --theme: #ffb800; } body[data-group=world] { --theme: #43c12f; } body[data-group=trade] { --theme: #9a4bff; } body[data-group=style] { --theme: #ff3f8e; } body[data-group=more] { --theme: #12c7a0; }
+
+/* The page: a soft light in the colour of its section */
+.page { background: radial-gradient(120% 340px at 50% -60px, color-mix(in srgb, var(--theme) 34%, transparent), transparent 75%), linear-gradient(#2d2b80, #211f63); box-shadow: inset 0 3px 0 var(--theme); }
+.page:not([hidden]) { animation: pagein .18s ease-out; } @keyframes pagein { from { opacity: .35; translate: 0 8px; } }
+.subtab[aria-selected=true] { color: #fff; background: color-mix(in srgb, var(--theme) 62%, var(--ink)); box-shadow: inset 0 3px 0 color-mix(in srgb, var(--theme), #fff 35%); } .subtab[aria-selected=true] img { display: block; }
+.subnav button[aria-selected=true] { color: #fff; box-shadow: inset 0 -3px 0 var(--theme); }
+
+/* Headings carry a small mark in the section's colour */
+.page .sect > :is(h2, h3):first-child, .page .sect > .headrow:first-child :is(h2, h3) { position: relative; padding-left: 14px; } .page .sect > :is(h2, h3):first-child::before, .page .sect > .headrow:first-child :is(h2, h3)::before { content: ''; position: absolute; left: 0; top: .16em; bottom: .16em; width: 5px; background: var(--theme); }
+
+/* Buttons: light from above, and they go down when pressed */
+.btn:not(.quiet, .storebtn, .tab) { background-image: linear-gradient(#ffffff26, #ffffff00 55%); } .btn:not(:disabled) { transition: translate .08s, filter .12s; } .btn:hover:not(:disabled) { translate: 0 -1px; filter: brightness(1.08); } .btn:active:not(:disabled) { translate: 0 2px; filter: brightness(.95); }
+.btn.storebtn, .btn.storebtn:hover:not(:disabled) { background: linear-gradient(#ffe27a, #ffae1f); color: #2a1600; } .btn.price:disabled { opacity: 1; background: #0006; color: #fff; filter: none; }
+#tabs .tab img { transition: translate .12s; } #tabs .tab:hover img, #tabs .tab[aria-current=true] img { translate: 0 -2px; } #tabs .tab[aria-current=true] { box-shadow: inset 0 4px 0 #ffffffb3; }
+:is(.btn, .tab, .subtab, .subnav button, .menuitem):focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+/* Bars with a shine */
+.bar > i, .bar > span:first-child, .oddsbar i, .road i { background-image: linear-gradient(#ffffff59, #ffffff00 50%); }
+
+/* Cards that lie on the page */
+.page :is(.offer, .classcard, .lgrow, .fmrow, .bigcard, .duelcard, .good) { box-shadow: inset 0 0 0 2px #ffffff14, 0 3px 0 #0003; } .page :is(.offer, .good, .duelcard):hover { filter: brightness(1.08); }
+.page .classcard { box-shadow: inset 0 3px 0 var(--c), 0 3px 0 #0003; }
+dialog { background: linear-gradient(#34329a, #232168); } dialog::backdrop { background: #0a0a22b8; } .menubox { background: linear-gradient(#34329a, #232168); }
+
+/* First page: the next boss, then the hero in big numbers */
+.arenapage { display: grid; gap: 18px; } .arenapage > .cols { grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px 24px; } .arenapage .sect { margin: 0; } .arenapage .cols > div > .sect + .sect { margin-top: 18px; }
+.nextboss { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 18px; align-items: center; padding: 14px 18px; background: radial-gradient(circle at 78px 50%, color-mix(in srgb, var(--c) 75%, #fff 10%), transparent 170px), linear-gradient(100deg, color-mix(in srgb, var(--c) 55%, #1a1650), #1d1b57); box-shadow: inset 0 0 0 2px #ffffff24; } .bosspicbox { height: 112px; display: grid; place-items: center; } .bosspicbox img { max-width: 128px; max-height: 112px; image-rendering: pixelated; filter: drop-shadow(0 4px 0 #0005); animation: bossbob 2.4s ease-in-out infinite; } @keyframes bossbob { 50% { translate: 0 -4px; } }
+.nextboss h2 { font-size: 34px; line-height: 1; margin: 2px 0 6px; } .nextboss p { color: #efeaff; } .bossat { font-weight: 700; color: var(--gold); } .road { height: 8px; background: #0007; margin-top: 10px; } .road i { display: block; height: 100%; background-color: var(--gold); transition: width .3s; }
+.statbig { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; } .statbig > div { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: linear-gradient(120deg, color-mix(in srgb, var(--c) 52%, #1d1b57), #1d1b57); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--c) 60%, transparent); } .statbig img { image-rendering: pixelated; } .statbig span { display: block; font-size: 13px; color: #efeaff; } .statbig img { width: 28px !important; flex: none; } .statbig b { font: 400 22px/1 var(--display); color: #fff; }
+.statgrid { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 6px; } .statgrid > div { padding: 7px 10px; background: #14143a80; } .statgrid dt { font-size: 13px; color: var(--dim); } .statgrid dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.arenapage .log { max-height: 210px; overflow-y: auto; }
+@container (max-width: 560px) { .nextboss { grid-template-columns: 84px minmax(0, 1fr); gap: 12px; padding: 12px; } .bosspicbox { height: 84px; } .bosspicbox img { max-width: 84px; max-height: 84px; } .nextboss h2 { font-size: 26px; } .statbig { grid-template-columns: repeat(3, minmax(0, 1fr)); } .statbig > div { padding: 8px; gap: 6px; } .statbig img { width: 22px !important; } .statbig b { font-size: 20px; } .statgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

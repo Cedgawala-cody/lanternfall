@@ -82,6 +82,7 @@ export class Renderer {
     this.pause = h('button.btn.slim', { type: 'button', onclick: () => { const { s } = this.g; s.paused = !s.paused; this.g.changed(true); this.frame(performance.now(), true); } }, 'Pause');
     this.music = h('button.btn.slim', { type: 'button', title: 'Background music', onclick: () => { const o = this.g.s.settings; o.music = !o.music; this.g.music.sync(); this.g.changed(); this.frame(performance.now(), true); } }, 'Music');
     this.pilot = h('button.btn.slim', { type: 'button', title: 'Autopilot looks after everything while it is on', onclick: () => { const a = this.g.s.auto; a.on = !a.on; this.g.changed(); this.g.toast(a.on ? 'Autopilot is on. Sit back.' : 'Autopilot is off. You are in charge.'); this.frame(performance.now(), true); } }, 'Autopilot');
+    this.store = h('button.btn.slim.storebtn', { type: 'button', hidden: true, title: 'Everything that can be bought', 'aria-label': 'Store', onclick: () => { if (this.current === 'topup' && !this.focused) this.focus(true); else { this.focus(false); this.open('topup'); } } }, icon('chest', 22), h('span', {}, 'Store'));
     /* Everything that is not needed every day lives behind one button. */
     const item = (pic, label, run, cls = '', tag = 'button') => h(`${tag}.menuitem${cls}`, tag === 'a' ? { href: run, target: '_blank', onclick: () => this.menu(false) } : { type: 'button', onclick: () => { run(); this.menu(false); } }, icon(pic, 26), h('span', {}, label));
     const go = (id) => () => this.open(id), sound = (el, pic) => { el.className = 'menuitem'; const words = h('span', {}, el.textContent); el.replaceChildren(icon(pic, 26), words); el.words = words; return el; };
@@ -90,7 +91,7 @@ export class Renderer {
     this.menuBox = h('div.menubox', { hidden: true }, sound(this.pause, 'moon'), sound(this.music, 'note'), (this.popItem = item('window', 'Pop out', () => this.g.taskbar.popOut(), '.desk')), item('moon', matchMedia('(pointer: coarse)').matches ? 'Black screen' : 'Black screen (B)', () => this.g.black.on()), item('strip', 'Taskbar mode', () => this.g.taskbar.setMini(true), '.desk'),
       item('hat', 'Wardrobe', go('wardrobe')), item('crown', 'Titles', go('titles')), item('camera', 'Photo', go('photo')), item('auto', 'Autopilot chores', go('autopilot')), item('gear', 'Settings', go('settings')), item('gift', 'Codes', () => openCodes(this.g)), item('scroll', 'Wiki', 'wiki.html', '', 'a'), this.saveEl);
     this.addMenu = (...x) => this.saveEl.before(item(...x));
-    document.getElementById('topbar').append(h('h1.brand', {}, 'Lanternfall'), purse, h('div.topright', {}, this.pilot, h('div.menuwrap', {}, this.menuBtn, this.menuBox)));
+    document.getElementById('topbar').append(h('h1.brand', {}, 'Lanternfall'), purse, h('div.topright', {}, this.store, this.pilot, h('div.menuwrap', {}, this.menuBtn, this.menuBox)));
     document.addEventListener('pointerdown', (e) => { if (!this.menuBox.hidden && !e.target.closest('.menuwrap')) this.menu(false); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !this.menuBox.hidden) { this.menu(false); this.menuBtn.focus(); } });
   }
@@ -130,7 +131,7 @@ export class Renderer {
   open(id, keep = false, part = null) {
     if (id === 'war') { this.open('guild'); this.tabs.guild.view.show?.('war'); return; }
     this.current = id;
-    const t = this.tabs[id], G = this.groups[t.group]; G.last = id;
+    const t = this.tabs[id], G = this.groups[t.group]; G.last = id; document.body.dataset.group = t.group;
     for (const [k, x] of Object.entries(this.tabs)) { attr(x.btn, 'aria-selected', k === id); show(x.page, k === id); show(x.btn, x.group === t.group && (!x.def.when || x.def.when(this.g))); }
     for (const [k, x] of Object.entries(this.groups)) attr(x.btn, 'aria-current', !this.focused && k === t.group);
     t.view ??= t.def.mount(t.page, this.g);          // built once, on first visit

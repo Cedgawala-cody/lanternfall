@@ -217,7 +217,7 @@ function connectFeedback(g) {
   /* The Lantern Pass pays once on every day it is played, so no day is lost. */
   const pass = () => { const p = g.s.pass, d = dayOf(); if (g.stopped || p.left < 1 || p.day >= d) return; p.day = d; p.left--; g.s.gems += PASS.gems; g.s.wish.comets += PASS.comets; g.toast(`Lantern Pass: +${PASS.gems.toLocaleString('en-US')} gems, ${PASS.comets} Comet Tickets. ${p.left} days left`, { color: 'var(--gold)', ms: 7000, pic: 'gems' }); g.changed(true); };
   setInterval(pass, 5000);
-  g.bus.on('till', () => { const R = g.renderer; if (R?.tabs?.topup) R.tabs.topup.btn.hidden = R.tabs[R.current].group !== 'trade' || !R.tabs.topup.def.when(g); });
+  g.bus.on('till', () => { const R = g.renderer; if (R?.store) R.store.hidden = !R.tabs.topup.def.when(g); if (R?.tabs?.topup) R.tabs.topup.btn.hidden = R.tabs[R.current].group !== 'trade' || !R.tabs.topup.def.when(g); });
   g.bus.on('plus', () => { g.chimes.play('legendary'); g.toast('Autopilot+ is yours! See what it is thinking under Menu, Autopilot chores.', { color: 'var(--gold)', ms: 9000, pic: 'auto' }); });
   g.bus.on('kill', () => g.save.touch());
   g.bus.on('level', () => g.chimes.play('level'));

@@ -1,5 +1,6 @@
 /* arena.js - floor controls, hero numbers and the combat log. */
-import { h, text, show, disable, keyed } from '../dom.js';
+import { h, icon, text, show, disable, keyed } from '../dom.js';
+import { art } from '../../engine/art.js';
 import { fmt, pct, duration } from '../../core/bignum.js';
 import { ELEMENTS, AFFIXES, HERO } from '../../config/balance.js';
 import { biomeOf } from '../../engine/sim.js';
@@ -19,22 +20,25 @@ export default {
     const auto = h('input', { type: 'checkbox', checked: g.s.autoAdvance, onchange: () => { g.s.autoAdvance = auto.checked; if (!auto.checked) g.s.retry = null; g.changed(); } });
     const retry = h('button.btn.go.wide', { type: 'button', onclick: () => { g.sim.retryNow(); g.changed(); } }, 'Try again now');
 
-    const rows = {}, stats = h('dl.kv');
-    const add = (k, label) => { rows[k] = h('dd'); stats.append(h('dt', {}, label), rows[k]); };
-    add('atk', 'Attack'); add('hp', 'Life'); add('def', 'Defense'); add('aspd', 'Attacks per second'); add('crit', 'Crit chance'); add('critDmg', 'Crit damage'); add('regen', 'Life per second');
+    const rows = {}, stats = h('dl.statgrid'), main = h('div.statbig');
+    const add = (k, label) => { rows[k] = h('dd'); stats.append(h('div', {}, h('dt', {}, label), rows[k])); };
+    for (const [k, label, pic, c] of [['atk', 'Attack', 'sword', '#ff9a3c'], ['hp', 'Life', 'heart', '#ff4f7d'], ['def', 'Defense', 'shirt', '#3fb6ff']]) { rows[k] = h('b'); main.append(h('div', { style: { '--c': c } }, icon(pic, 34), h('div', {}, h('span', {}, label), rows[k]))); }
+    add('aspd', 'Attacks per second'); add('crit', 'Crit chance'); add('critDmg', 'Crit damage'); add('regen', 'Life per second');
     for (const k of KEYED) add(k, AFFIXES[k].name);
 
-    const totals = {}, life = h('dl.kv');
-    for (const [k, label] of [['best', 'Deepest floor'], ['kills', 'Enemies defeated'], ['hit', 'Biggest hit'], ['grade', 'Best gear grade found'], ['time', 'Time fighting']]) { totals[k] = h('dd'); life.append(h('dt', {}, label), totals[k]); }
+    const totals = {}, life = h('dl.statgrid.plain');
+    for (const [k, label] of [['best', 'Deepest floor'], ['kills', 'Enemies defeated'], ['hit', 'Biggest hit'], ['grade', 'Best gear grade found'], ['time', 'Time fighting']]) { totals[k] = h('dd'); life.append(h('div', {}, h('dt', {}, label), totals[k])); }
     const log = h('ol.log'), empty = h('p.dim', {}, 'Notable finds, bosses and defeats will be listed here.');
 
-    root.append(h('div.cols.c3', {},
-      h('div', {},
-        h('section.sect', {}, h('h2', {}, 'Where to fight'), status, foe, ahead,
+    const bossPic = h('img', { alt: '' }), bossName = h('h2'), bossAt = h('span.bossat'), road = h('i'); let drawn = 0;
+    root.append(h('div.arenapage', {},
+      h('section.nextboss', {}, h('div.bosspicbox', {}, bossPic), h('div', {}, bossAt, bossName, ahead, h('div.road', {}, road))),
+      h('div.cols', {},
+        h('section.sect', {}, h('h2', {}, 'Your hero'), main, stats),
+        h('div', {}, h('section.sect', {}, h('h2', {}, 'Where to fight'), status, foe,
           h('div.stepper', {}, back10, back, fwd, deepest), retry,
           h('label.check', {}, auto, h('span', {}, 'Keep pushing deeper', h('br'), h('span.dim.small', {}, 'After a defeat, farm one floor up and retry automatically.')))),
-        h('section.sect', {}, h('h2', {}, 'So far'), life)),
-      h('section.sect', {}, h('h2', {}, 'Hero'), stats),
+        h('section.sect', {}, h('h2', {}, 'So far'), life))),
       h('section.sect', {}, h('h2', {}, 'Log'), empty, log)));
 
     let top = null;
@@ -48,7 +52,8 @@ export default {
         const m = e ? elementMult(st.weaponEl, e.el) : 1;
         text(foe, e ? `${e.name}, ${ELEMENTS[e.el].name}. ${m > 1 ? 'Your weapon is strong against it.' : m < 1 ? 'Your weapon is weak against it.' : 'No elemental advantage.'}` : `Mostly ${el.name} enemies here.`);
         const nf = nextBossFloor(s.floor), nb = bossFor(nf);
-        text(ahead, `Floor ${nf}: ${nb.name}${nb.traits.length ? `. ${nb.traits.map((t) => `${TRAITS[t].name}: ${TRAITS[t].text}`).join('. ')}` : ''}.`);
+        if (drawn !== nf) { drawn = nf; art.applyEnemy(bossPic, { ...nb, boss: true }); text(bossName, nb.name); text(bossAt, `Next boss, floor ${nf}`); bossPic.closest('.nextboss').style.setProperty('--c', nb.color || '#9a4bff'); text(ahead, nb.traits.map((t) => `${TRAITS[t].name}: ${TRAITS[t].text}`).join('. ') || 'No special tricks.'); }
+        road.style.width = `${Math.max(4, Math.min(100, (5 - (nf - s.floor)) / 5 * 100))}%`;
         show(back10, s.floor > 10); show(back, s.floor > 1); show(fwd, s.floor < s.runBest); show(deepest, s.floor < s.runBest);
         show(retry, r && s.autoAdvance);
         text(rows.atk, fmt(st.atk)); text(rows.hp, fmt(st.hp)); text(rows.def, fmt(st.def));
