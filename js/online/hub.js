@@ -4,7 +4,7 @@ import { fmt } from '../core/bignum.js';
 import { cleanItem } from '../core/state.js';
 import { OWNERS } from '../config/online.js';
 import { okCrest } from '../config/crest.js';
-import { itemName, gradeScore } from '../engine/items.js';
+import { itemName, gradeScore, plausible } from '../engine/items.js';
 import { LOOT, rarity } from '../config/balance.js';
 import { JOBS } from '../features/craft.js';
 import * as L from '../features/league.js';
@@ -12,30 +12,31 @@ import * as Give from '../features/give.js';
 import * as Home from '../features/home.js';
 import { cleanName } from './board.js';
 import { cleanText } from './talk.js';
+import { SCORE, SEAT, TOP_PRICE, most } from '../config/fair.js';
 
 const num = (v, max = 1e15) => (Number.isFinite(v) ? Math.max(0, Math.min(max, v)) : 0), parse = (t) => { try { return JSON.parse(t); } catch { return null; } };
 export const MATS = { ...Object.fromEntries(Object.entries(JOBS).map(([k, v]) => [k, v.mat])), pantry: 'Fresh crops' }, MARKET = { mine: 8, fee: 0.05 }, CLAN = { max: 30, price: 500, chat: 50 };
 const matOf = (s, k) => (k === 'pantry' ? s.farm.pantry : s.craft.mat[k] || 0), addMat = (s, k, n) => { if (k === 'pantry') s.farm.pantry += n; else s.craft.mat[k] += n; };
 export function createHub(g, link, live) {
   const uid = link.me.uid, s_ = () => g.s, now = () => live.time(), me = () => link.talk.named() || 'Traveller', up = () => link.talk.online, seen = {}, sent = {}; let stopClan = null, clanId = null, homeSent = '', homeAt = 0, listAt = 0, markAt = 0;
-  const need = () => { if (!up()) throw new Error('No connection right now. Try again in a moment.'); if (!link.talk.named()) throw new Error('Choose a name first, under Battle, Rankings.'); };
+  const need = () => { if (link.banned) throw new Error('Online play is closed for this account.'); if (!up()) throw new Error('No connection right now. Try again in a moment.'); if (!link.talk.named()) throw new Error('Choose a name first, under Battle, Rankings.'); };
   const hub = {
     uid, clan: null, talkOfClan: [], likes: [], now, get online() { return up(); },
 
     /* ---------- Boards ---------- */
     async top(id) { if (seen[id] && Date.now() - seen[id].at < 25e3) return seen[id].list; const list = (await live.list(`scores/${id}`, 'v', 50 + OWNERS.length)).filter((x) => !OWNERS.includes(x.key)).slice(0, 50).map((x) => ({ uid: String(x.key), name: cleanName(x.n) || 'Traveller', v: num(x.v), w: cleanText(x.w || '', 24) })); seen[id] = { at: Date.now(), list }; return list; },
-    async sendBoards() { const s = s_(); if (link.owner || !up() || !link.talk.named()) return; for (const [id, [v, w]] of Object.entries(s.league.best)) { if (!v || s.league.owed.includes(id) || sent[id] === v) continue; const was = sent[id]; sent[id] = v; try { await live.patch({ [`scores/${id}/${uid}`]: { n: me(), v, ...(w ? { w: cleanText(w, 24) } : {}), at: live.now() } }); delete seen[id]; } catch (e) { sent[id] = was; console.warn('Score not sent', e); } } },
+    async sendBoards() { const s = s_(); if (link.owner || link.banned || !up() || !link.talk.named()) return; for (const [id, [full, w]] of Object.entries(s.league.best)) { if (!full || s.league.owed.includes(id) || sent[id] === full) continue; const was = sent[id], lim = SCORE[id.split('-')[0]]; sent[id] = full; try { let v = full; if (lim) { const x = await live.get(`scores/${id}/${uid}`); v = Math.min(full, Math.floor(most(lim, x && { v: num(x.v), at: num(x.at) }, now()))); if (x && v <= x.v) { sent[id] = was; continue; } if (v < full) sent[id] = was; } await live.patch({ [`scores/${id}/${uid}`]: { n: me(), v, ...(w ? { w: cleanText(w, 24) } : {}), at: live.now() } }); delete seen[id]; } catch (e) { sent[id] = was; console.warn('Score not sent', e); } } },
     async prizes() { const s = s_(); if (!up()) return; for (const id of [...s.league.owed]) { try { const list = link.owner ? [] : await hub.top(id), r = L.prize(s, id, list.findIndex((x) => x.uid === uid) + 1); g.changed(true); g.toast(`${r.place ? `Place ${r.place}` : 'Taking part'}, ${r.what}: +${r.gems} gems${r.comets ? `, ${r.comets} Comet Tickets` : ''}`, { color: 'var(--gold)', ms: 10000 }); g.chimes.play('legendary'); } catch (e) { console.warn('Prize later', e); return; } } },
 
     /* ---------- Market ---------- */
     read(x) { const o = { key: String(x.key), uid: String(x.u), name: cleanName(x.n) || 'Traveller', price: Math.floor(num(x.g, 1e9)), at: num(x.at), sold: x.s ? { uid: String(x.s.u), name: cleanName(x.s.n) || 'Traveller', at: num(x.s.at) } : null, kind: x.k }, d = parse(x.i); if (!d || o.price < 1) return null;
       if (x.k === 'mat') { const n = Math.floor(num(d.n, 1e6)); return Object.hasOwn(MATS, String(d.m)) && n > 0 ? { ...o, mat: d.m, n, title: `${fmt(n)} ${MATS[d.m]}`, score: 0 } : null; }
-      if (x.k !== 'gear') return null; try { const it = cleanItem({ ...d, id: 1, lock: false }); if (!it || it.affixes.length > 12 || it.ilvl > 1e8 || it.rar > 200) return null; return { ...o, item: it, title: itemName(it), color: rarity(it.rar).color, score: gradeScore(it) }; } catch { return null; } },
+      if (x.k !== 'gear') return null; try { const it = cleanItem({ ...d, id: 1, lock: false }); if (!it || it.affixes.length > 12 || it.ilvl > 1e8 || it.rar > 200 || !plausible(it)) return null; return { ...o, item: it, title: itemName(it), color: rarity(it.rar).color, score: gradeScore(it) }; } catch { return null; } },
     async market() { return (await live.list('market', 'at', 150)).map(hub.read).filter((x) => x && !x.sold); },
     async mine() { return (await live.list('market', 'u', 40, uid)).map(hub.read).filter(Boolean); },
     canUse: (o) => !o.item || o.item.ilvl <= s_().bestFloor * 1.5 + 15,
     async sell(what, price) {
-      need(); const s = s_(); price = Math.floor(num(price, 1e9)); if (price < 1) throw new Error('Set a price in gems.'); if ((await hub.mine()).filter((x) => !x.sold).length >= MARKET.mine) throw new Error(`You can have ${MARKET.mine} offers at a time.`);
+      need(); const s = s_(); price = Math.floor(num(price, TOP_PRICE)); if (price < 1) throw new Error('Set a price in gems.'); if ((await hub.mine()).filter((x) => !x.sold).length >= MARKET.mine) throw new Error(`You can have ${MARKET.mine} offers at a time.`);
       let k, i, back; if (what.item) { const it = s.inventory.find((x) => x.id === what.item); if (!it) throw new Error('That item is not in your bag any more.'); s.inventory = s.inventory.filter((x) => x !== it); g.sim.dirty.inventory = true; k = 'gear'; i = JSON.stringify({ ...it, lock: false }); back = () => s.inventory.push(it); } else { const n = Math.floor(num(what.n, 1e6)); if (n < 1 || matOf(s, what.mat) < n) throw new Error(`You do not have that many ${MATS[what.mat]}.`); addMat(s, what.mat, -n); k = 'mat'; i = JSON.stringify({ m: what.mat, n }); back = () => addMat(s, what.mat, n); }
       try { await live.patch({ [`market/${live.key('market')}`]: { u: uid, n: me(), k, i, g: price, at: live.now() } }); } catch (e) { back(); throw new Error('The offer was not accepted. You keep it.', { cause: e }); } g.changed(true); g.bus.emit('gear');
     },
@@ -80,7 +81,7 @@ export function createHub(g, link, live) {
       stopClan = () => { a?.(); b?.(); d?.(); };
     },
     /** Points earned together: the season points of every member count for the week. */
-    async clanPoints() { const c = hub.clan; if (!c || !up() || !hub.owe) return; const mine = c.seats.find((x) => x.uid === uid), n = Math.floor(hub.owe); if (n < 1) return; hub.owe -= n; try { await live.patch({ [`clans/${c.id}/seats/${uid}`]: { n: me(), at: live.now(), w: L.weekOf(now()), v: Math.min(1e9, Math.round(mine.week + n)), t: Math.min(1e12, Math.round(mine.total + n)) } }); await live.patch({ [`clanlist/${c.id}`]: hub.listLine(c, { v: Math.round(c.week + n), t: Math.round(c.total + n) }) }); } catch (e) { hub.owe += n; console.warn('Clan points later', e); } },
+    async clanPoints() { const c = hub.clan; if (!c || !up() || !hub.owe) return; const mine = c.seats.find((x) => x.uid === uid), n = Math.floor(Math.min(hub.owe, SEAT.more - 10 + Math.max(0, now() - mine.at) / 1000 * SEAT.perSecond * 0.95)); if (n < 1) return; hub.owe -= n; try { await live.patch({ [`clans/${c.id}/seats/${uid}`]: { n: me(), at: live.now(), w: L.weekOf(now()), v: Math.min(1e9, Math.round(mine.week + n)), t: Math.min(1e12, Math.round(mine.total + n)) } }); await live.patch({ [`clanlist/${c.id}`]: hub.listLine(c, { v: Math.round(c.week + n), t: Math.round(c.total + n) }) }); } catch (e) { hub.owe += n; console.warn('Clan points later', e); } },
     owe: 0, line: '',
 
     /* ---------- Visits ---------- */

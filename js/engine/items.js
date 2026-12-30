@@ -43,6 +43,8 @@ export function makeItem(id, { floor, rar, slot, rng = Math.random }) {
   };
 }
 
+/** Could this item have been found in the game? Better rolls than the best possible (a masterwork from the shops is a quarter better) give it away. */
+export function plausible(it) { return it.q <= 1.151 && it.affixes.length <= rarity(it.rar).affixes && new Set(it.affixes.map((a) => a.k)).size === it.affixes.length && it.affixes.every((a) => a.v <= AFFIXES[a.k].base * affixStrength(it.rar) * 1.3 * 1.25 + 0.2); }
 /** Names come from the first two affixes: "Savage Angel Wings of the Hawk". */
 export function itemName(it) {
   const base = gearNoun(it, SLOTS[it.slot].bases[it.base]);

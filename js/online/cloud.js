@@ -3,7 +3,9 @@
    Each online save has a number. A device may only write on top of the number it last saw, so two devices
    can never quietly overwrite each other. */
 import { ONLINE, OWNERS } from '../config/online.js';
-import { unpack, toBase64, fromBase64, KEY } from '../core/storage.js';
+import { unpack, toBase64, fromBase64, KEY, useSeal } from '../core/storage.js';
+import { trustTime } from '../core/clock.js';
+import { setupGuard } from './guard.js';
 import { duration } from '../core/bignum.js';
 import { h, icon } from '../ui/dom.js';
 import { dialog } from '../ui/overlay.js';
@@ -47,12 +49,17 @@ const choose = (cloud, here, title = 'Which game do you want to keep?') => new P
 /** Before the game loads: sign in, and put the right save in place. Returns the live link, or null when offline-only. */
 export async function enter(save) {
   if (!ONLINE || window.LanternApp) return null;
-  let api; try { api = (await import('./firebase.js')).connect(ONLINE); } catch (e) { console.error(e); return { off: 'Could not reach the sign-in service' }; }
+  if (window.top !== window.self) { document.body.replaceChildren(h('p.boot', {}, 'Open Lanternfall in its own tab: ', h('a', { href: location.href, target: '_blank' }, 'open'))); await new Promise(() => {}); }      // never inside somebody else's page
+  const time = trustTime(); let api; try { api = (await import('./firebase.js')).connect(ONLINE); } catch (e) { console.error(e); return { off: 'Could not reach the sign-in service' }; }
   const me = await door(api), m = meta(), link = { me, api, owner: OWNERS.includes(me.uid), rev: 0, sent: 0, state: 'saved' };
+  await time; useSeal(me.uid);
   if (m.uid && m.uid !== me.uid) { await save.setAside(ASIDE); keep({}); }               // someone else played here
   const mine = m.uid === me.uid ? m : {}, here = await save.peek();
   let cloud = null; try { cloud = await api.read(me.uid); } catch (e) { console.error(e); if (!mine.uid) { await new Promise((done) => dialog('No connection', h('p', {}, 'Your online save could not be reached. Check your internet and try again.'), [{ label: 'Try again', kind: 'go', run: done }], { locked: true })); location.reload(); await new Promise(() => {}); } link.rev = mine.rev; link.state = 'offline'; return link; }
   link.rev = cloud?.rev || 0;
+  /* A save on this device that was changed by hand is put aside, and the online one is used. Saves from before the seal count until the end of January 2027. */
+  const edited = here && !here.sealOk && (here.sealed || mine.sealed || Date.now() > Date.UTC(2027, 1, 1) || !mine.uid);
+  if (edited && cloud?.text) { link.tampered = !!(here.sealed || mine.sealed); await save.setAside(ASIDE); await save.adopt(await grow(cloud.text)); keep({ uid: me.uid, rev: link.rev }); return link; }
   if (cloud?.text) {
     const text = await grow(cloud.text); let up = null; try { up = unpack(text); } catch (e) { console.error(e); }
     if (up && cloud.rev !== mine.rev) {                                                  // it changed since this device last looked
@@ -60,14 +67,14 @@ export async function enter(save) {
       if (take === 'cloud') { if (here && !fresh) await save.setAside(ASIDE); await save.adopt(text); }
     } else if (up && !here) await save.adopt(text);
   } else if (cloud && cloud.rev !== mine.rev) await save.adopt(null);                    // started over on another device
-  keep({ uid: me.uid, rev: link.rev }); return link;
+  keep({ uid: me.uid, rev: link.rev, ...(here?.sealOk ? { sealed: 1 } : {}) }); return link;
 }
 
 /** While the game runs: send it up now and then. */
 export function follow(g, link) {
   g.cloud = link; if (!link || !link.api) return;
   link.board = createBoard(g, link); link.post = createPost(g, link); link.sentRev = () => seen;
-  let busy = null, seen = -1;
+  setupGuard(g, link); let busy = null, seen = -1;
   const lost = async () => {                                                              // the same game went on somewhere else
     if (link.asking) return; link.asking = true; g.save.save(true); const cloud = await link.api.read(link.me.uid), text = cloud?.text ? await grow(cloud.text) : null, here = await g.save.peek();
     const take = text ? await choose(unpack(text), here, 'You also played on another device') : 'here';
@@ -78,7 +85,7 @@ export function follow(g, link) {
   link.push = (force = false) => busy ??= (async () => {
     if (g.stopped || link.asking || (!force && g.save.rev === seen)) return link.state === 'saved';
     const rev = g.save.rev; link.state = 'sending';
-    try { const st = g.s; await link.api.write(link.me.uid, link.rev, { text: await shrink(g.save.packed()), floor: st.bestFloor, level: st.level }); link.rev++; keep({ uid: link.me.uid, rev: link.rev }); seen = rev; link.sent = Date.now(); link.state = 'saved'; link.board.send(); return true; }
+    try { const st = g.s; await link.api.write(link.me.uid, link.rev, { text: await shrink(g.save.packed()), floor: st.bestFloor, level: st.level }); link.rev++; g.save.save(true); keep({ uid: link.me.uid, rev: link.rev, sealed: 1 }); seen = rev; link.sent = Date.now(); link.state = 'saved'; link.board.send(); return true; }
     catch (e) { if (e.conflict) { link.state = 'conflict'; lost(); } else { console.error(e); link.state = 'offline'; } return false; }
   })().finally(() => { busy = null; });
   setInterval(() => link.push(), EVERY); setInterval(() => { if (!g.stopped) link.board.send(); }, 30e3);

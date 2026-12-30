@@ -19,17 +19,26 @@ service cloud.firestore {
       allow create, update: if request.auth != null && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['text', 'floor', 'level', 'rev', 'at'])
         && request.resource.data.text is string && request.resource.data.text.size() < 700000
+        && request.resource.data.at == request.time
         && request.resource.data.rev == (resource == null ? 1 : resource.data.rev + 1);
+    }
+    match /bans/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == 'YOUR-PLAYER-ID';
     }
     match /board/{uid} {
       function num(k) { return request.resource.data[k] is number && request.resource.data[k] >= 0 && request.resource.data[k] <= 1000000000; }
+      function mins() { return (request.time.toMillis() - resource.data.at.toMillis()) / 60000.0; }
+      // the first line ever, or what was there plus what an honest game can add in the time since (js/config/fair.js)
+      function pace(k, first, each, more) { return num(k) && (request.resource.data[k] <= first || (resource != null && request.resource.data[k] <= resource.data[k] + mins() * each + more)); }
       allow read: if request.auth != null;
-      allow delete: if request.auth != null && request.auth.uid == uid;
+      allow delete: if request.auth != null && (request.auth.uid == uid || request.auth.uid == 'YOUR-PLAYER-ID');
       allow create, update: if request.auth != null && request.auth.uid == uid
+        && !exists(/databases/$(database)/documents/bans/$(uid))
         && request.resource.data.keys().hasOnly(['name', 'floor', 'level', 'power', 'tower', 'climbs', 'found', 'look', 'at'])
         && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 20
         && request.resource.data.look is string && request.resource.data.look.size() <= 4000
-        && num('floor') && num('level') && num('power') && num('tower') && num('climbs') && num('found')
+        && pace('floor', 300, 12, 10) && pace('level', 300, 30, 20) && pace('power', 30, 0.3, 0.5)
+        && pace('tower', 200, 12, 10) && pace('climbs', 50, 3, 5) && pace('found', 1000, 60, 30)
         && request.resource.data.at == request.time
         && (resource == null || request.time > resource.data.at + duration.value(60, 's'));
     }
@@ -56,7 +65,7 @@ service cloud.firestore {
         "at"
       ],
       "$id": {
-        ".write": "auth != null && (newData.exists() ? (!data.exists() && newData.child('uid').val() === auth.uid && (auth.uid === 'YOUR-PLAYER-ID' || (!root.child('muted').child(auth.uid).exists() && newData.parent().parent().child('talk').child(auth.uid).val() === now))) : (auth.uid === 'YOUR-PLAYER-ID' || data.child('uid').val() === auth.uid || data.child('at').val() < now - 86400000))",
+        ".write": "(auth != null && (newData.exists() ? (!data.exists() && newData.child('uid').val() === auth.uid && (auth.uid === 'YOUR-PLAYER-ID' || (!root.child('muted').child(auth.uid).exists() && newData.parent().parent().child('talk').child(auth.uid).val() === now))) : (auth.uid === 'YOUR-PLAYER-ID' || data.child('uid').val() === auth.uid || data.child('at').val() < now - 86400000))) && (!newData.exists() || !root.child('banned').child(auth.uid).exists())",
         ".validate": "newData.hasChildren(['uid', 'name', 'text', 'look', 'at'])",
         "uid": {
           ".validate": "newData.val() === auth.uid"
@@ -93,7 +102,7 @@ service cloud.firestore {
     "here": {
       ".read": "auth != null",
       "$uid": {
-        ".write": "auth != null && auth.uid === $uid",
+        ".write": "((auth != null && auth.uid === $uid) && (!newData.exists() || !root.child('banned').child(auth.uid).exists())) || (auth != null && auth.uid === 'YOUR-PLAYER-ID' && !newData.exists())",
         ".validate": "newData.hasChildren(['name', 'look', 'level', 'floor', 'at'])",
         "at": {
           ".validate": "newData.val() === now"
@@ -156,14 +165,14 @@ service cloud.firestore {
     "squads": {
       "$sid": {
         ".read": "auth != null && (data.child('seats').child('0').child('u').val() === auth.uid || data.child('seats').child('1').child('u').val() === auth.uid || data.child('seats').child('2').child('u').val() === auth.uid || data.child('seats').child('3').child('u').val() === auth.uid)",
-        ".write": "auth != null && ((!data.exists() && newData.child('lead').val() === auth.uid && newData.child('seats').child('0').child('u').val() === auth.uid && !newData.child('seats').child('1').exists() && !newData.child('seats').child('2').exists() && !newData.child('seats').child('3').exists() && !newData.child('stuck').exists() && !newData.child('help').exists()) || (data.exists() && !newData.exists() && data.child('lead').val() === auth.uid))",
+        ".write": "(auth != null && ((!data.exists() && newData.child('lead').val() === auth.uid && newData.child('seats').child('0').child('u').val() === auth.uid && !newData.child('seats').child('1').exists() && !newData.child('seats').child('2').exists() && !newData.child('seats').child('3').exists() && !newData.child('stuck').exists() && !newData.child('help').exists()) || (data.exists() && !newData.exists() && data.child('lead').val() === auth.uid))) && (!newData.exists() || !root.child('banned').child(auth.uid).exists())",
         "lead": {
           ".write": "auth != null && data.exists() && (root.child('squads').child($sid).child('seats').child('0').child('u').val() === auth.uid || root.child('squads').child($sid).child('seats').child('1').child('u').val() === auth.uid || root.child('squads').child($sid).child('seats').child('2').child('u').val() === auth.uid || root.child('squads').child($sid).child('seats').child('3').child('u').val() === auth.uid) && (data.val() === auth.uid || !(root.child('squads').child($sid).child('seats').child('0').child('u').val() === data.val() || root.child('squads').child($sid).child('seats').child('1').child('u').val() === data.val() || root.child('squads').child($sid).child('seats').child('2').child('u').val() === data.val() || root.child('squads').child($sid).child('seats').child('3').child('u').val() === data.val()))",
           ".validate": "newData.isString() && (newData.parent().child('seats').child('0').child('u').val() === newData.val() || newData.parent().child('seats').child('1').child('u').val() === newData.val() || newData.parent().child('seats').child('2').child('u').val() === newData.val() || newData.parent().child('seats').child('3').child('u').val() === newData.val())"
         },
         "seats": {
           "$n": {
-            ".write": "auth != null && $n.matches(/^[0-3]$/) && ((!data.exists() && newData.child('u').val() === auth.uid && root.child('squads').child($sid).exists() && root.child('invites').child(auth.uid).child($sid).exists()) || (data.exists() && !newData.exists() && (data.child('u').val() === auth.uid || root.child('squads').child($sid).child('lead').val() === auth.uid)))",
+            ".write": "(auth != null && $n.matches(/^[0-3]$/) && ((!data.exists() && newData.child('u').val() === auth.uid && root.child('squads').child($sid).exists() && root.child('invites').child(auth.uid).child($sid).exists()) || (data.exists() && !newData.exists() && (data.child('u').val() === auth.uid || root.child('squads').child($sid).child('lead').val() === auth.uid)))) && (!newData.exists() || !root.child('banned').child(auth.uid).exists())",
             ".validate": "newData.hasChildren(['u', 'n'])",
             "u": {
               ".validate": "newData.val() === auth.uid"
@@ -199,7 +208,7 @@ service cloud.firestore {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         "$sid": {
-          ".write": "auth != null && ((newData.exists() && (!data.exists() || data.child('at').val() < now - 60000) && newData.child('from').val() === auth.uid && (root.child('squads').child($sid).child('seats').child('0').child('u').val() === auth.uid || root.child('squads').child($sid).child('seats').child('1').child('u').val() === auth.uid || root.child('squads').child($sid).child('seats').child('2').child('u').val() === auth.uid || root.child('squads').child($sid).child('seats').child('3').child('u').val() === auth.uid)) || (!newData.exists() && (auth.uid === $uid || data.child('from').val() === auth.uid)))",
+          ".write": "(auth != null && ((newData.exists() && (!data.exists() || data.child('at').val() < now - 60000) && newData.child('from').val() === auth.uid && (root.child('squads').child($sid).child('seats').child('0').child('u').val() === auth.uid || root.child('squads').child($sid).child('seats').child('1').child('u').val() === auth.uid || root.child('squads').child($sid).child('seats').child('2').child('u').val() === auth.uid || root.child('squads').child($sid).child('seats').child('3').child('u').val() === auth.uid)) || (!newData.exists() && (auth.uid === $uid || data.child('from').val() === auth.uid)))) && (!newData.exists() || !root.child('banned').child(auth.uid).exists())",
           ".validate": "newData.hasChildren(['from', 'name', 'at']) && newData.child('name').isString() && newData.child('name').val().length <= 20 && newData.child('at').val() === now"
         }
       }
@@ -212,13 +221,13 @@ service cloud.firestore {
         ],
         ".write": "auth != null && auth.uid === 'YOUR-PLAYER-ID' && !newData.exists()",
         "$uid": {
-          ".write": "(auth != null && auth.uid === $uid) || (auth != null && auth.uid === 'YOUR-PLAYER-ID' && !newData.exists())",
-          ".validate": "$board.length <= 20 && newData.hasChildren(['n','v','at'])",
+          ".write": "(auth != null && auth.uid === $uid && newData.exists() && !root.child('banned').child(auth.uid).exists() && (!data.exists() || data.child('at').val() < now - 5000)) || (auth != null && auth.uid === 'YOUR-PLAYER-ID' && !newData.exists())",
+          ".validate": "$board.matches(/^((season|duel)-[0-9]{4}-[0-9]{2}|(fish|ore|crop|dung)-[0-9]{4})$/) && newData.hasChildren(['n','v','at'])",
           "n": {
             ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20"
           },
           "v": {
-            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000000000000.0"
+            ".validate": "newData.isNumber() && newData.val() >= 0 && (($board.beginsWith('fish') && newData.val() <= 1500) || ($board.beginsWith('ore') && newData.val() <= 5999) || ($board.beginsWith('crop') && newData.val() <= 100) || ($board.beginsWith('dung') && newData.val() <= 300999) || ($board.beginsWith('duel') && (newData.val() <= 2500 || (data.exists() && newData.val() <= data.val() + 40 + (now - data.parent().child('at').val()) / 240000))) || ($board.beginsWith('season') && (newData.val() <= 5000 || (data.exists() && newData.val() <= data.val() + 100 + (now - data.parent().child('at').val()) / 1000))))"
           },
           "w": {
             ".validate": "newData.isString() && newData.val().length >= 0 && newData.val().length <= 24"
@@ -237,7 +246,7 @@ service cloud.firestore {
         ".read": "auth != null",
         ".write": "auth != null && auth.uid === 'YOUR-PLAYER-ID' && !newData.exists()",
         "$uid": {
-          ".write": "auth != null && auth.uid === $uid",
+          ".write": "(auth != null && auth.uid === $uid) && (!newData.exists() || !root.child('banned').child(auth.uid).exists())",
           ".validate": "$slot.length <= 14 && newData.hasChildren(['n','v','at']) && (!data.exists() ? newData.child('v').val() <= 90 : (newData.child('v').val() >= data.child('v').val() && newData.child('v').val() <= data.child('v').val() + 30 + (now - data.child('at').val()) / 250))",
           "n": {
             ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20"
@@ -262,7 +271,7 @@ service cloud.firestore {
         "s/u"
       ],
       "$id": {
-        ".write": "auth != null && ((!data.exists() && newData.child('u').val() === auth.uid && !newData.child('s').exists() && !root.child('muted').child(auth.uid).exists()) || (data.exists() && !newData.exists() && (data.child('u').val() === auth.uid || auth.uid === 'YOUR-PLAYER-ID')))",
+        ".write": "(auth != null && ((!data.exists() && newData.child('u').val() === auth.uid && !newData.child('s').exists() && !root.child('muted').child(auth.uid).exists()) || (data.exists() && !newData.exists() && (data.child('u').val() === auth.uid || auth.uid === 'YOUR-PLAYER-ID')))) && (!newData.exists() || !root.child('banned').child(auth.uid).exists())",
         ".validate": "newData.hasChildren(['u','n','k','i','g','at'])",
         "u": {
           ".validate": "data.exists() ? newData.val() === data.val() : newData.val() === auth.uid"
@@ -277,13 +286,13 @@ service cloud.firestore {
           ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 2000"
         },
         "g": {
-          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1000000000.0"
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1000000"
         },
         "at": {
           ".validate": "data.exists() ? newData.val() === data.val() : newData.val() === now"
         },
         "s": {
-          ".write": "auth != null && data.parent().exists() && !data.exists() && newData.child('u').val() === auth.uid && data.parent().child('u').val() !== auth.uid",
+          ".write": "(auth != null && data.parent().exists() && !data.exists() && newData.child('u').val() === auth.uid && data.parent().child('u').val() !== auth.uid) && (!newData.exists() || !root.child('banned').child(auth.uid).exists())",
           ".validate": "newData.hasChildren(['u','n','at'])",
           "u": {
             ".validate": "newData.val() === auth.uid"
@@ -306,7 +315,7 @@ service cloud.firestore {
     "clans": {
       "$cid": {
         ".read": "auth != null",
-        ".write": "auth != null && ((!data.exists() && newData.child('b').val() === auth.uid && newData.child('seats').child(auth.uid).exists()) || (data.exists() && !newData.exists() && (data.child('b').val() === auth.uid || auth.uid === 'YOUR-PLAYER-ID')))",
+        ".write": "(auth != null && ((!data.exists() && newData.child('b').val() === auth.uid && newData.child('seats').child(auth.uid).exists()) || (data.exists() && !newData.exists() && (data.child('b').val() === auth.uid || auth.uid === 'YOUR-PLAYER-ID')))) && (!newData.exists() || !root.child('banned').child(auth.uid).exists())",
         ".validate": "newData.hasChildren(['n','c','e','b','seats'])",
         "n": {
           ".validate": "newData.isString() && newData.val().length >= 3 && newData.val().length <= 24"
@@ -327,7 +336,7 @@ service cloud.firestore {
         },
         "seats": {
           "$uid": {
-            ".write": "auth != null && ((auth.uid === $uid && (data.exists() || !newData.exists() || root.child('clans').child($cid).child('open').val() === true)) || (!newData.exists() && root.child('clans').child($cid).child('b').val() === auth.uid))",
+            ".write": "(auth != null && ((auth.uid === $uid && (data.exists() || !newData.exists() || root.child('clans').child($cid).child('open').val() === true)) || (!newData.exists() && root.child('clans').child($cid).child('b').val() === auth.uid))) && (!newData.exists() || !root.child('banned').child(auth.uid).exists())",
             ".validate": "newData.hasChildren(['n','at'])",
             "n": {
               ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20"
@@ -339,10 +348,10 @@ service cloud.firestore {
               ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000.0"
             },
             "v": {
-              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000000.0"
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= (data.exists() && data.parent().child('w').val() === newData.parent().child('w').val() ? data.val() : 0) + 100 + (data.exists() ? (now - data.parent().child('at').val()) / 500 : 0)"
             },
             "t": {
-              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000000000.0"
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= (data.exists() ? data.val() + 100 + (now - data.parent().child('at').val()) / 500 : 100)"
             },
             "$other": {
               ".validate": false
@@ -360,7 +369,7 @@ service cloud.firestore {
         "v"
       ],
       "$cid": {
-        ".write": "auth != null && (root.child('clans').child($cid).child('seats').child(auth.uid).exists() || newData.parent().parent().child('clans').child($cid).child('seats').child(auth.uid).exists() || (!newData.exists() && !root.child('clans').child($cid).exists()) || auth.uid === 'YOUR-PLAYER-ID')",
+        ".write": "(auth != null && (root.child('clans').child($cid).child('seats').child(auth.uid).exists() || newData.parent().parent().child('clans').child($cid).child('seats').child(auth.uid).exists() || (!newData.exists() && !root.child('clans').child($cid).exists()) || auth.uid === 'YOUR-PLAYER-ID')) && (!newData.exists() || !root.child('banned').child(auth.uid).exists())",
         ".validate": "newData.hasChildren(['n','c','e','m','v','w'])",
         "n": {
           ".validate": "newData.isString() && newData.val().length >= 3 && newData.val().length <= 24"
@@ -375,13 +384,13 @@ service cloud.firestore {
           ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 40"
         },
         "v": {
-          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000000000.0"
+          ".validate": "newData.isNumber() && newData.val() >= 0 && (!data.exists() || newData.val() <= data.val() + 20000)"
         },
         "w": {
           ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000.0"
         },
         "t": {
-          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000000000.0"
+          ".validate": "newData.isNumber() && newData.val() >= 0 && (!data.exists() || newData.val() <= data.val() + 20000)"
         },
         "open": {
           ".validate": "newData.isBoolean()"
@@ -398,7 +407,7 @@ service cloud.firestore {
           "at"
         ],
         "$k": {
-          ".write": "auth != null && root.child('clans').child($cid).child('seats').child(auth.uid).exists() && ((!data.exists() && newData.child('u').val() === auth.uid && !root.child('muted').child(auth.uid).exists()) || (data.exists() && !newData.exists() && (data.child('u').val() === auth.uid || data.child('at').val() < now - 604800000)))",
+          ".write": "(auth != null && root.child('clans').child($cid).child('seats').child(auth.uid).exists() && ((!data.exists() && newData.child('u').val() === auth.uid && !root.child('muted').child(auth.uid).exists()) || (data.exists() && !newData.exists() && (data.child('u').val() === auth.uid || data.child('at').val() < now - 604800000)))) && (!newData.exists() || !root.child('banned').child(auth.uid).exists())",
           ".validate": "newData.hasChildren(['u','n','t','at'])",
           "u": {
             ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 128"
@@ -421,7 +430,7 @@ service cloud.firestore {
     "homes": {
       "$uid": {
         ".read": "auth != null",
-        ".write": "auth != null && auth.uid === $uid",
+        ".write": "(auth != null && auth.uid === $uid) && (!newData.exists() || !root.child('banned').child(auth.uid).exists())",
         ".validate": "newData.hasChildren(['n','d','at'])",
         "n": {
           ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20"
@@ -445,7 +454,7 @@ service cloud.firestore {
         ".read": "auth != null && auth.uid === $uid",
         ".write": "auth != null && auth.uid === $uid && !newData.exists()",
         "$from": {
-          ".write": "auth != null && ((auth.uid === $from && auth.uid !== $uid && newData.exists() && (!data.exists() || data.child('at').val() < now - 72000000)) || (auth.uid === $uid && !newData.exists()))",
+          ".write": "(auth != null && ((auth.uid === $from && auth.uid !== $uid && newData.exists() && (!data.exists() || data.child('at').val() < now - 72000000)) || (auth.uid === $uid && !newData.exists()))) && (!newData.exists() || !root.child('banned').child(auth.uid).exists())",
           ".validate": "newData.hasChildren(['n','at'])",
           "n": {
             ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20"
@@ -487,6 +496,33 @@ service cloud.firestore {
           ".validate": false
         }
       }
+    },
+    "banned": {
+      ".read": "auth != null && auth.uid === 'YOUR-PLAYER-ID'",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === 'YOUR-PLAYER-ID'",
+        ".validate": "newData.hasChildren(['w','at']) && newData.child('w').isString() && newData.child('w').val().length <= 100"
+      }
+    },
+    "flags": {
+      ".read": "auth != null && auth.uid === 'YOUR-PLAYER-ID'",
+      "$uid": {
+        ".write": "auth != null && ((auth.uid === $uid && newData.exists() && (!data.exists() || data.child('at').val() < now - 5000)) || (auth.uid === 'YOUR-PLAYER-ID' && !newData.exists()))",
+        ".validate": "newData.hasChildren(['n','w','at'])",
+        "n": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "w": {
+          ".validate": "newData.isString() && newData.val().length <= 60"
+        },
+        "at": {
+          ".validate": "newData.val() === now"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }
@@ -502,3 +538,14 @@ service cloud.firestore {
 
 Open the site, sign in, and copy your **Player ID** from Settings. Put it in `OWNERS` in `js/config/online.js`,
 and in the Realtime Database rules in place of every `YOUR-PLAYER-ID`, so that you can announce things and send presents.
+
+## Fair play
+
+What a browser works out can always be changed by somebody clever, so nothing that matters to other players rests on it alone:
+
+- The rules refuse ranking lines, contest results and guild points that grow faster than the game can (numbers in `js/config/fair.js`),
+  and refuse everything from banned players.
+- Online, the time comes from the web server (`js/core/clock.js`), saves carry a seal (`js/core/storage.js`), saves from
+  elsewhere cannot be loaded, and gear that could not have been found is not shown in the market.
+- `js/online/guard.js` notes odd things under `flags`. Only the owner can read them, and only the owner bans.
+- `index.html` allows scripts from this site and Google only.

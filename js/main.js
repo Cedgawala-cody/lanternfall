@@ -191,7 +191,7 @@ async function boot() {
   follow(game, link);
   greetClasses(game); if (link?.owner) game.renderer.addMenu('hammer', 'Admin', () => toggle(game));      // only on the owner's own account
   if (!link?.api || link.owner) listen(game);          // online, the hidden tools are for the owners only
-  window.lanternfall = game;          // handy in the browser console
+  if (!link?.api || link.owner || ['localhost', '127.0.0.1'].includes(location.hostname)) window.lanternfall = game;          // handy in the browser console, but not for players online
 }
 
 function connectFeedback(g) {

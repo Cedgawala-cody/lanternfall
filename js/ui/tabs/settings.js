@@ -55,7 +55,7 @@ export default {
     };
     /** Validate completely before touching the current game, then ask. */
     function tryImport() {
-      let got;
+      let got; if (g.cloud?.api && !g.cloud.owner) { say('Online, your progress is kept with your account, so saves from elsewhere cannot be loaded. This keeps the game fair for everybody.'); return; }
       try { got = parseImport(area.value); } catch (e) { say(`${e.message}. Your current game is untouched.`); return; }
       const n = got.state;
       dialog('Replace your current game?', [h('dl.kv', {}, [['', 'This save', 'Now'], ['Deepest floor', n.bestFloor, g.s.bestFloor], ['Level', n.level, g.s.level], ['Ascensions', n.stats.ascensions, g.s.stats.ascensions], ['Time played', duration(n.stats.playTime), duration(g.s.stats.playTime)]]

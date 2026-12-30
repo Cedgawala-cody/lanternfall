@@ -21,9 +21,12 @@ export function checksum(str) {
   return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
 }
 
+/* Online, every save also carries a seal that belongs to the account, so a save that was edited by hand is noticed. */
+let sealOf = null;
+export function useSeal(uid) { sealOf = (p) => checksum(`${uid.length}|${p.length}|${uid}|wick|${p}|${checksum(uid + p.slice(-400))}`); }
 export function pack(state) {
   const payload = JSON.stringify(state);
-  return JSON.stringify({ game: 'lanternfall', schemaVersion: SCHEMA_VERSION, savedAt: Date.now(), checksum: checksum(payload), payload });
+  return JSON.stringify({ game: 'lanternfall', schemaVersion: SCHEMA_VERSION, savedAt: Date.now(), checksum: checksum(payload), ...(sealOf ? { seal: sealOf(payload) } : {}), payload });
 }
 
 /** Parse, verify, migrate and repair. Throws with a readable message on any problem. */
@@ -34,7 +37,7 @@ export function unpack(text) {
   if (checksum(env.payload) !== env.checksum) throw new Error('The save is damaged (checksum mismatch)');
   let raw;
   try { raw = JSON.parse(env.payload); } catch { throw new Error('The save is damaged (unreadable contents)'); }
-  return { state: hydrate(migrate(raw, env.schemaVersion)), savedAt: Number(env.savedAt) || 0, schemaVersion: env.schemaVersion };
+  return { state: hydrate(migrate(raw, env.schemaVersion)), savedAt: Number(env.savedAt) || 0, schemaVersion: env.schemaVersion, sealed: env.seal !== undefined, sealOk: !!sealOf && env.seal === sealOf(env.payload) };
 }
 
 /* ---------- Base64 that survives non-ASCII text ---------- */

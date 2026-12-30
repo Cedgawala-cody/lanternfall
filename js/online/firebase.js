@@ -18,6 +18,8 @@ export function connect(config) {
     dropLine: (uid) => deleteDoc(doc(db, 'board', uid)),
     top: async (key, n) => (await getDocs(query(collection(db, 'board'), orderBy(key, 'desc'), limit(n)))).docs.map((d) => ({ ...d.data(), uid: d.id })),
     above: async (key, value) => (await getCount(query(collection(db, 'board'), where(key, '>', value)))).data().count,
+    /** Owners only: shut somebody out of the rankings. */
+    ban: async (uid, why) => { await setDoc(doc(db, 'bans', uid), { why, at: serverTimestamp() }); await deleteDoc(doc(db, 'board', uid)); }, unban: (uid) => deleteDoc(doc(db, 'bans', uid)),
     /** Chat, presence, announcements and presents. Null when no address for it is filled in. */
     live: async () => (config.databaseURL ? (await import('./firebase-live.js')).live(app, config.databaseURL) : null),
     /** Writes only if nobody else wrote since `rev`; otherwise throws an error with conflict = true. */

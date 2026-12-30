@@ -5,6 +5,7 @@ import { heroLook } from '../config/cosmetics.js';
 import { tierOf, tierPaint } from '../config/nametier.js';
 import { OWNERS } from '../config/online.js';
 import { pack, read, wrap } from './profile.js';
+import { PACE, most } from '../config/fair.js';
 
 /* How often my line goes up: while playing, and while the game runs in the background. The free Firebase plan allows
    20,000 writes and 50,000 reads a day for everybody together; the published rules allow one line a minute. */
@@ -33,15 +34,18 @@ function check(x) {
 }
 
 export function createBoard(g, link) {
-  const { api, me } = link, seen = {}; let sent = 0, last = '';
+  const { api, me } = link, seen = {}; let sent = 0, last = '', was;      // was = my line as the server has it: { line, at }
+  const ms = (t) => t?.toMillis?.() ?? (Number(t) || Date.now());
+  /** Never more than the rules accept. Returns true when something had to wait. */
+  async function pace(line) { if (was === undefined) { const x = await api.line?.(me.uid); was = x ? { line: x, at: ms(x.at) } : null; } let cut = false; for (const k in PACE) { const top = most(PACE[k], was && { v: Number(was.line[k]) || 0, at: was.at }, Date.now()), max = k === 'power' ? Math.floor(top * 1000) / 1000 : Math.floor(top); if (line[k] > max) { line[k] = max; cut = true; } } return cut; }
   const board = {
     /** Put my line up, if I want to be there and something changed. */
     async send(force = false) {
-      const s = g.s; if (link.owner || !s.settings.board || !cleanName(s.title.name)) return false;
+      const s = g.s; if (link.owner || link.banned || !s.settings.board || !cleanName(s.title.name)) return false;
       const line = myLine(g), key = JSON.stringify(line); if (key === last || (!force && Date.now() - sent < (g.dark || document.hidden ? RESTING : EVERY)) || Date.now() - sent < GAP) return false;
-      sent = Date.now(); try { await api.putLine(me.uid, line); last = key; for (const k in seen) delete seen[k]; return true; } catch (e) { console.warn('Leaderboard line not sent', e); return false; }
+      sent = Date.now(); try { const cut = await pace(line); await api.putLine(me.uid, line); was = { line, at: Date.now() }; if (!cut) last = key; for (const k in seen) delete seen[k]; return true; } catch (e) { was = undefined; console.warn('Leaderboard line not sent', e); return false; }
     },
-    async leave() { g.s.settings.board = false; g.changed(true); last = ''; sent = 0; for (const k in seen) delete seen[k]; await api.dropLine(me.uid); },
+    async leave() { g.s.settings.board = false; g.changed(true); last = ''; sent = 0; was = undefined; for (const k in seen) delete seen[k]; await api.dropLine(me.uid); },
     /** One player's line, for looking at somebody who is not here now. */
     async one(uid) { const x = await api.line?.(uid); return x ? check({ ...x, uid }) : null; },
     /** The best fifty, and where I stand. Kept for a moment, so flipping between boards costs nothing. */
