@@ -11,10 +11,11 @@ import * as L from '../features/league.js';
 import * as Give from '../features/give.js';
 import * as Home from '../features/home.js';
 import { cleanName } from './board.js';
+import { parseSafe } from './armour.js';
 import { cleanText } from './talk.js';
 import { SCORE, SEAT, TOP_PRICE, most } from '../config/fair.js';
 
-const num = (v, max = 1e15) => (Number.isFinite(v) ? Math.max(0, Math.min(max, v)) : 0), parse = (t) => { try { return JSON.parse(t); } catch { return null; } };
+const num = (v, max = 1e15) => (Number.isFinite(v) ? Math.max(0, Math.min(max, v)) : 0), parse = parseSafe;
 export const MATS = { ...Object.fromEntries(Object.entries(JOBS).map(([k, v]) => [k, v.mat])), pantry: 'Fresh crops' }, MARKET = { mine: 8, fee: 0.05 }, CLAN = { max: 30, price: 500, chat: 50 };
 const matOf = (s, k) => (k === 'pantry' ? s.farm.pantry : s.craft.mat[k] || 0), addMat = (s, k, n) => { if (k === 'pantry') s.farm.pantry += n; else s.craft.mat[k] += n; };
 export function createHub(g, link, live) {

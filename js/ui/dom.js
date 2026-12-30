@@ -17,6 +17,9 @@ export function h(tag, props = {}, ...kids) {
   return el;
 }
 
+/** The same for drawings: vec('line', { x1: 0 }). Nothing on a page is ever built from a string of HTML. */
+export function vec(tag, props = {}, ...kids) { const el = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(props)) if (v !== false && v !== null && v !== undefined) el.setAttribute(k, v); el.append(...kids.flat().filter((x) => x !== null && x !== undefined && x !== false)); return el; }
+
 const memo = new WeakMap();
 function changed(el, key, value) {
   let m = memo.get(el);

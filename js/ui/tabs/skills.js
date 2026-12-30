@@ -1,5 +1,5 @@
 /* skills.js - skill tree, skills in use, and monster cards. */
-import { h, icon } from '../dom.js';
+import { h, icon, vec } from '../dom.js';
 import { art } from '../../engine/art.js';
 import { page, btn } from '../page.js';
 import { subnav } from '../subnav.js';
@@ -18,7 +18,7 @@ export default {
     const done = () => { g.sim.recompute(); g.gear(true); view.update(); };
     const tree = page(a, g, { stamp: () => JSON.stringify([at, g.s.skills.pts, K.pointsLeft(g.s)]), draw: () => {
       const { s } = g, left = K.pointsLeft(s), n = K.TREE[at], r = K.rankOf(s, at), open = K.nodeOpen(s, at), max = n.cap && r >= n.cap, c1 = K.nodeCost(s, at), req = n.req && K.TREE[n.req];
-      const lines = K.NODES.filter((k) => K.TREE[k].req).map((k) => { const p = K.TREE[K.TREE[k].req], q = K.TREE[k]; return `<line x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" class="${K.nodeOpen(s, k) ? 'on' : ''}"/>`; }).join(''), svg = h('div.treelines'); svg.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>`;
+      const lines = K.NODES.filter((k) => K.TREE[k].req).map((k) => { const p = K.TREE[K.TREE[k].req], q = K.TREE[k]; return vec('line', { x1: p.x, y1: p.y, x2: q.x, y2: q.y, class: K.nodeOpen(s, k) ? 'on' : '' }); }), svg = h('div.treelines', {}, vec('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, lines));
       return h('div.treewrap', {}, h('div.tree', {}, svg, K.NODES.map((k) => { const t = K.TREE[k]; return h('button.tnode', { type: 'button', class: `tnode${K.rankOf(s, k) ? ' lit' : ''}${K.nodeOpen(s, k) ? '' : ' shut'}`, 'aria-pressed': String(k === at), style: { left: `${t.x}%`, top: `${t.y}%` }, onclick: () => { at = k; view.update(); } }, h('b', {}, K.rankOf(s, k)), h('span', {}, t.name)); })),
         h('section.sect', {}, h('h2', {}, `${left} points to spend`), h('p.dim.small', {}, 'One point for every two floors of your deepest, two for each ascension, and a few for levels. Kept for good.'), h('div.well', { style: { margin: '14px 0' } }, h('h3', {}, n.name), h('p', {}, `${n.text}${n.cap ? '' : ', per rank, without limit'}`), h('p.dim', {}, `Rank ${r}${n.cap ? ` of ${n.cap}` : ''}`), !open && h('p.bad', {}, `Needs ${req.name}${n.need ? ` rank ${n.need}` : ''}`), h('div.acts.fill', {}, h('button.btn.slim', { type: 'button', disabled: !open || max || left < c1, onclick: () => { K.learn(s, at, 10); done(); } }, 'Learn 10'), h('button.btn.go.slim', { type: 'button', disabled: !open || max || left < c1, onclick: () => { K.learn(s, at); done(); } }, max ? 'Finished' : `Learn, ${c1} point${c1 > 1 ? 's' : ''}`))),
           h('div.row', {}, btn('Spend evenly', () => { K.learnAll(s); done(); }, '.slim'), btn('Take every point back', () => { K.unlearn(s); done(); }, '.slim.quiet'))));

@@ -1,10 +1,11 @@
 /* board.js - leaderboards. Everyone signed in can read them; each player can only write their own line.
    A line holds a chosen name, a few numbers and how the hero looks. Never the Google name or email. */
 import { D, fmt } from '../core/bignum.js';
-import { heroLook } from '../config/cosmetics.js';
+import { heroLook, PART_KEYS } from '../config/cosmetics.js';
 import { tierOf, tierPaint } from '../config/nametier.js';
+import { parseSafe } from './armour.js';
 import { OWNERS } from '../config/online.js';
-import { pack, read, wrap } from './profile.js';
+import { pack, read, wrap, safeColour } from './profile.js';
 import { PACE, most } from '../config/fair.js';
 
 /* How often my line goes up: while playing, and while the game runs in the background. The free Firebase plan allows
@@ -25,8 +26,13 @@ export function myLine(g) {
   return { name: cleanName(s.title.name), floor: Math.max(1, whole(s.bestFloor, 1e8)), level: Math.max(1, whole(s.level, 1e8)), power: Math.max(0, Math.round(D(p).max(1).log10() * 1000) / 1000), tower: whole(s.tower.best), climbs: whole(s.stats.ascensions + s.transcensions * 5),
     found: whole(count(s.heroes.own) + s.pets.own.length + count(s.mounts.own) + count(s.relics) + count(s.companions)), look: wrap(heroLook(s, sim.st.cls), tierOf(s), pack(s, sim)) };
 }
+/** Clothes from outside: only known parts, plain shape names, real colours. */
+function clothes(l) {
+  const out = {}; for (const k of PART_KEYS) { const p = l[k]; if (p === null) out[k] = null; if (!p || typeof p !== 'object' || !/^[a-z]{2,16}$/i.test(p.shape || '')) continue; const n = (v) => (Number.isFinite(v) ? v : 0); out[k] = { shape: p.shape, ...(Number.isFinite(p.g) ? { g: Math.floor(p.g) } : {}), c: safeColour(p.c) || '#8a4b5c', c2: safeColour(p.c2) || '#f0c46a', shine: Math.max(0, Math.min(99, n(p.shine))), name: cleanName(p.name) }; }
+  return Object.keys(out).length ? out : null;
+}
 /** How somebody looks, and the colours their floor and gear give their name. */
-export function readLook(v) { try { const l = JSON.parse(v); if (!l || typeof l !== 'object') return { look: null, paint: null, me: null, gear: 0 }; const { tier, me, ...look } = l; return { look: Object.keys(look).length ? look : null, paint: tierPaint(tier), me: read(me), gear: Array.isArray(tier) && Number.isFinite(tier[1]) ? tier[1] : 0 }; } catch { return { look: null, paint: null, me: null, gear: 0 }; } }
+export function readLook(v) { try { const l = parseSafe(v); if (!l || typeof l !== 'object') return { look: null, paint: null, me: null, gear: 0 }; const { tier, me, ...look } = l; return { look: clothes(look), paint: tierPaint(tier), me: read(me), gear: Array.isArray(tier) && Number.isFinite(tier[1]) ? tier[1] : 0 }; } catch { return { look: null, paint: null, me: null, gear: 0 }; } }
 /** Other people's lines are only data: check every field before showing it. */
 function check(x) {
   const n = (v) => (Number.isFinite(v) ? Math.max(0, v) : 0); const { look, paint, me, gear } = readLook(x.look);

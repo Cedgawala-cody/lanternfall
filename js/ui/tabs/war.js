@@ -1,5 +1,5 @@
 /* war.js - the weekly war map. */
-import { h, icon } from '../dom.js';
+import { h, icon, vec } from '../dom.js';
 import { art } from '../../engine/art.js';
 import { page, btn } from '../page.js';
 import { duration } from '../../core/bignum.js';
@@ -16,7 +16,8 @@ export default {
       if (!s.guild) return h('section.sect', {}, h('h2', {}, 'No guild, no war'), h('p', {}, 'Found your own guild first. Then five rival guilds will be waiting for you every Monday.'), h('div.acts', {}, btn('Go to the guild page', () => g.renderer.open('guild'), '.go')));
       if (s.war.week === 0 || !s.war.land.length) W.tickWar(s);
       const held = W.held(s), sides = [{ n: 0, name: s.guild.name, color: s.guild.color, emblem: s.guild.emblem, might: W.myMight(s) }, ...Array.from({ length: W.WAR.rivals }, (_, i) => W.rivalOf(s, i + 1))].map((x) => ({ ...x, lands: held[x.n] })).sort((a, b) => b.lands - a.lands), nameOf = (n) => (n < 0 ? 'nobody' : n === 0 ? 'you' : sides.find((x) => x.n === n).name), R = 27, X = (l) => 150 + l.x * 48, Y = (l) => 128 + l.y * 42;
-      const reach = (i) => W.NEAR[i].some((j) => s.war.land[j] === 0) && s.war.land[i] !== 0, svg = h('div.warmap'); svg.innerHTML = `<svg viewBox="0 0 300 256" role="group" aria-label="War map">${W.LANDS.map((l, i) => `<g data-i="${i}" class="${i === at ? 'on' : ''}${s.war.goal === i ? ' goal' : ''}"><polygon points="${hex(X(l), Y(l), R - 1)}" fill="${s.war.land[i] < 0 ? '#39406a' : W.colorOf(s, s.war.land[i])}"/><text x="${X(l)}" y="${Y(l) + 3}" text-anchor="middle">${W.landName(s.war.week, i)}</text>${s.war.goal === i ? `<path d="M${X(l) - 1} ${Y(l) - 6}v-12l9 4-9 4" class="flagmark"/>` : ''}</g>`).join('')}</svg>`;
+      const reach = (i) => W.NEAR[i].some((j) => s.war.land[j] === 0) && s.war.land[i] !== 0, svg = h('div.warmap', {}, vec('svg', { viewBox: '0 0 300 256', role: 'group', 'aria-label': 'War map' }, W.LANDS.map((l, i) => vec('g', { 'data-i': i, class: `${i === at ? 'on' : ''}${s.war.goal === i ? ' goal' : ''}` },
+        vec('polygon', { points: hex(X(l), Y(l), R - 1), fill: s.war.land[i] < 0 ? '#39406a' : W.colorOf(s, s.war.land[i]) }), vec('text', { x: X(l), y: Y(l) + 3, 'text-anchor': 'middle' }, W.landName(s.war.week, i)), s.war.goal === i && vec('path', { d: `M${X(l) - 1} ${Y(l) - 6}v-12l9 4-9 4`, class: 'flagmark' })))));
       svg.querySelectorAll('g').forEach((x) => { x.addEventListener('click', () => { at = Number(x.dataset.i); view.update(); }); });
       const P = W.place(s);
       return [h('div.headrow', {}, h('div', {}, h('h2', {}, `Place ${P} of ${W.WAR.rivals + 1}`), h('p.dim', {}, t(() => `This war ends in ${duration(weekEnds() / 1000)}. Next battles in ${duration(Math.max(0, (s.war.at + W.WAR.tick - Date.now()) / 1000))}.`))), h('div', {}, `Seasons won: ${s.war.titles}`)),

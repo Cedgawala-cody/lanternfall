@@ -547,5 +547,7 @@ What a browser works out can always be changed by somebody clever, so nothing th
   and refuse everything from banned players.
 - Online, the time comes from the web server (`js/core/clock.js`), saves carry a seal (`js/core/storage.js`), saves from
   elsewhere cannot be loaded, and gear that could not have been found is not shown in the market.
+- Only a save the account made itself on this device is loaded; anything else is set aside and the online save is used.
+- Everything from other players goes through `js/online/armour.js` first and is only ever shown as text; no page is built from HTML strings.
 - `js/online/guard.js` notes odd things under `flags`. Only the owner can read them, and only the owner bans.
 - `index.html` allows scripts from this site and Google only.

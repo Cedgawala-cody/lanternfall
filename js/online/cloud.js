@@ -4,6 +4,7 @@
    can never quietly overwrite each other. */
 import { ONLINE, OWNERS } from '../config/online.js';
 import { unpack, toBase64, fromBase64, KEY, useSeal } from '../core/storage.js';
+import { shield } from './armour.js';
 import { trustTime } from '../core/clock.js';
 import { setupGuard } from './guard.js';
 import { duration } from '../core/bignum.js';
@@ -50,16 +51,15 @@ const choose = (cloud, here, title = 'Which game do you want to keep?') => new P
 export async function enter(save) {
   if (!ONLINE || window.LanternApp) return null;
   if (window.top !== window.self) { document.body.replaceChildren(h('p.boot', {}, 'Open Lanternfall in its own tab: ', h('a', { href: location.href, target: '_blank' }, 'open'))); await new Promise(() => {}); }      // never inside somebody else's page
-  const time = trustTime(); let api; try { api = (await import('./firebase.js')).connect(ONLINE); } catch (e) { console.error(e); return { off: 'Could not reach the sign-in service' }; }
+  const time = trustTime(); let api; try { api = shield((await import('./firebase.js')).connect(ONLINE), ['live', 'read', 'who', 'signIn', 'write']); } catch (e) { console.error(e); return { off: 'Could not reach the sign-in service' }; }
   const me = await door(api), m = meta(), link = { me, api, owner: OWNERS.includes(me.uid), rev: 0, sent: 0, state: 'saved' };
   await time; useSeal(me.uid);
   if (m.uid && m.uid !== me.uid) { await save.setAside(ASIDE); keep({}); }               // someone else played here
   const mine = m.uid === me.uid ? m : {}, here = await save.peek();
-  let cloud = null; try { cloud = await api.read(me.uid); } catch (e) { console.error(e); if (!mine.uid) { await new Promise((done) => dialog('No connection', h('p', {}, 'Your online save could not be reached. Check your internet and try again.'), [{ label: 'Try again', kind: 'go', run: done }], { locked: true })); location.reload(); await new Promise(() => {}); } link.rev = mine.rev; link.state = 'offline'; return link; }
+  let cloud = null; try { cloud = await api.read(me.uid); } catch (e) { console.error(e); if (!mine.uid || (here && !here.sealOk)) { await new Promise((done) => dialog('No connection', h('p', {}, 'Your online save could not be reached. Check your internet and try again.'), [{ label: 'Try again', kind: 'go', run: done }], { locked: true })); location.reload(); await new Promise(() => {}); } link.rev = mine.rev; link.state = 'offline'; return link; }
   link.rev = cloud?.rev || 0;
-  /* A save on this device that was changed by hand is put aside, and the online one is used. Saves from before the seal count until the end of January 2027. */
-  const edited = here && !here.sealOk && (here.sealed || mine.sealed || Date.now() > Date.UTC(2027, 1, 1) || !mine.uid);
-  if (edited && cloud?.text) { link.tampered = !!(here.sealed || mine.sealed); await save.setAside(ASIDE); await save.adopt(await grow(cloud.text)); keep({ uid: me.uid, rev: link.rev }); return link; }
+  /* Only a save this account made here itself counts. Anything put on the device by hand is set aside: the online game is used, or a new one begins. */
+  if (here && !here.sealOk) { link.tampered = !!(here.sealed || mine.sealed); await save.setAside(ASIDE); if (cloud?.text) await save.adopt(await grow(cloud.text)); keep({ uid: me.uid, rev: link.rev }); return link; }
   if (cloud?.text) {
     const text = await grow(cloud.text); let up = null; try { up = unpack(text); } catch (e) { console.error(e); }
     if (up && cloud.rev !== mine.rev) {                                                  // it changed since this device last looked
@@ -89,7 +89,7 @@ export function follow(g, link) {
     catch (e) { if (e.conflict) { link.state = 'conflict'; lost(); } else { console.error(e); link.state = 'offline'; } return false; }
   })().finally(() => { busy = null; });
   setInterval(() => link.push(), EVERY); setInterval(() => { if (!g.stopped) link.board.send(); }, 30e3);
-  link.api.live?.().then((live) => { if (!live) return; link.live = live; link.talk = createTalk(g, link, live); setupChat(g, link.talk); watchInvites(g); link.hub = createHub(g, link, live); g.bus.emit('hub'); }).catch((e) => console.warn('No chat', e)); setTimeout(() => link.push(), 20e3);
+  link.api.live?.().then((live) => { if (!live) return; live = shield(live, ['now', 'time', 'key']); link.live = live; link.talk = createTalk(g, link, live); setupChat(g, link.talk); watchInvites(g); link.hub = createHub(g, link, live); g.bus.emit('hub'); }).catch((e) => console.warn('No chat', e)); setTimeout(() => link.push(), 20e3);
   if (!cleanName(g.s.title.name) || g.s.title.name === 'Lamplighter') newPlayer(g);            // the account needs a name before anything else
   /* Ask once about the leaderboards, when nothing else is open and there is something to show. */
   const ask = setInterval(() => { if (g.s.settings.boardAsked || link.owner) return clearInterval(ask); if (g.dark || document.hidden || g.s.bestFloor < 5 || document.querySelector('dialog[open], .cinema, .gate, #admin')) return; clearInterval(ask); askName(g); }, 3000);

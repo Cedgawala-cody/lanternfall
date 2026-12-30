@@ -297,7 +297,7 @@ function hero({ look: L = {}, tier = 0, step = 0 } = {}, cut = null) {
 const GOWNS = new Set(['robe', 'stars', 'vestment']);
 /** Paint one part: grown from its seed if it has one, otherwise a hand-drawn shape. */
 function put(part, p, l) {
-  if (l.g !== undefined) GROWN[part][l.shape](p, l.c, l.c2, seeded(l.g), { dark, lite, mix });
+  if (l.g !== undefined && Object.hasOwn(GROWN[part] || {}, l.shape)) GROWN[part][l.shape](p, l.c, l.c2, seeded(l.g), { dark, lite, mix });
   else ({ hat: HATS, weapon: ARMS, back: BACKS, outfit: CLOTH })[part][l.shape]?.(p, l.c, l.c2);
 }
 const FEET = {
