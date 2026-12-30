@@ -3,6 +3,7 @@
 import { h, text } from './dom.js';
 import { morePages, tend as tendRules } from './admin-more.js';
 import { consolePage } from './console.js';
+import { ordersPage } from './orders.js';
 import { subnav } from './subnav.js';
 import { D, fmt } from '../core/bignum.js';
 import { pack, unpack, parseImport } from '../core/storage.js';
@@ -231,7 +232,7 @@ function build(g) {
     keep: (why) => { checkpoint(g, why); drawPoints(); }, undo: () => { if (busy()) return; back(points[0]); }, wearAll: (rar) => { for (const k of SLOT_KEYS) g.sim.wear(forgeItem(s(), { slot: k, rar, floor: Math.max(100, s().bestFloor), perfect: true })); } });
   rules.prepend(...more.extra);
   const cons = consolePage(g, { btn, field, line, part, say, done, busy, jump, keep: (why) => { checkpoint(g, why); drawPoints(); }, undo: () => back(points[0]) });
-  const pages = [['console', 'Console', [cons.el]], ['quick', 'Quick', [more.quick]], ['hero', 'Hero', [hero]], ['items', 'Items', [items]], ['collect', 'Collect', [collect]], ['squad', 'Squad and more', [squadP]], ['build', 'Build', [more.build]], ['fights', 'Fights', [fights]], ['people', 'People', [people]], ['world', 'World', [more.world]], ['watch', 'Watch', [more.watch]], ['progress', 'Progress', [progress]], ['rules', 'Rules', [rules]], ['values', 'Values', [more.values]], ['saves', 'Saves', [saves]]];
+  const pages = [['console', 'Console', [cons.el]], ['orders', 'Orders', [ordersPage(g, { btn, field, line, part }).el]], ['quick', 'Quick', [more.quick]], ['hero', 'Hero', [hero]], ['items', 'Items', [items]], ['collect', 'Collect', [collect]], ['squad', 'Squad and more', [squadP]], ['build', 'Build', [more.build]], ['fights', 'Fights', [fights]], ['people', 'People', [people]], ['world', 'World', [more.world]], ['watch', 'Watch', [more.watch]], ['progress', 'Progress', [progress]], ['rules', 'Rules', [rules]], ['values', 'Values', [more.values]], ['saves', 'Saves', [saves]]];
   const start = page, parts = h('div.parts', {}, pages.map(([, , [el]]) => el)), nav = subnav(pages, (id) => { page = id; parts.scrollTop = 0; });
   nav.pick(pages.some(([k]) => k === start) ? start : 'quick');
   /* Find: shows every part, from any page, whose words match. */

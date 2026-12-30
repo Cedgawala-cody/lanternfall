@@ -27,6 +27,8 @@ import { createBlack } from './ui/black.js';
 import { enter, follow } from './online/cloud.js';
 import { setupPhone, isPhone } from './ui/phone.js';
 import { Taskbar } from './ui/taskbar.js';
+import { PASS } from './config/packs.js';
+import { dayOf } from './features/clean.js';
 import { setupLoot } from './ui/loot.js';
 import { toast, dialog, awaySummary } from './ui/overlay.js';
 
@@ -211,6 +213,10 @@ function connectFeedback(g) {
   g.bus.on('buff', () => { g.chimes.play('rare'); g.changed(); });
   g.bus.on('skill', () => { if (g.renderer.visible) g.chimes.play('skill'); });
   g.bus.on('trophy', (e) => { g.chimes.play('prestige'); g.toast(`Trophy won: ${e.name}. See it under Quests.`, { color: 'var(--gold)', ms: 8000, pic: art.applyEnemy(new Image(), e) }); g.changed(true); });
+  /* The Lantern Pass pays once on every day it is played, so no day is lost. */
+  const pass = () => { const p = g.s.pass, d = dayOf(); if (g.stopped || p.left < 1 || p.day >= d) return; p.day = d; p.left--; g.s.gems += PASS.gems; g.s.wish.comets += PASS.comets; g.toast(`Lantern Pass: +${PASS.gems.toLocaleString('en-US')} gems, ${PASS.comets} Comet Tickets. ${p.left} days left`, { color: 'var(--gold)', ms: 7000, pic: 'gems' }); g.changed(true); };
+  setInterval(pass, 5000);
+  g.bus.on('till', () => { const R = g.renderer; if (R?.tabs?.topup) R.tabs.topup.btn.hidden = R.tabs[R.current].group !== 'trade' || !R.tabs.topup.def.when(g); });
   g.bus.on('plus', () => { g.chimes.play('legendary'); g.toast('Autopilot+ is yours! See what it is thinking under Menu, Autopilot chores.', { color: 'var(--gold)', ms: 9000, pic: 'auto' }); });
   g.bus.on('kill', () => g.save.touch());
   g.bus.on('level', () => g.chimes.play('level'));

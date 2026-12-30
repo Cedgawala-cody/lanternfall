@@ -1,6 +1,5 @@
-/* plus.js - how Autopilot+ is sold. While link is empty the game says it is not on sale yet; keys still work.
-   link: your own page at a payment service (https://...). price: the words shown on the button, for example '$2.99'. */
-export const PLUS = { name: 'Autopilot+', link: '', price: '' };
+/* plus.js - Autopilot+ and its keys. Its price is in packs.js. */
+export const PLUS = { name: 'Autopilot+' };
 /** Keys look like LP-ABCD-EFGH-JKLM. No letters that are easily mixed up. */
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const newKey = () => `LP${[...crypto.getRandomValues(new Uint8Array(12))].map((b) => LETTERS[b % 32]).join('')}`;

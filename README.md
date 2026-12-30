@@ -116,5 +116,5 @@ One-of-a-kind titles are grown from a seed: words and drop chances are in the sa
 
 **Wiki:** open the Wiki tab, or `http://localhost:8137/wiki.html`. It reads `js/config` and `js/features`, so it follows every change you make.
 
-**Autopilot+** (`js/features/mind.js`) is the thinking version of Autopilot for the online game. Set where it is sold in `js/config/plus.js`; while `link` is empty the
-game says it is not on sale yet. Pop-ups are drawn in `js/ui/overlay.js`, and the card with found gear in `js/ui/loot.js` (Settings > Display > Loot pop-ups).
+**Autopilot+** (`js/features/mind.js`) is the thinking version of Autopilot for the online game. What can be bought, and the prices, are in
+`js/config/packs.js`; orders are handled in `js/online/till.js`. Pop-ups are drawn in `js/ui/overlay.js`, and the card with found gear in `js/ui/loot.js` (Settings > Display > Loot pop-ups).

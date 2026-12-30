@@ -47,6 +47,7 @@ for (const k of BUFF_KEYS) add('buff', k, `${BUFFS[k].name} Buff`, 1e5, BUFFS[k]
 for (const k of BREEDS) add('mount', k, MOUNTS[k].name, 100, k);
 for (const [b, all, w] of [['relics', RELICS, 'relic'], ['companions', COMPANIONS, 'companion']]) for (const [k, d] of Object.entries(all)) add(b, k, byName.has(plain(d.name)) ? `${d.name} the ${w}` : d.name, 100, `${d.name} ${w}`);
 for (const k in SPECIAL) add('class', k, `${classFor(SPECIAL[k]).name} Class`, 1, classFor(SPECIAL[k]).name, k);
+byKey.set('pass|', { kind: 'pass', id: '', name: 'Lantern Pass', max: 365 });
 byKey.set('title|', { kind: 'title', id: '', name: 'Title', max: 1 });
 
 export const find = (text) => { const w = plain(text); return byName.get(w) || byName.get(w.replace(/s$/, '')) || null; };
@@ -71,7 +72,7 @@ export function check(p) {
   return { good, n: Math.min(good.max, n) };
 }
 export const count = (n) => (n < 1e6 ? Number(n).toLocaleString('en-US') : fmt(D(n)));
-export function describe({ good, n, text, fx }) { return good.kind === 'class' ? `the ${good.name}` : good.kind === 'title' ? `the title \u201c${text}\u201d${fx ? ` (${fxText(fx)})` : ''}` : good.kind === 'buff' ? `${good.name}, ${count(n)} minute${n > 1 ? 's' : ''}` : `${count(n)} \u00d7 ${good.name}`; }
+export function describe({ good, n, text, fx }) { return good.kind === 'class' ? `the ${good.name}` : good.kind === 'title' ? `the title \u201c${text}\u201d${fx ? ` (${fxText(fx)})` : ''}` : good.kind === 'pass' ? `${good.name}, ${n} days` : good.kind === 'buff' ? `${good.name}, ${count(n)} minute${n > 1 ? 's' : ''}` : `${count(n)} \u00d7 ${good.name}`; }
 
 /** Hand it over. Returns what it was, or null when it was nothing real. */
 export function hand(sim, present, rng = Math.random) {
@@ -81,6 +82,7 @@ export function hand(sim, present, rng = Math.random) {
   let name = '';
   if (kind === 'coin') { if (id === 'comets') s.wish.comets = Math.min(SAFE, s.wish.comets + n); else if (typeof s[id] === 'number') { s[id] = Math.min(SAFE, s[id] + n); if (id === 'embers') s.emberTotal += n; } else s[id] = s[id].add(n); }
   else if (kind === 'stock') { const at = id === 'bridles' ? s.mounts : id === 'treats' ? s.pets : id === 'glimmer' ? s.wish : id === 'gifts' ? s : id === 'pearls' ? s.fishing : id === 'quartz' ? s.mining : id === 'clover' ? s.farm : s.craft.mat; at[id] = Math.min(SAFE, at[id] + n); }
+  else if (kind === 'pass') s.pass.left = Math.min(3650, s.pass.left + n);
   else if (kind === 'levels') s.level += n;
   else if (kind === 'seats') s.seats = Math.min(1000, s.seats + n);
   else if (kind === 'gear') { const [slot, rar] = id.split(':'); each(() => item(slot === 'any' ? undefined : slot, Number(rar))); }

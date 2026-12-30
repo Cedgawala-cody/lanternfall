@@ -42,12 +42,13 @@ import settings from './tabs/settings.js';
 import ranks from './tabs/ranks.js';
 import online from './tabs/online.js';
 import explore from './tabs/explore.js';
+import topup from './tabs/topup.js';
 
 /* Five groups along the bottom (keys 1 to 5), the pages of the open group in a row above the page.
    Groups marked true have no button of their own: they are opened from the Menu button at the top right. */
 const MENU = [
   ['battle', 'Battle', 'sword', [arena, quests, trials, ascension, ranks]], ['team', 'Heroes', 'shirt', [squad, loadout, classes, skills, pets]], ['pull', 'Summon', 'comets', [summon]],
-  ['world', 'World', 'mug', [explore, town, online, guild, home, craft, friends]], ['trade', 'Shops', 'shop', [shops, festival]],
+  ['world', 'World', 'mug', [explore, town, online, guild, home, craft, friends]], ['trade', 'Shops', 'shop', [shops, festival, topup]],
   ['style', 'Looks', 'hat', [wardrobe, titles, photo], true], ['more', 'Game', 'gear', [autopilot, settings], true],
 ];
 const TABS = MENU.flatMap(([, , , list]) => list);
@@ -130,7 +131,7 @@ export class Renderer {
     if (id === 'war') { this.open('guild'); this.tabs.guild.view.show?.('war'); return; }
     this.current = id;
     const t = this.tabs[id], G = this.groups[t.group]; G.last = id;
-    for (const [k, x] of Object.entries(this.tabs)) { attr(x.btn, 'aria-selected', k === id); show(x.page, k === id); show(x.btn, x.group === t.group); }
+    for (const [k, x] of Object.entries(this.tabs)) { attr(x.btn, 'aria-selected', k === id); show(x.page, k === id); show(x.btn, x.group === t.group && (!x.def.when || x.def.when(this.g))); }
     for (const [k, x] of Object.entries(this.groups)) attr(x.btn, 'aria-current', !this.focused && k === t.group);
     t.view ??= t.def.mount(t.page, this.g);          // built once, on first visit
     t.view.open?.(); if (part) t.view.show?.(part);

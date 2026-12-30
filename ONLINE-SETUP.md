@@ -468,6 +468,106 @@ service cloud.firestore {
         }
       }
     },
+    "pay": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.uid === 'YOUR-PLAYER-ID'",
+      "on": {
+        ".validate": "newData.isBoolean()"
+      },
+      "gname": {
+        ".validate": "newData.isString() && newData.val().length <= 60"
+      },
+      "gnum": {
+        ".validate": "newData.isString() && newData.val().length <= 24"
+      },
+      "qr": {
+        ".validate": "newData.isString() && newData.val().length <= 140000"
+      },
+      "kofi": {
+        ".validate": "newData.isString() && newData.val().length <= 100"
+      },
+      "help": {
+        ".validate": "newData.isString() && newData.val().length <= 120"
+      },
+      "at": {
+        ".validate": "newData.isNumber()"
+      },
+      "$other": {
+        ".validate": false
+      }
+    },
+    "orders": {
+      ".read": "auth != null && auth.uid === 'YOUR-PLAYER-ID'",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "last": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.val() === now && (!data.exists() || data.val() < now - 8000)"
+        },
+        "list": {
+          "$id": {
+            ".write": "auth != null && (auth.uid === 'YOUR-PLAYER-ID' && data.exists() || (auth.uid === $uid && !data.exists() && !root.child('banned').child(auth.uid).exists() && newData.child('s').val() === 'new' && newData.child('at').val() === now && !newData.child('w').exists() && !newData.child('t').exists() && newData.parent().parent().child('last').val() === now && (newData.child('m').val() === 'gcash' ? newData.child('r').isString() && newData.parent().parent().parent().parent().child('payrefs').child(newData.child('r').val()).val() === auth.uid && !root.child('payrefs').child(newData.child('r').val()).exists() : newData.child('m').val() === 'kofi' && newData.child('c').isString() && newData.parent().parent().parent().parent().child('paycodes').child(newData.child('c').val()).child('o').val() === $id)))",
+            ".validate": "newData.hasChildren(['p','m','n','s','at'])",
+            "p": {
+              ".validate": "newData.isString() && newData.val().length <= 20"
+            },
+            "m": {
+              ".validate": "newData.val() === 'gcash' || newData.val() === 'kofi'"
+            },
+            "n": {
+              ".validate": "newData.isString() && newData.val().length <= 20"
+            },
+            "s": {
+              ".validate": "newData.val() === 'new' || newData.val() === 'ok' || newData.val() === 'no'"
+            },
+            "at": {
+              ".validate": "newData.isNumber()"
+            },
+            "t": {
+              ".validate": "newData.isNumber()"
+            },
+            "r": {
+              ".validate": "newData.isString() && newData.val().matches(/^[0-9]{8,20}$/)"
+            },
+            "c": {
+              ".validate": "newData.isString() && newData.val().matches(/^LF[A-Z0-9]{8}$/)"
+            },
+            "w": {
+              ".validate": "newData.isString() && newData.val().length <= 120"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      }
+    },
+    "payrefs": {
+      ".read": "auth != null && auth.uid === 'YOUR-PLAYER-ID'",
+      "$ref": {
+        ".write": "auth != null && (auth.uid === 'YOUR-PLAYER-ID' || (!data.exists() && newData.val() === auth.uid))",
+        ".validate": "$ref.matches(/^[A-Z0-9]{8,40}$/) && newData.isString()"
+      }
+    },
+    "paycodes": {
+      ".read": "auth != null && auth.uid === 'YOUR-PLAYER-ID'",
+      "$code": {
+        ".write": "auth != null && (auth.uid === 'YOUR-PLAYER-ID' || (!data.exists() && newData.child('u').val() === auth.uid))",
+        ".validate": "$code.matches(/^LF[A-Z0-9]{8}$/) && newData.hasChildren(['u','o','at'])",
+        "u": {
+          ".validate": "newData.isString() && newData.val().length <= 128"
+        },
+        "o": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "at": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
     "keys": {
       ".read": "auth != null && auth.uid === 'YOUR-PLAYER-ID'",
       "$key": {
