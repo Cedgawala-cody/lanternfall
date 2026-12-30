@@ -16,7 +16,7 @@ const PAGES = {
   squad: ['spring', 'Five heroes fight beside you.', (g) => [['shirt', `${n(Object.keys(g.s.heroes.own).length)} heroes`], ['gold', n(g.s.gold)]]],
   loadout: ['market', 'What you wear is what everybody sees.', (g) => [['bag', `${n(g.s.inventory.length)} in the bag`], ['dust', n(g.s.dust)]]],
   class: ['shrine', 'Your class decides how you fight.', (g) => [['hat', `${n(g.s.roster.length + 1)} owned`], ['gems', n(g.s.gems)]]],
-  skills: ['farm', 'Grow your own way of fighting.', (g) => [['tree', `${n(pointsLeft(g.s))} points`], ['card', `${n(g.s.cards.own.length)} cards`]]],
+  skills: ['farm', 'Grow your own way of fighting.', (g) => [['tree', `${n(pointsLeft(g.s))} ${pointsLeft(g.s) === 1 ? "point" : "points"}`], ['card', `${n(g.s.cards.own.length)} cards`]]],
   pets: ['farm', 'They hatch, grow, and carry you.', (g) => [['paw', `${n(g.s.pets.own.length)} pets`], ['treat', n(g.s.pets.treats)]]],
   town: ['square', 'Rest, meet people, and find a party.', (g) => [['party', `${n(g.s.party.length)} with you`]]],
   online: ['harbor', 'The season, contests and other players.', (g) => [['crown', `Step ${n(g.s.league.tier)}`]]],
