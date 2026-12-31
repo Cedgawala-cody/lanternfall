@@ -3,6 +3,7 @@ import { h } from './dom.js';
 import * as M from '../features/mining.js';
 import { orePic, oreColor, paintTunnel, rockPic, stone } from '../engine/oreart.js';
 import { css } from '../engine/art.js';
+import { stillMine, liveMine } from './scenery.js';
 import { D, fmt } from '../core/bignum.js';
 
 const now = (g) => M.layer(M.layerAt(g.s.mining.depth)), WALLS = { rock: '', vein: 'A rich vein: three finds', crystal: 'A crystal wall: six finds, and better ones' };
@@ -22,7 +23,7 @@ export const mining = {
     return [h('p.dim', {}, 'A new layer starts every 40 metres, each with twelve stones and gems of its own. Every tenth metre is a rich vein.'), row(top + 1, h('span.dim', {}, `Dig to ${fmt(M.layer(top + 1).from)} m`), ''), ...Array.from({ length: Math.min(40, top + 1) }, (_, k) => top - k).map((i) => row(i, i === at ? h('span.dim', {}, 'You are here') : btn('Go', () => move(i)), `${M.found(g.s, i)} of ${M.KINDS} found`))];
   },
   hint(g) { return g.sim.rock?.spot ? 'Hit the glowing crack!' : 'Tap the rock to help'; },
-  still(ctx, S) { const L = lay(S), d = S.g.s.mining.depth; paintTunnel(ctx, S.W, S.H, now(S.g), d, L.floor); },
+  still(ctx, S) { const L = lay(S), d = S.g.s.mining.depth; paintTunnel(ctx, S.W, S.H, now(S.g), d, L.floor); stillMine(ctx, S, L, stone(now(S.g)), now(S.g).i); },
   listen: (g, S, present) => [
     g.bus.on('blow', ({ k }) => { const L = lay(S), m = stone(now(g)); S.hit = 1; S.shake = k > 2 ? 1 : 0.4; chips(S, L.rx + 8, L.ry + L.size * 0.55, k > 2 ? 16 : k < 1 ? 2 : 4, [css(m.wall), css(m.light), css(m.deep)]); if (k >= 1) g.chimes.play('hit'); }),
     g.bus.on('mined', ({ best, kind, deeper }) => { const L = lay(S), m = stone(now(g)); if (kind !== 'chip') { chips(S, L.rx + L.size / 2, L.ry + L.size / 2, 44, [css(m.wall), css(m.light), best ? oreColor(best) : css(m.wall), css(m.deep)]); S.enter = 1; g.chimes.play('forge'); } if (best) { const im = new Image(); im.src = orePic(best, M.TIERS[best.tier].color); S.loot = { im, t: 0 }; present(best); } if (deeper) { g.chimes.play('prestige'); g.toast(`New layer: ${now(g).name}. ${now(g).text}`, { color: 'var(--gold)', ms: 6000 }); g.changed(true); } }),
@@ -34,6 +35,7 @@ export const mining = {
   paint(c, S, dt, g) {
     const { t } = S, L = lay(S), d = g.s.mining.depth, k = g.sim.rock || M.face(d), l = now(g), id = `${d}|${L.size}`; if (id !== rockId) { rockId = id; rock = new Image(); rock.src = rockPic(l, d, k.kind, L.size); }
     S.hit = Math.max(0, (S.hit || 0) - dt * 5); S.shake = Math.max(0, (S.shake || 0) - dt * 4); S.enter = Math.max(0, (S.enter || 0) - dt * 2.4); const calm = g.s.settings.reducedMotion, sx = calm ? 0 : Math.round(Math.sin(t * 70) * S.shake * 2.4), left = Math.max(0, Math.min(1, k.hp / k.max));
+    liveMine(c, S, L);
     /* lamp light */
     const gx = L.hx + 10, gy = L.hy + 20, gr = c.createRadialGradient(gx, gy, 4, gx, gy, 92 + Math.sin(t * 7) * 2); gr.addColorStop(0, 'rgba(255,214,120,.34)'); gr.addColorStop(1, 'rgba(255,190,90,0)'); c.fillStyle = gr; c.fillRect(0, 0, S.W, L.floor + 20);
     /* rock behind the next one, so the wall never ends */

@@ -3,6 +3,7 @@ import { h, icon } from './dom.js';
 import * as F from '../features/fishing.js';
 import { fishPic, paintWater, paintDock, mood } from '../engine/fishart.js';
 import { css } from '../engine/art.js';
+import { stillWater, frontWater, liveWater } from './scenery.js';
 import { D, fmt } from '../core/bignum.js';
 
 const pics = new Map(), pictureOf = (f) => { let im = pics.get(f.key); if (!im) { im = new Image(); im.src = fishPic(f, F.TIERS[f.tier].color); pics.set(f.key, im); } return im; };
@@ -24,12 +25,13 @@ export const fishing = {
       ...Array.from({ length: Math.min(40, fs.open + 1) }, (_, k) => fs.open - k).map((i) => row(F.water(i), i === fs.water ? h('span.dim', {}, 'You are here') : btn('Go', () => move(i))))];
   },
   hint(g) { const c = g.sim.rod; return !c ? '' : c.at === 'bite' ? (c.perfect ? 'Perfect!' : 'A bite! Tap now!') : c.at === 'reel' ? 'Tap to pull harder' : c.at === 'wait' ? 'Waiting for a bite\u2026' : ''; },
-  still(ctx, S) { const w = now(S.g), L = lay(S); paintWater(ctx, S.W, S.H, w, L.y0); paintDock(ctx, 0, L.end, L.top, S.H); S.fish = Array.from({ length: Math.round(S.W / 26) }, (_, i) => ({ x: Math.random() * S.W, y: L.y0 + 18 + Math.random() * (S.H - L.y0 - 60), v: (Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 6), n: 5 + (i % 4) * 2 })); },
+  still(ctx, S) { const w = now(S.g), L = lay(S); const m = mood(w); paintWater(ctx, S.W, S.H, w, L.y0); stillWater(ctx, S, L, m, w.night, w.i); paintDock(ctx, 0, L.end, L.top, S.H); frontWater(ctx, S, L, m); S.fish = Array.from({ length: Math.round(S.W / 26) }, (_, i) => ({ x: Math.random() * S.W, y: L.y0 + 18 + Math.random() * (S.H - L.y0 - 60), v: (Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 6), n: 5 + (i % 4) * 2 })); },
   listen: (g, S, present) => [g.bus.on('fishing', (e) => { const L = lay(S); if (e.at === 'wait') splash(S, L.bx, L.by, 9); if (e.at === 'bite') { splash(S, L.bx, L.by, 7); g.chimes.play('skill'); } if (e.at === 'show') splash(S, L.end + 12, L.top + 22, 16); }), g.bus.on('caught', (r) => { S.got = r; present(r); if (r.tier >= 4 && !r.lost) for (let i = 0; i < 40; i++) S.parts.push({ x: S.W * 0.5, y: S.H * 0.35, vx: (Math.random() - 0.5) * 120, vy: -Math.random() * 80, l: 1 + Math.random(), c: ['#ffd257', '#ff7ad0', '#8ff0e0', '#ffffff'][i % 4] }); })],
   press(g, S, x, y, say) { const r = F.tap(g.sim); if (r === 'perfect') { say('Perfect!', '.perfect'); g.chimes.play('rare'); } else if (r === 'pull') { say('Pull!'); const L = lay(S); splash(S, S.lx || L.bx, S.ly || L.by, 4); } else if (r === 'nudge') say('Twitch'); },
   key_(g, S, say) { this.press(g, S, 0, 0, say); },
   paint(c, S, dt, g) {
     const { W, H, t } = S, L = lay(S), w = now(g), m = mood(w), k = g.sim.rod || F.bobber(), done = 1 - Math.max(0, k.t) / (k.of || 1);
+    liveWater(c, S, L, m, w.night);
     c.fillStyle = css(m.shine);                                             // light on the water
     for (let i = 0; i < W / 5; i++) { const y = L.y0 + 2 + ((i * 37) % 97) / 97 * (H - L.y0) * 0.8, d = (y - L.y0) / (H - L.y0), a = Math.sin(t * 1.3 + i * 2.4); if (a < 0) continue; c.globalAlpha = a * 0.34 * (1 - d); c.fillRect(Math.round((i * 61 + Math.sin(t * 0.4 + i) * 6 + W) % W), Math.round(y), 4 + Math.round(8 * d) + (i % 5), 1); }
     c.fillStyle = css(m.water[1]); for (const f of S.fish) { f.x += f.v * dt; if (f.x < -14) f.x = W + 12; if (f.x > W + 14) f.x = -12; const y = f.y + Math.sin(t + f.n) * 2, n = f.n, s = f.v > 0 ? -1 : 1; c.globalAlpha = 0.42; c.fillRect(Math.round(f.x - n / 2), Math.round(y), n, 2); c.fillRect(Math.round(f.x - n / 2 + 1), Math.round(y - 1), n - 2, 4); c.fillRect(Math.round(f.x + s * (n / 2 + 1)), Math.round(y - 1 + (Math.sin(t * 9 + n) > 0 ? 0 : 1)), 2, 3); } c.globalAlpha = 1;

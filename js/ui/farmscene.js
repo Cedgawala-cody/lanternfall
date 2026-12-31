@@ -1,7 +1,8 @@
 /* farmscene.js - what farming mode looks like, and what a tap does there. */
 import { h } from './dom.js';
 import * as F from '../features/farm.js';
-import { cropPic, paintField } from '../engine/cropart.js';
+import { cropPic } from '../engine/cropart.js';
+import { stillField, frontField, liveField, butterflies } from './scenery.js';
 import { fmt, D, duration } from '../core/bignum.js';
 
 export const clockOf = (g) => g.cloud?.live?.time() ?? Date.now();
@@ -22,7 +23,7 @@ export const farming = {
       ...S.list.filter((x) => x.of > 0).reverse().map(({ c, n }) => { const T = F.TIERS[c.tier]; return h('div.fmrow', { style: { opacity: n ? 1 : 0.55 } }, h('img.fmcrop', { alt: '', src: cropPic(c, T.color) }), h('div', {}, h('b', {}, `${c.name} `, h('span', { style: { color: T.color, 'font-weight': 400 } }, T.name)), h('span.small.dim', {}, `Worth ${fmt(D(c.sell))} every ${duration(c.sec / F.grow(A.up.soil))}`), h('span.small', {}, n ? `${n} left` : 'Sold out')), can(btn(price(c.price), () => { const i = free(); if (i < 0) { g.toast('Every bed is taken.'); return; } if (F.plant(s, c.i, i, clockOf(g))) { chosen = -1; g.chimes.play('forge'); g.changed(true); redo(); } }, '.go'), () => n > 0 && A.clover >= c.price && free() >= 0)); })].filter(Boolean);
   },
   hint: (g) => (g.s.farm.plots.some(Boolean) ? 'Tap a young plant to water it' : 'Open Seeds and plant something'),
-  still(ctx, S) { paintField(ctx, S.W, S.H, lay(S).y0); },
+  still(ctx, S) { S.front = null; stillField(ctx, S, lay(S)); },
   listen: (g, S, present) => [g.bus.on('farm', ({ got, changed }) => {
     const L = lay(S); for (const r of got) { if (r.spot === undefined) continue; const p = L.at(r.spot); S.parts.push({ x: p.x - 14, y: p.y - 34, vx: 0, vy: -26, l: 1, im: pic(r, 2) }); if (r.fresh || r.times >= 5 || r.tier >= 3) present({ ...r, name: `${r.mut.map((m) => F.MUTATIONS[m][0]).join(' ')} ${r.name}`.trim() }); else present({ ...r, small: true }); }
     for (const { i, m } of changed) { const p = L.at(i), col = F.MUTATIONS[m][1]; for (let q = 0; q < 26; q++) S.parts.push({ x: p.x, y: p.y - 14, vx: (Math.random() - 0.5) * 70, vy: -Math.random() * 60, l: 0.7 + Math.random() * 0.6, c: q % 3 ? col : '#ffffff' }); S.say?.(F.MUTATIONS[m][0], '.perfect', p); g.chimes.play('rare'); g.changed(); }
@@ -37,16 +38,16 @@ export const farming = {
   key_(g, S, say, ui) { const i = g.s.farm.plots.findIndex((p) => p && !p.wet && F.done(g.s, p, clockOf(g)) < 1); if (i >= 0) { const p = lay(S).at(i); this.press(g, S, p.x, p.y - 8, say, ui); } },
   paint(c, S, dt, g) {
     const L = lay(S), A = g.s.farm, now = clockOf(g), t = S.t, box = (x, y, w, hh, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(hh)); }; S.me ??= { ...L.at(0), x: S.phone() ? 34 : L.x0 - 22 }; S.go ??= S.me; const m = S.me, gx = Math.max(24, S.go.x - (S.go === m ? 0 : 20)), dx = gx - m.x, dy = S.go.y - m.y, dist = Math.hypot(dx, dy), step = Math.min(dist, dt * 70); if (dist > 1) { m.x += dx / dist * step; m.y += dy / dist * step; }
-    const heroes = [{ im: S.hero, x: m.x, y: m.y, walk: dist > 1 }, ...(S.mates || []).map((o, i) => ({ im: o.im, o, x: L.x0 + 30 + (i * 97 + Math.sin(t * 0.25 + i * 2) * 60 + S.W) % (S.W - 60), y: L.y0 + 14 + i * L.ch, walk: true }))];
+    liveField(c, S, L); const heroes = [{ im: S.hero, x: m.x, y: m.y, walk: dist > 1 }, ...(S.mates || []).map((o, i) => ({ im: o.im, o, x: L.x0 + 30 + (i * 97 + Math.sin(t * 0.25 + i * 2) * 60 + S.W) % (S.W - 60), y: L.y0 + 14 + i * L.ch, walk: true }))];
     for (let i = 0; i < F.PLOTS; i++) {
-      const { x, y } = L.at(i), w = Math.min(34, L.cw - 4); if (i > A.plots.length) continue; if (i === A.plots.length) { c.globalAlpha = 0.55; box(x - w / 2, y - 4, w, 9, '#3f7a34'); c.globalAlpha = 1; box(x - 3, y - 1, 7, 2, '#ffffff'); box(x - 1, y - 3, 2, 7, '#ffffff'); continue; }
-      const p = A.plots[i]; box(x - w / 2 - 1, y - 5, w + 2, 12, '#17112b'); box(x - w / 2, y - 4, w, 10, p?.wet ? '#5a3a2c' : '#7a5238'); box(x - w / 2, y - 4, w, 2, p?.wet ? '#6f4a38' : '#96694a'); for (let q = 0; q < 3; q++) box(x - w / 2 + 3, y - 1 + q * 2.4, w - 6, 1, p?.wet ? '#4a2f24' : '#68442e');
+      const { x, y } = L.at(i), w = Math.min(34, L.cw - 4); if (i > A.plots.length) continue; if (i === A.plots.length) { c.globalAlpha = 0.55; box(x - w / 2, y - 4, w, 9, '#5b3a26'); c.globalAlpha = 1; box(x - 3, y - 1, 7, 2, '#ffffff'); box(x - 1, y - 3, 2, 7, '#ffffff'); continue; }
+      const p = A.plots[i]; box(x - w / 2 - 2, y - 6, w + 4, 15, '#17112b'); box(x - w / 2 - 1, y - 5, w + 2, 13, '#c98d52'); box(x - w / 2 - 1, y + 6, w + 2, 2, '#8a5c3a'); box(x - w / 2, y - 4, w, 10, p?.wet ? '#5a3a2c' : '#7a5238'); box(x - w / 2, y - 4, w, 2, p?.wet ? '#6f4a38' : '#96694a'); for (let q = 0; q < 3; q++) box(x - w / 2 + 3, y - 1 + q * 2.4, w - 6, 1, p?.wet ? '#4a2f24' : '#68442e');
       if (!p) continue; const k = F.crop(p.k), d = F.done(g.s, p, now), st = d >= 1 ? 2 : d > 0.45 ? 1 : 0, im = pic(k, st), big = p.mut.includes('giant') ? 1.4 : 1, sway = Math.round(Math.sin(t * 1.6 + i) * 0.8), iw = Math.round(28 * big), ih = Math.round(36 * big); if (im.complete && im.naturalWidth) c.drawImage(im, Math.round(x - iw / 2) + (st ? sway : 0), Math.round(y + 2 - ih), iw, ih);
       p.mut.slice(0, 5).forEach((mu, q) => { const col = mu === 'rainbow' ? `hsl(${(t * 120) % 360} 90% 70%)` : F.MUTATIONS[mu][1]; for (let z = 0; z < 3; z++) { const a = t * 1.8 + q * 1.3 + z * 2.1, px = x + Math.cos(a) * (11 + q), py = y - 16 + Math.sin(a * 1.3) * 11; box(px, py, 2, 2, col); if (z === 0) { box(px - 1, py + 0.5, 4, 1, col); } } });
-      if (d < 1) { box(x - 10, y + 6, 20, 3, '#17112b'); box(x - 9, y + 7, 18 * d, 1, '#9be36a'); } else if (Math.sin(t * 5 + i) > 0) box(x + 9, y - 34 * big, 3, 3, '#ffd257');
+      if (d < 1) { box(x - 13, y + 9, 26, 4, '#17112b'); box(x - 12, y + 10, 24, 2, '#3a3052'); box(x - 12, y + 10, 24 * d, 2, '#9be36a'); } else if (Math.sin(t * 5 + i) > 0) box(x + 9, y - 34 * big, 3, 3, '#ffd257');
       for (const o of heroes) if (!o.drawn && o.y < y + 4 && i % L.cols === L.cols - 1) draw(o);
     }
-    function draw(o) { o.drawn = true; if (o.im.complete && o.im.naturalWidth) c.drawImage(o.im, Math.round(o.x - 24), Math.round(o.y - 42 - (o.walk ? Math.abs(Math.sin(t * 9 + o.x * 0.05)) * 2 : 0))); if (o.o) { const u = S.u, tx = `translate(${Math.round(o.x * u)}px, ${Math.round((o.y - 38) * u)}px) translate(-50%, -100%)`; if (o.o.at !== tx) { o.o.at = tx; o.o.tag.style.transform = tx; } } } heroes.forEach((o) => o.drawn || draw(o));
+    function draw(o) { o.drawn = true; if (o.im.complete && o.im.naturalWidth) c.drawImage(o.im, Math.round(o.x - 24), Math.round(o.y - 42 - (o.walk ? Math.abs(Math.sin(t * 9 + o.x * 0.05)) * 2 : 0))); if (o.o) { const u = S.u, tx = `translate(${Math.round(o.x * u)}px, ${Math.round((o.y - 38) * u)}px) translate(-50%, -100%)`; if (o.o.at !== tx) { o.o.at = tx; o.o.tag.style.transform = tx; } } } heroes.forEach((o) => o.drawn || draw(o)); butterflies(c, S, L); frontField(c, S);
     S.parts = S.parts.filter((p) => { p.l -= dt; if (!p.im) p.vy += 120 * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.im) { c.globalAlpha = Math.max(0, Math.min(1, p.l * 2)); c.drawImage(p.im, Math.round(p.x), Math.round(p.y)); c.globalAlpha = 1; } else box(p.x, p.y, 2, 2, p.c); return p.l > 0; });
   },
 };
