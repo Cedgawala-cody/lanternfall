@@ -12,14 +12,17 @@ import * as Mind from './mind.js';
 import * as Grind from './grind.js';
 import { carry } from './instruct.js';
 import * as Goals from './goals.js';
+import * as Buttons from './buttons.js';
 import { called, answer, cond, itemIn, order, phrase, tidy, inWords } from './pilot.js';
 
 /* The words the model uses for orders, and the pilot's own. */
 const ACTS = { get: 'goal', first: 'goal', climb: 'push', farm: 'farm', stay: 'hold', go_to_floor: 'goto', play_normally: 'resume', ascend: 'ascend', never_ascend: 'noascend', may_ascend: 'yesascend', transcend: 'transcend', save: 'save', may_spend: 'spendfree', summon_heroes: 'summon', stop_summoning: 'nosummon', pull_relics: 'relics', call_mounts: 'mounts', fish: 'fish', mine: 'mine', garden: 'garden', tavern: 'town', rest: 'rest', back_to_stairs: 'stairs', world_boss: 'worldboss', weekly_dungeon: 'dungeon', dailies: 'dailies', make: 'grind', enhance: 'enhance', tower_and_arena: 'trials', raid: 'raids', forge: 'forge', best_setup: 'gear', best_weapon: 'wield', level_squad: 'squad', better_class: 'class', job_on: 'jobon', job_off: 'joboff', brave: 'brave', careful: 'careful', balanced: 'balanced', cancel_all: 'cancel' };
+/* Pages, buttons and switches of the game. The words go through the same list as when the player says them. */
+const HANDS = { open: 'open', press: 'press', turn_on: 'turn on', turn_off: 'turn off' };
 const THINGS = ['gold', 'gems', 'xp', 'comets', 'shards', 'embers', 'curios', 'treats'];
 const WHENS = ['floor', 'level', 'have', 'stuck', 'time_of_day', 'every_minutes', 'in_minutes'], LOOK = ['none', 'status', 'helps', 'road', 'plan', 'weapon', 'best', 'boss', 'stuck', 'have', 'rate', 'eta', 'did', 'rules', 'worth', 'strong'];
 const when = { type: 'object', properties: { if: { type: 'string', enum: WHENS }, number: { type: 'number' }, thing: { type: 'string' }, daily: { type: 'boolean' } }, required: ['if'], additionalProperties: false };
-const step = { type: 'object', properties: { act: { type: 'string', enum: Object.keys(ACTS) }, floor: { type: 'integer' }, amount: { type: 'number' }, minutes: { type: 'number' }, thing: { type: 'string' }, until: when }, required: ['act'], additionalProperties: false };
+const step = { type: 'object', properties: { act: { type: 'string', enum: [...Object.keys(ACTS), ...Object.keys(HANDS)] }, floor: { type: 'integer' }, amount: { type: 'number' }, minutes: { type: 'number' }, thing: { type: 'string' }, until: when }, required: ['act'], additionalProperties: false };
 export const SCHEMA = { type: 'object', properties: { say: { type: 'string' }, look: { type: 'string', enum: LOOK }, do: { type: 'array', items: step, maxItems: 8 }, rules: { type: 'array', maxItems: 5, items: { type: 'object', properties: { when, do: { type: 'array', items: step, maxItems: 5 } }, required: ['when', 'do'], additionalProperties: false } } }, required: ['say', 'look', 'do', 'rules'], additionalProperties: false };
 
 /** The part that never changes. */
@@ -30,6 +33,7 @@ say: your answer in 1 to 4 short sentences, in the player's language. Use only n
 look: a report the game shows under your answer. One of: status, helps (what upgrade helps most), road (bosses ahead), plan (plan for the next hours), weapon, best (best class), boss, stuck (why we do not get further), have (what we own), rate (income), eta (how long), did (what I did lately), rules (standing orders), worth (is ascending worth it), strong (stats). "none" when no report is needed.
 do: only what the player really asks for. Empty for questions and small talk. Never add orders of your own.
 Orders: ${Object.keys(ACTS).join(', ')}.
+For the game itself: open (a page, in "thing"), press (a button), turn_on and turn_off (a setting such as music, weather, notifications).
 Fields of an order: floor (climb, go_to_floor), minutes (how long), amount, thing, until (a condition that ends it).
 thing for farm, save, may_spend: ${THINGS.join(', ')}. "save" with amount keeps that much and spends the rest.
 get: something the player wants to have; it stays on the list until we have it. thing: five-star heroes, mythic relics, legendary mounts, SSS weapon, pets, curios, weeklies, level, tower; amount: how many.
@@ -91,6 +95,7 @@ export function obey(sim, reply, sent) {
   const o = parse(reply); if (!o) return null; const list = (l) => (Array.isArray(l) ? l.slice(0, 8).map((x) => step_(x, sim)).filter(Boolean) : []), steps = list(o.do), rules = (Array.isArray(o.rules) ? o.rules : []).slice(0, 5).map((r) => ({ when: when_(r?.when), todo: list(r?.do) })).filter((r) => r.when && r.todo.length);
   const lead = honest(o.say || '', sent).slice(0, 700), stop = Array.isArray(o.do) && o.do.some((x) => x?.act === 'cancel_all'); let r = null; if (stop) r = answer(sim, 'cancel', { t: 'all' });
   if (steps.length || rules.length) { const c = carry(sim, steps, rules); r = r ? { ...c, t: `${flat(r)}\n${c.t}` } : c; }
+  const hand = (Array.isArray(o.do) ? o.do : []).filter((x) => Object.hasOwn(HANDS, x?.act || '')).slice(0, 4).map((x) => Buttons.hear(sim.s, `${HANDS[x.act]} ${String(x.thing || '').slice(0, 60)}`)).filter((x) => x && !x.c); if (hand.length) { const screens = hand.map((x) => x.screen).filter(Boolean); r = { ...(r && typeof r === 'object' ? r : { t: r || '' }), set: Object.assign({}, ...hand.map((x) => x.set || {})), ...(screens.length ? { screen: screens } : {}) }; r.t = [r.t, ...hand.map((x) => x.t)].filter(Boolean).join('\n'); }
   const look = LOOK.includes(o.look) && o.look !== 'none' && !steps.length ? answer(sim, o.look) : null, tail = r || look; if (!lead && !tail) return null; const t = typeof tail === 'string' ? { t: tail } : tail || {}; return { ...t, t: [lead, t.t].filter(Boolean).join('\n\n') };
 }
 /** Is the pilot's own quick mind enough for this? */

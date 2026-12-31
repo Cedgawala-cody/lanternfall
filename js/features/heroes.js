@@ -129,8 +129,11 @@ export function setLine(s, line) {
   fresh_.forEach((id, i) => { const old = out[i] && s.heroes.own[out[i]], me = s.heroes.own[id]; if (old && old.lv > me.lv) [old.lv, me.lv] = [me.lv, old.lv]; });
   s.heroes.line = line.slice(0, HERO_RULES.size);
 }
+/** The same order, but whoever the player asked for comes first: named ones, then those with enough stars. See equip.js. */
+export function chosen(s) { const l = ranked(s), w = s.auto?.pilot?.want; if (!w || !(w.stars || w.pin.length || w.out.length)) return l; const v = (id) => (w.out.includes(id) ? -1 : w.pin.includes(id) ? 2 : w.stars && starsOf(id) >= w.stars ? 1 : 0); return l.map((id, i) => [id, v(id), i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(([id]) => id); }
+export const wished = (s) => { const w = s.auto?.pilot?.want; return !!w && !!(w.stars || w.pin.length || w.out.length); };
 export function bestLine(s) {
-  const want = ranked(s).slice(0, HERO_RULES.size), same = want.every((id) => s.heroes.line.includes(id)) && want.length === s.heroes.line.length;
+  const want = chosen(s).slice(0, HERO_RULES.size), same = want.every((id) => s.heroes.line.includes(id)) && want.length === s.heroes.line.length;
   if (!same) setLine(s, want);
   return !same;
 }

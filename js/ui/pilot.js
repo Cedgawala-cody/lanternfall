@@ -7,10 +7,11 @@ import { fmt } from '../core/bignum.js';
 import * as Goals from '../features/goals.js';
 import { facePic, moodOf } from './cockpit.js';
 import { ponder } from './deepmind.js';
+import { carryOut } from './press.js';
 
 const ago = (at) => { const m = Math.floor((Date.now() - at) / 60000); return m < 1 ? '' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : new Date(at).toLocaleDateString(); };
 export { facePic };
-const START = ['Get me 5 five-star squad mates', 'Can you do the weeklies?', 'Prioritize heroes over relics', 'How are my goals?', 'What would help most?', 'How far can we get?', 'Make a plan for tonight', 'Which weapon is best now?', 'Why are we stuck?', 'If we get stuck, farm gold for 20 minutes, then push again', 'What can you do?'];
+const START = ['Get me 5 five-star squad mates', 'Can you do the weeklies?', 'Prioritize heroes over relics', 'How are my goals?', 'What would help most?', 'How far can we get?', 'Make a plan for tonight', 'Which weapon is best now?', 'Why are we stuck?', 'If we get stuck, farm gold for 20 minutes, then push again', 'Open the market', 'Turn off the weather', 'What does Forge evenly do?', 'What can you do?'];
 export function createTalk(root, g) {
   const face = h('span.pfacebox', {}, facePic(64)), name = h('h2'), doing = h('p'), head = h('section.phead', {}, face, h('div', {}, name, doing)), logBox = h('div.plog', { role: 'log', 'aria-live': 'polite' }), chips = h('div.pchips'), orders = h('div.porders');
   const inp = h('input', { type: 'text', maxlength: '600', placeholder: 'Tell me what to do, or ask me anything about the game', 'aria-label': 'Talk to your pilot', autocomplete: 'off' });
@@ -18,7 +19,7 @@ export function createTalk(root, g) {
   const form = h('form.pform', { onsubmit: (e) => { e.preventDefault(); send(inp.value); } }, inp, h('button.btn.go', { type: 'submit' }, 'Send'));
   let wait = false, drawn = '', at = 0;
   function think(fn) {                                                          // it answers at once; the short pause only shows who is speaking
-    if (wait) return; wait = true; face.firstChild?.classList.add('busy'); const r = fn(), done = (x) => { wait = false; face.firstChild?.classList.remove('busy'); face.firstChild?.classList.add('talk'); setTimeout(() => face.firstChild?.classList.remove('talk'), 900); draw(true); g.changed(true); if (x?.open) g.renderer.open(x.open); };
+    if (wait) return; wait = true; face.firstChild?.classList.add('busy'); const r = fn(), done = (x) => { wait = false; face.firstChild?.classList.remove('busy'); face.firstChild?.classList.add('talk'); setTimeout(() => face.firstChild?.classList.remove('talk'), 900); draw(true); g.changed(true); if (x?.open) g.renderer.open(x.open); carryOut(g, x, (m) => { g.s.auto.pilot.log.push({ w: 'it', t: m, at: Date.now() }); draw(true); }); };
     if (r?.deep) { draw(true); ponder(g, last_).then(done); return; }
     draw(true); setTimeout(() => done(r), g.s.settings.reducedMotion ? 0 : 420);
   }

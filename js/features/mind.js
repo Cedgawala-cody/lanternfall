@@ -10,7 +10,7 @@ import { mainStat } from '../engine/items.js';
 import { switchClass } from '../engine/kit.js';
 import { ranked, slotKey, slotCount } from '../engine/gacha.js';
 import { shardGain, canAscend, canBuyNode, nodeCost, buyNode } from '../engine/progress.js';
-import { HERO_RULES, levelCost, ranked as rankedHeroes, setLine } from './heroes.js';
+import { HERO_RULES, levelCost, ranked as rankedHeroes, setLine, bestLine, wished } from './heroes.js';
 import { TREE, NODES, rankOf, nodeOpen, nodeCost as pointCost, pointsLeft, book, slots, skillsInUse } from './skills.js';
 import { price, canWish } from './wish.js';
 import { num, int } from './clean.js';
@@ -91,8 +91,8 @@ function better(sim, now, pool, size, put) {
 }
 function dress(sim, did) {
   const s = sim.s, a = s.auto, out = [];
-  if (a.slots) for (const b of ['relics', 'companions']) { const key = slotKey[b], size = slotCount[b](s); if (better(sim, s[key].slice(0, size), ranked(s, b).slice(0, 14), size, (l) => { s[key] = l; })) out.push(b); }
-  if (a.heroes) {
+  if (a.slots) for (const b of ['relics', 'companions']) { const key = slotKey[b], size = slotCount[b](s); if (s.auto.pilot.want[b]) { const was = String(s[key]); slotStrongest(s, b); if (String(s[key]) !== was) out.push(b); } else if (better(sim, s[key].slice(0, size), ranked(s, b).slice(0, 14), size, (l) => { s[key] = l; })) out.push(b); }
+  if (a.heroes && wished(s)) { if (bestLine(s)) out.push('squad'); } else if (a.heroes) {
     const now = [...s.heroes.line], lv = now.map((id) => s.heroes.own[id].lv), pool = rankedHeroes(s).slice(0, 10), real = Object.fromEntries([...new Set([...pool, ...now])].map((id) => [id, s.heroes.own[id].lv])); let want = null;
     if (better(sim, now, pool, HERO_RULES.size, (l) => { for (const id in real) s.heroes.own[id].lv = real[id]; if (l !== now) l.forEach((id, i) => { s.heroes.own[id].lv = lv[i] ?? 1; }); s.heroes.line = want = l; })) {
       for (const id in real) s.heroes.own[id].lv = real[id]; s.heroes.line = now; setLine(s, want); out.push('squad');

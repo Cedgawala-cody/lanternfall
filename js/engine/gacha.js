@@ -87,7 +87,9 @@ export function grant(s, banner, id) {
 
 const strength = (s, banner, id) => worth(banner, id, GACHA.starPower(s[banner][id].stars));
 export const ranked = (s, banner) => Object.keys(s[banner]).map((id) => [id, strength(s, banner, id)]).sort((a, b) => b[1] - a[1]).map(([id]) => id);
-export function slotStrongest(s, banner) { s[slotKey[banner]] = ranked(s, banner).slice(0, slotCount[banner](s)); }
+/** The strongest first, but nothing below the tier the player asked for while there is enough above it. */
+export function chosen(s, banner) { const l = ranked(s, banner), t = s.auto?.pilot?.want?.[banner] || 0; if (!t) return l; const ok = (id) => info(banner, id).tier >= t; return [...l.filter(ok), ...l.filter((id) => !ok(id))]; }
+export function slotStrongest(s, banner) { s[slotKey[banner]] = chosen(s, banner).slice(0, slotCount[banner](s)); }
 /** Let go of everything unslotted, without stars, that is weaker than all slotted ones. */
 export function weakOnes(s, banner) {
   const slots = s[slotKey[banner]];
