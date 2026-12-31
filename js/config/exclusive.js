@@ -10,6 +10,7 @@ export const STORE_MOUNTS = {
 const look = (l) => Object.fromEntries(l.map(([part, s, x]) => [part, { s, r: 7, f: 2, x }]));
 /* Whole outfits. A set only changes how you look. */
 export const OUTFITS = {
+  firstlight: { name: 'First Light', note: 'Gold and lantern light, only for beta testers.', look: look([['hat', 86, 'crystal'], ['outfit', 101, 'plate'], ['weapon', 35, 'greatsword'], ['back', 114, 'angel'], ['aura', 160, 'star'], ['lantern', 13, 'glow'], ['hands', 306, 'gauntlets'], ['boots', 244, 'sabatons']]) },
   dawn: { name: 'Dawnguard', note: 'White gold, wings and a halo.', look: look([['hat', 86, 'halo'], ['outfit', 12, 'plate'], ['weapon', 15, 'greatsword'], ['back', 101, 'angel'], ['aura', 83, 'star'], ['lantern', 13, 'glow'], ['hands', 9, 'gauntlets'], ['boots', 142, 'sabatons']]) },
   moon: { name: 'Moonveil', note: 'Crystal, starlight and quiet wings.', look: look([['hat', 30, 'crystal'], ['outfit', 4, 'stars'], ['weapon', 129, 'staff'], ['back', 59, 'butterfly'], ['aura', 42, 'moon'], ['lantern', 20, 'glow'], ['hands', 25, 'wraps'], ['boots', 6, 'slippers']]) },
   bloom: { name: 'Blossom Festival', note: 'Petals follow wherever you go.', look: look([['hat', 2, 'flowers'], ['outfit', 21, 'robe'], ['weapon', 28, 'umbrella'], ['back', 60, 'fairy'], ['aura', 2, 'petal'], ['lantern', 34, 'glow'], ['hands', 2, 'wraps'], ['boots', 33, 'slippers']]) },
@@ -17,9 +18,11 @@ export const OUTFITS = {
 };
 /* Colours for your name, in place of the ones that floor and gear give. */
 export const NAMES = {
+  firstlight: { name: 'First Light', list: ['#fffbe0', '#ffe28a', '#6fe6ff', '#ffe28a'], moving: true },
   aurora: { name: 'Aurora', list: ['#7dffd0', '#6fb8ff', '#c98bff', '#ff8ad0'], moving: true }, sunfire: { name: 'Sunfire', list: ['#fff6b0', '#ffb42e', '#ff5a3d', '#ffb42e'], moving: true },
   blossom: { name: 'Blossom', list: ['#ffffff', '#ffb0d6', '#ff6fa8', '#ffb0d6'], moving: true }, venom: { name: 'Toxic', list: ['#eaff5a', '#5fff7a', '#1fd0b0', '#5fff7a'], moving: true },
 };
 export const HONOURS = {
+  beta: { text: 'Beta Tester', s: 3000000101, fx: { xp: 40, gold: 40, luck: 15 } },
   light: { text: 'Keeper of the Last Light', s: 3000000011, fx: { gold: 40, luck: 25 } }, storm: { text: 'Stormborn Sovereign', s: 3000000023, fx: { atkPct: 30, haste: 8 } }, moon: { text: 'Child of the Moon', s: 3000000037, fx: { xp: 50, hpPct: 25 } },
 };

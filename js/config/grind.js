@@ -34,6 +34,8 @@ export const HEIRLOOMS = {
   wings:   { name: 'Stormreach Wings',       slot: 'back',    look: look(101, 'angel'),     fx: { comp: 30 },    cost: { coil: 3, grip: 2 },           text: 'The storm wants them back.' },
   halo:    { name: 'Halo of the Unread',     slot: 'aura',    look: look(42, 'moon'),       fx: { elem: 25 },    cost: { sigil: 3, coil: 1, core: 1 }, text: 'Every letter ever crossed out, still glowing.' },
 };
+/* Only for beta testers: it cannot be made, but whoever has it can raise its level like any other. */
+HEIRLOOMS.firstlight = { name: 'First Light Blade', gift: true, slot: 'weapon', look: look(35, 'greatsword'), fx: { atkPct: 25, xp: 25 }, cost: { core: 1, lens: 1, coil: 1, bell: 1, grip: 1 }, text: 'Forged on the first day, for those who came before the doors were open.' };
 /* Great works need a Weekly Crest each. */
 export const WORKS = {
   alloy: { name: 'Ninefold Alloy',  cost: { grip: 3, core: 3, coil: 3, '@crest': 1 }, pic: { key: 'w_alloy', seed: 31, hue: 22, sat: 90, tier: 5, form: 'geode' } },

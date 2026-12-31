@@ -8,8 +8,11 @@ const STEPS = [
   ['shirt', 'Fill your squad', (s) => s.heroes.line.length >= Math.min(5, Object.keys(s.heroes.own).length) && s.heroes.line.length > 2, (g) => g.renderer.open('squad'), 'Press Best five'],
   ['flag', 'Reach floor 10', (s) => s.bestFloor >= 10, (g) => g.renderer.open('arena'), 'It climbs by itself. Tap the enemy to help'],
   ['scroll', 'Look at your quests', null, (g) => g.renderer.open('quests'), 'Finished ones pay gems'],
+  ['chest', 'Enhance your weapon', (s) => Object.keys(s.grind.enh.weapon?.lv || {}).length > 0, (g) => g.renderer.open('grind', false, 'enh'), 'It takes 12 materials of one area'],
   ['mug', 'Visit a town', (s) => !!s.place, (g) => g.renderer.open('town'), 'Pick any place to go there'],
   ['fish', 'Catch a fish', (s) => s.fishing.n > 0, (g) => g.mode.start('harbor'), 'Drop the line and pull when it bites'],
+  ['chest', 'Finish a daily quest', (s) => s.grind.marks > 0 || Object.keys(s.grind.seal).length > 0, (g) => g.renderer.open('grind', false, 'today'), 'They earn special classes'],
+  ['star', 'Ascend for the first time', (s) => s.stats.ascensions > 0, (g) => g.renderer.open('ascension'), 'From floor 40 on. Weapons stay'],
 ];
 export const GUIDE_END = STEPS.length;
 export function setupGuide(g) {

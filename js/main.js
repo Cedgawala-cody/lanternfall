@@ -32,6 +32,7 @@ import { called as pilotName } from './features/pilot.js';
 import { PASS } from './config/wares.js';
 import { dayOf } from './features/clean.js';
 import { setupGuide } from './ui/guide.js';
+import { setupTour } from './ui/tour.js';
 import { setupLoot } from './ui/loot.js';
 import { toast, dialog } from './ui/overlay.js';
 import { awaySummary, idleCard } from './ui/idle.js';
@@ -200,7 +201,7 @@ async function boot() {
   addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
   if (channel) channel.onmessage = (e) => { if (e.data !== me) game.yieldTo(); };
   follow(game, link);
-  greetClasses(game); if (link?.owner) game.renderer.addMenu('hammer', 'Admin', () => toggle(game));      // only on the owner's own account
+  setupTour(game); greetClasses(game); if (link?.owner) game.renderer.addMenu('hammer', 'Admin', () => toggle(game));      // only on the owner's own account
   if (!link?.api || link.owner) listen(game);          // online, the hidden tools are for the owners only
   if (!link?.api || link.owner || ['localhost', '127.0.0.1'].includes(location.hostname)) window.lanternfall = game;          // handy in the browser console, but not for players online
 }

@@ -73,7 +73,9 @@ export function wants(s, id) {
   const l = LEGENDS[id]; if (l && !levelOf(s, id)) return [...Object.entries(l.need).map(([k, n]) => [`${HEIRLOOMS[k].name}, level ${n}`, levelOf(s, k) >= n, k, n]), ...l.finds.map((k) => [FINDS[k].name, have(s, k) > 0, k, 1])];
   if (id === FINAL.key && !levelOf(s, id)) return [...Object.keys(LEGENDS).map((k) => [LEGENDS[k].name, levelOf(s, k) > 0, k, 1]), ...KEYS.map((k) => [`${nameOf(k)}, rank ${FINAL.rank}`, classRank(s, k) >= FINAL.rank, k, FINAL.rank])]; return [];
 }
-export const canMake = (s, id) => !!kindOf(id) && !['mat', 'find'].includes(kindOf(id)) && Object.entries(costOf(s, id)).every(([k, n]) => have(s, k) >= n) && wants(s, id).every((w) => w[1]);
+/** Not to be made by anyone who was not given it. */
+export const locked = (s, id) => !!HEIRLOOMS[id]?.gift && !levelOf(s, id);
+export const canMake = (s, id) => !!kindOf(id) && !locked(s, id) && !['mat', 'find'].includes(kindOf(id)) && Object.entries(costOf(s, id)).every(([k, n]) => have(s, k) >= n) && wants(s, id).every((w) => w[1]);
 /** Makes it once. Returns { id, name, level, first } or null. */
 export function make(sim, id) {
   const s = sim.s, G = s.grind; if (!canMake(s, id)) return null; const kind = kindOf(id), was = levelOf(s, id); for (const [k, n] of Object.entries(costOf(s, id))) take(s, k, n); if (kind !== 'enh') s.stats.crafts++;
@@ -82,6 +84,8 @@ export function make(sim, id) {
   else { G.own[id] = was + 1; const d = HEIRLOOMS[id] || LEGENDS[id], own = s.looks.own[d.slot]; if (!own.some((x) => x.s === d.look.s && x.x === d.look.x && x.r === d.look.r)) { own.unshift({ ...d.look }); s.looks.worn[d.slot] = { ...d.look }; delete s.looks.dyes[d.slot]; } }
   sim.recompute(); return { id, kind, name: nameOf(id), level: was + 1, first: !was };
 }
+/** Hands over an heirloom that cannot be made. */
+export function gift(sim, id) { const s = sim.s, d = HEIRLOOMS[id], own = s.looks.own[d.slot]; if (s.grind.own[id]) return false; s.grind.own[id] = 1; if (!own.some((x) => x.s === d.look.s && x.x === d.look.x)) own.unshift({ ...d.look }); sim.recompute(); return true; }
 /** Everything that is still missing, worked out down to the raw materials: { id: amount }. */
 export function missing(s, id, times = 1) {
   const out = {}, left = {}, need = (k, n) => { left[k] ??= have(s, k); const use = Math.min(left[k], n); left[k] -= use; n -= use; if (n <= 0) return; if (PARTS[k] || WORKS[k]) for (const [j, m] of Object.entries(costOf(s, k))) need(j, m * n); else give(out, k, n); };
