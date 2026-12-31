@@ -3,7 +3,8 @@
             times and currencies with plain rules.
    say()    answers a sentence: it does what was asked, remembers it for later, or explains.
    tick()   follows the orders: the task in hand, the ones after it, and standing rules ("when ... then ..."). Also while away.
-   It learns from the player: when it guessed wrong and is told what was meant, that sentence is remembered. */
+   It learns from the player: words ("X means Y"), notes ("remember that ..."), and sentences it first got wrong.
+   What it knows about the game comes from the wiki, see lore.js. */
 import { D, fmt } from '../core/bignum.js';
 import { BRAIN } from '../config/brain.js';
 import { CURRENCIES } from '../config/shops.js';
@@ -21,7 +22,9 @@ import { pointsLeft } from './skills.js';
 import * as More from './auto-more.js';
 import * as Auto from './auto.js';
 import * as Mind from './mind.js';
-import { int, num, list, str } from './clean.js';
+import * as Lore from './lore.js';
+import { dungName } from './league.js';
+import { int, num, list, str, weekOf } from './clean.js';
 
 /* ---------- The network ---------- */
 const bytes = (b) => Int8Array.from(atob(b), (c) => c.charCodeAt(0));
@@ -46,7 +49,7 @@ const RES = {
   gems: { re: /\b(?:gems?|diamonds?|hiyas|dias)\b/, get: (s) => s.gems }, gold: { re: /\b(?:gold|coins?|ginto|money|pera)\b/, get: (s) => s.gold }, dust: { re: /\b(?:forge dust|dust)\b/, get: (s) => s.dust }, xp: { re: /\b(?:xp|exp|experience|levels?)\b/, name: 'experience', get: (s) => s.xp },
   comets: { re: /\b(?:comet tickets?|comets?|tickets?)\b/, get: (s) => s.wish.comets }, keys: { re: /\b(?:vault keys?|keys?)\b/, get: (s) => s.keys }, chimes: { re: /\b(?:bell chimes?|chimes?)\b/, get: (s) => s.chimes }, bridles: { re: /\b(?:golden horseshoes?|horseshoes?)\b/, name: 'Golden Horseshoes', from: 'The season, guardians and events. They call exclusive mounts.', get: (s) => s.mounts.bridles },
   shards: { re: /\b(?:soul shards?|shards?)\b/, get: (s) => s.shards }, embers: { re: /\bembers?\b/, get: (s) => s.embers }, marks: { re: /\b(?:guild marks?|marks?)\b/, get: (s) => s.marks }, scales: { re: /\b(?:calamity scales?|scales?)\b/, get: (s) => s.scales },
-  pearls: { re: /\bpearls?\b/, name: 'Pearls', from: 'Fishing.', get: (s) => s.fishing.pearls }, quartz: { re: /\bquartz\b/, name: 'Quartz', from: 'Mining.', get: (s) => s.mining.quartz }, clover: { re: /\bclovers?\b/, name: 'Clovers', from: 'The garden.', get: (s) => s.farm.clover }, treats: { re: /\b(?:pet )?treats?\b/, name: 'Pet Treats', from: 'Daily gifts, summons and visits.', get: (s) => s.pets.treats },
+  pearls: { re: /\bpearls?\b/, name: 'Pearls', from: 'We get them by fishing, see Explore.', get: (s) => s.fishing.pearls }, quartz: { re: /\bquartz\b/, name: 'Quartz', from: 'We get it by mining, see Explore.', get: (s) => s.mining.quartz }, clover: { re: /\bclovers?\b/, name: 'Clovers', from: 'We get them for crops from the garden.', get: (s) => s.farm.clover }, treats: { re: /\b(?:pet )?treats?\b/, name: 'Pet Treats', from: 'Daily gifts, summons and visits.', get: (s) => s.pets.treats },
 };
 const nameOf = (r) => RES[r].name || CURRENCIES[r].name, amount = (r, s) => fmt(D(RES[r].get(s)));
 const JOBS = [[/world ?boss/, 'bosses'], [/forg|upgrade gear/, 'forge'], [/shop|buy/, 'shops'], [/cook|kitchen|meal/, 'kitchen'], [/workshop|craft/, 'craft'], [/breed/, 'breed'], [/pet/, 'pets'], [/raid|dungeon/, 'raids'], [/trial|tower|arena/, 'trials'], [/map|treasure/, 'maps'], [/guild/, 'guild'], [/party|member/, 'party'], [/contest|duel/, 'contest'], [/tid(?:y|i)|weak ones/, 'tidy'], [/claim|collect|reward|quest/, 'claim'], [/relic|companion|vault|chime/, 'pulls'], [/mount|horseshoe/, 'stable'], [/summon|gacha|pull/, 'wish'], [/garden|plant/, 'garden'], [/class/, 'cls'], [/squad|hero/, 'heroes'], [/skill|card/, 'learn'], [/fortune|food|eat/, 'town'], [/tool|rod|pick/, 'tools'], [/transcend/, 'transcend'], [/ascen/, 'ascend']];
@@ -54,9 +57,12 @@ const UNIT = { s: 1, sec: 1, m: 60, min: 60, h: 3600, hr: 3600, hour: 3600, d: 8
 const seconds = (n, u) => (/^half/.test(n) ? 0.5 : /^(?:an?|one|isang)$/.test(n) ? 1 : Number(n)) * (/^s/.test(u) ? 1 : /^m/.test(u) ? 60 : /^(?:h|oras)/.test(u) ? 3600 : 86400);
 const MANY = { k: 1e3, m: 1e6, b: 1e9, t: 1e12 };
 export const tidy = (t) => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2018\u2019'`]/g, '').replace(/(\d),(?=\d{3})/g, '$1').replace(/[^a-z0-9.%+ ]+/g, ' ').replace(/\.(?!\d)/g, ' ').replace(/\s+/g, ' ').trim();
+/* The weekly dungeon has a new name every Monday, always made of these words. */
+const DUNGEON = /\b(?:the )?(?:sunken|burning|paper|silent|upside ?down|clockwork|hungry|frozen) (?:archive|crypt|kitchen|observatory|aqueduct|theat(?:re|er)|prison|garden)\b/, ASKS = /^(?:why|what|whats|how|is|are|should|does|did|when|which|who|whos|where|tell me|explain|bakit|paano|ano|sino|saan|dapat ba)\b/;
+const WORK = [['fish', /\b(?:fish(?:ing)?|mangisda|isda)\b/], ['mine', /\b(?:mine|mines|mining|mina|magmina|dig|digging)\b/], ['garden', /\b(?:garden(?:ing)?|hardin|magtanim|planting)\b/]];
 /** One order or question. Returns { i, p, top, sec, floor, n, res, job, t }. */
 export function read(text, taught = []) {
-  let t = tidy(text); const o = { raw: String(text).trim(), t }; let m;
+  let t = tidy(text).replace(DUNGEON, 'weekly dungeon'); const o = { raw: String(text).trim(), t }; let m;
   if ((m = TIME.exec(t)) && !(m[2] === 'm' && /gold|gem|dust|zres/.test(t.slice(m.index + m[0].length, m.index + m[0].length + 8)))) { o.sec = Math.min(30 * 86400, Math.max(5, seconds(m[1], m[2]))); t = t.replace(m[0], `# ${o.sec % 3600 ? 'minutes' : 'hours'}`); }
   if ((m = /\bfloor (?:number )?(\d+(?:\.\d+)?)(k?)\b/.exec(t) || /\b(\d+)(?:st|nd|rd|th) floor\b/.exec(t) || /\b(?:f|fl|flr)\.? ?(\d+)\b/.exec(t))) { o.floor = Math.max(1, Math.round(Number(m[1]) * (m[2] === 'k' ? 1e3 : 1))); t = t.replace(m[0], 'floor #'); }
   if ((m = /\b(\d+(?:\.\d+)?)\s*([kmbt])?\b/.exec(t))) { o.n = Number(m[1]) * (MANY[m[2]] || 1); t = t.replace(m[0], '#'); } t = t.replace(/\d+/g, '#');
@@ -71,6 +77,12 @@ export function read(text, taught = []) {
   /* A question is never an order, however much it sounds like one. */
   if (DO.has(i) && /^(?:why|what|how|is|are|should|does|did|when|which|bakit|paano|ano|dapat ba)\b/.test(plain) && !/^(?:what|how) about/.test(plain)) { if (/ascen|prestige|reset/.test(plain)) i = /^(?:what|how|ano|paano)/.test(plain) ? 'explain' : 'worth'; else if (/^(?:why|bakit)/.test(plain)) i = 'stuck'; else if (p < 0.75 && TOPICS.some(([re]) => re.test(plain))) i = 'explain'; if (!DO.has(i)) p = Math.max(p, 0.6); } else if (i === 'did' && /^what happens/.test(plain) && TOPICS.some(([re]) => re.test(plain))) { i = 'explain'; p = 0.7; }
   if (i === 'push' && o.floor && /\b(?:back|down)\b/.test(plain)) i = 'goto'; if (i === 'goto' && !o.floor) i = 'push'; if (i === 'transcend' && !/trans/.test(plain)) i = 'ascend'; if (i === 'have' && !o.res) o.all = true;
+  if (not && /\bdungeon\b/.test(plain) && !/raid/.test(plain)) { i = 'joboff'; o.job = 'contest'; p = 0.9; }
+  /* Names of things to do say more than the words around them. */
+  const asks = ASKS.test(plain), about = WORK.filter(([, re]) => re.test(plain)); if (!asks && !not) {
+    if (/\bdungeon\b/.test(plain) && !/raid|switch|turn/.test(plain)) { i = 'dungeon'; p = 0.97; }
+    else if (about.length === 1 && (o.sec || /^(?:(?:only|just|please|pls|then|now|and|lets|tara|okay|ok) )*(?:go|do|start|play)\b/.test(plain)) && !/\b(?:turn|switch|enable|better|spend|sell|shop|event|rod|boss)\b/.test(plain)) { i = about[0][0]; p = Math.max(p, 0.95); }
+  }
   return { ...o, t: plain, i, p, top };
 }
 function near(a, b) { const x = vector(a), y = vector(b); let v = 0; for (const [i, n] of x) v += n * (y.get(i) || 0); return v; }
@@ -94,14 +106,14 @@ export function rule(text) {
 const inWords = (c) => (c.k === 'floor' ? `we reach floor ${fmt(c.n)}` : c.k === 'res' ? `we have ${fmt(c.n)} ${nameOf(c.r)}` : c.k === 'stuck' ? 'we are stuck' : c.k === 'level' ? `we reach level ${fmt(c.n)}` : c.k === 'in' ? `${span(c.n)} have passed` : `every ${span(c.n).replace(/^1 /, '')}`);
 
 /* ---------- What it keeps ---------- */
-export const NAME = 'Wick', fresh = () => ({ name: '', style: 0, now: null, queue: [], rules: [], log: [], taught: [], trace: [], farm: 0, hold: false, left: 0, seen: 0, hint: 0, id: 1 });
-const DO = new Set(['push', 'farm', 'hold', 'resume', 'goto', 'ascend', 'noascend', 'yesascend', 'transcend', 'save', 'spendfree', 'summon', 'nosummon', 'relics', 'mounts', 'fish', 'mine', 'garden', 'town', 'rest', 'stairs', 'worldboss', 'trials', 'raids', 'forge', 'gear', 'squad', 'class', 'jobon', 'joboff', 'brave', 'careful', 'balanced', 'pilotoff', 'piloton', 'everything']);
-const KNOWN = new Set(BRAIN.I), task = (x) => (x && DO.has(x.i) ? { i: x.i, ...(num(x.floor) >= 1 ? { floor: int(x.floor, 1, 1, 1e8) } : {}), ...(num(x.sec) > 0 ? { sec: num(x.sec, 0, 5, 30 * 86400) } : {}), ...(num(x.n) > 0 ? { n: num(x.n, 0, 0, 1e300) } : {}), ...(Object.hasOwn(RES, x.res || '') ? { res: x.res } : {}), ...(Auto.SWITCHES[x.job] ? { job: x.job } : {}), ...(num(x.until) > 0 ? { until: num(x.until) } : {}) } : null);
+export const NAME = 'Wick', fresh = () => ({ name: '', style: 0, now: null, queue: [], rules: [], log: [], taught: [], words: [], notes: [], later: false, trace: [], farm: 0, hold: false, left: 0, seen: 0, hint: 0, id: 1 });
+const DO = new Set(['push', 'farm', 'hold', 'resume', 'goto', 'ascend', 'noascend', 'yesascend', 'transcend', 'save', 'spendfree', 'summon', 'nosummon', 'relics', 'mounts', 'fish', 'mine', 'garden', 'town', 'rest', 'stairs', 'worldboss', 'dungeon', 'trials', 'raids', 'forge', 'gear', 'squad', 'class', 'jobon', 'joboff', 'brave', 'careful', 'balanced', 'pilotoff', 'piloton', 'everything']);
+const KNOWN = new Set([...BRAIN.I, 'dungeon']), task = (x) => (x && DO.has(x.i) ? { i: x.i, ...(num(x.floor) >= 1 ? { floor: int(x.floor, 1, 1, 1e8) } : {}), ...(num(x.sec) > 0 ? { sec: num(x.sec, 0, 5, 30 * 86400) } : {}), ...(num(x.n) > 0 ? { n: num(x.n, 0, 0, 1e300) } : {}), ...(Object.hasOwn(RES, x.res || '') ? { res: x.res } : {}), ...(Auto.SWITCHES[x.job] ? { job: x.job } : {}), ...(num(x.until) > 0 ? { until: num(x.until) } : {}) } : null);
 const cond = (c) => (c && ['floor', 'res', 'stuck', 'level', 'in', 'every'].includes(c.k) && (c.k !== 'res' || Object.hasOwn(RES, c.r || '')) ? { k: c.k, n: num(c.n, 0, 0, 1e300), ...(c.k === 'res' ? { r: c.r } : {}) } : null);
 export function clean(r) {
   const f = fresh(); if (!r || typeof r !== 'object') return f;
   return { name: str(r.name, 14), style: int(r.style, 0, -1, 1), now: task(r.now), queue: list(r.queue, task, 12), rules: list(r.rules, (x) => { const w = cond(x?.when), d = list(x?.todo, task, 6); return w && d.length ? { id: int(x.id, 1, 1), when: w, todo: d, at: num(x.at, 0), ...(x.off ? { off: true } : {}) } : null; }, 20),
-    log: list(r.log, (x) => (x && typeof x.t === 'string' ? { w: x.w === 'me' ? 'me' : 'it', t: x.t.slice(0, 900), at: num(x.at, 0) } : null), 60), taught: list(r.taught, (x) => (Array.isArray(x) && typeof x[0] === 'string' && KNOWN.has(x[1]) ? [x[0].slice(0, 120), x[1]] : null), 80), trace: list(r.trace, (x) => (Array.isArray(x) && x.length === 4 ? [num(x[0]), int(x[1], 1, 1), str(x[2], 40), num(x[3])] : null), 40),
+    log: list(r.log, (x) => (x && typeof x.t === 'string' ? { w: x.w === 'me' ? 'me' : 'it', t: x.t.slice(0, 900), at: num(x.at, 0) } : null), 60), taught: list(r.taught, (x) => (Array.isArray(x) && typeof x[0] === 'string' && KNOWN.has(x[1]) ? [x[0].slice(0, 120), x[1]] : null), 80), words: list(r.words, (x) => (Array.isArray(x) && str(x[0], 60) && str(x[1], 160) ? [str(x[0], 60), str(x[1], 160)] : null), 60), notes: list(r.notes, (x) => str(x, 200) || null, 40), later: !!r.later, trace: list(r.trace, (x) => (Array.isArray(x) && x.length === 4 ? [num(x[0]), int(x[1], 1, 1), str(x[2], 40), num(x[3])] : null), 40),
     farm: num(r.farm, 0), hold: !!r.hold, left: num(r.left, 0, 0, 30 * 86400), seen: int(r.seen), hint: num(r.hint, 0), id: int(r.id, 1, 1) };
 }
 const P = (s) => s.auto.pilot; export const called = (s) => P(s).name || NAME;
@@ -135,6 +147,7 @@ const ACT = {
   fish: trip('harbor', 'fishing', 'Off to the harbor to fish', 'Say \u201cback to the stairs\u201d when it is enough.'), mine: trip('mine', 'mining', 'Down into the mine', 'Say \u201cback to the stairs\u201d when it is enough.'), garden: trip('farm', 'farm', 'To the garden', 'Say \u201cback to the stairs\u201d when it is enough.'), town: trip('tavern', null, 'To the tavern', 'I come back when we are rested, or when you say so.'), rest: trip('spring', null, 'To the hot spring', 'I come back when we are fully rested.'),
   stairs(sim) { const was = home(sim); if (P(sim.s).now && ['fish', 'mine', 'garden', 'town', 'rest'].includes(P(sim.s).now.i)) P(sim.s).now = null; return was ? 'Back on the stairs.' : 'We are on the stairs already.'; },
   worldboss(sim) { if (sim.s.place) home(sim); sim.want = 'worldboss'; flip(sim.s, 'bosses', true); return 'I join the world boss as soon as one is there. If none is around now, I wait for the next.'; },
+  dungeon(sim) { if (sim.bus.quiet) { P(sim.s).later = true; return 'The weekly dungeon needs the game open, so I go in as soon as you are back.'; } if (busy(sim)) return 'One fight at a time. Ask me again in a moment.'; if (sim.s.place) home(sim); free(sim); sim.want = 'dungeon'; sim.went = false; return { t: `Off to ${dungName(weekOf())}, this week\u2019s dungeon. Three minutes, as many rooms as we can.`, long: true }; },
   trials(sim) { const did = []; if (busy(sim)) return 'One fight at a time. Ask me again in a moment.'; Auto.trials(sim, did); sim.recompute(); return did.length ? `${did.join('. ')}.` : 'Nothing left to win there right now. Tower, daily boss and arena are all done.'; },
   raids(sim) { const did = []; if (busy(sim)) return 'One fight at a time. Ask me again in a moment.'; if (sim.s.place) home(sim); More.raids(sim, did); return sim.raid || did.length ? did.length ? `${did.join('. ')}.` : 'The raid is on its way.' : 'No raid is ready with good odds. I watch out for the next one.'; },
   forge(sim) { const s = sim.s, was = SLOT_KEYS.reduce((n, k) => n + s.forge[k], 0); Mind.spend(sim, false, true, 400); const n = SLOT_KEYS.reduce((x, k) => x + s.forge[k], 0) - was; return n ? `Forged ${n} time${n > 1 ? 's' : ''}, where it helps most.` : 'There is not enough gold and dust for another forge level yet.'; },
@@ -148,7 +161,7 @@ const ACT = {
 };
 const ask = (t) => ({ t, ask: true });
 const LONG = { push: (a) => `climb to floor ${fmt(a.floor)}`, farm: (a) => `farm ${a.res ? nameOf(a.res).toLowerCase() : 'gold'}${spell(a.sec)}`, hold: (a) => `stay here${spell(a.sec)}`, goto: (a) => `go to floor ${fmt(a.floor || 1)}${spell(a.sec)}`, save: (a) => `keep ${a.n ? `${fmt(a.n)} ` : 'all '}${nameOf(a.res || 'gems')}`, spendfree: (a) => `spend ${nameOf(a.res || 'gems')}`, summon: (a) => `summon ${a.n ? `${fmt(a.n)} heroes` : 'ten heroes'}`, jobon: (a) => `switch on \u201c${Auto.SWITCHES[a.job]?.[0] || '?'}\u201d`, joboff: (a) => `switch off \u201c${Auto.SWITCHES[a.job]?.[0] || '?'}\u201d` };
-const SHORT = { resume: 'play as I think best', ascend: 'ascend', noascend: 'never ascend by myself', yesascend: 'ascend when it is worth it', transcend: 'transcend', nosummon: 'stop summoning', relics: 'pull relics and companions', mounts: 'call mounts', fish: 'go fishing', mine: 'go mining', garden: 'work in the garden', town: 'go to town', rest: 'rest at the hot spring', stairs: 'go back to the stairs', worldboss: 'join the world boss', trials: 'do tower, daily boss and arena', raids: 'send out a raid', forge: 'forge the gear', gear: 'find the best set-up', squad: 'level the squad', class: 'find a better class', brave: 'play bravely', careful: 'play carefully', balanced: 'play balanced', pilotoff: 'let go of the controls', piloton: 'take the controls', everything: 'do every job',
+const SHORT = { resume: 'play as I think best', ascend: 'ascend', noascend: 'never ascend by myself', yesascend: 'ascend when it is worth it', transcend: 'transcend', nosummon: 'stop summoning', relics: 'pull relics and companions', mounts: 'call mounts', fish: 'go fishing', mine: 'go mining', garden: 'work in the garden', town: 'go to town', rest: 'rest at the hot spring', stairs: 'go back to the stairs', worldboss: 'join the world boss', dungeon: 'do the weekly dungeon', trials: 'do tower, daily boss and arena', raids: 'send out a raid', forge: 'forge the gear', gear: 'find the best set-up', squad: 'level the squad', class: 'find a better class', brave: 'play bravely', careful: 'play carefully', balanced: 'play balanced', pilotoff: 'let go of the controls', piloton: 'take the controls', everything: 'do every job',
   status: 'say what I am doing', stuck: 'explain why we are stuck', eta: 'guess how long it takes', strong: 'show how strong we are', boss: 'talk about the next boss', next: 'give advice', did: 'tell what I did', rate: 'say how much we earn', have: 'count what we have', rules: 'list your orders', cancel: 'forget an order', help: 'show what I can do', explain: 'explain something in the game', who: 'talk about myself', hours: 'say how long you have played', store: 'open the Store' };
 export const phrase = (a) => (a.i === 'push' && !a.floor ? 'climb as high as we can' : LONG[a.i] ? LONG[a.i](a) : `${SHORT[a.i] || a.i}${['fish', 'mine', 'garden', 'town', 'rest'].includes(a.i) ? spell(a.sec) : ''}`);
 
@@ -176,23 +189,30 @@ const ANSWER = {
   have(sim, a) { const s = sim.s; if (a.res === 'xp') return `We are level ${fmt(s.level)}.`; return a.res ? `We have ${amount(a.res, s)} ${nameOf(a.res)}.${a.n ? D(RES[a.res].get(s)).gte(a.n) ? ' That is enough.' : ` That is ${fmt(D(a.n).sub(RES[a.res].get(s)))} short.` : ''}` : `We have ${['gold', 'gems', 'comets', 'dust', 'keys', 'chimes', 'bridles'].map((r) => `${amount(r, s)} ${nameOf(r)}`).join(', ')}.`; },
   rules(sim) { const p = P(sim.s), out = []; if (p.now) out.push(`Now: ${phrase(p.now)}.`); if (p.queue.length) out.push(`Then: ${p.queue.map(phrase).join(', then ')}.`); p.rules.forEach((r, i) => out.push(`${i + 1}. ${ruleWords(r)}`)); out.push(`Style: ${['careful', 'balanced', 'brave'][p.style + 1]}. I keep ${sim.s.auto.reserve >= 1e14 ? 'all' : fmt(sim.s.auto.reserve)} gems.`); return p.now || p.queue.length || p.rules.length ? `${out.join('\n')}\nSay \u201ccancel order 1\u201d to remove one.` : `No standing orders. ${out[0]}`; },
   cancel(sim, a) { const p = P(sim.s), all = /\b(?:all|every|list|rules|orders|lahat)\b/.test(a.t || ''); if (a.n && p.rules[a.n - 1]) { const [r] = p.rules.splice(a.n - 1, 1); return `Forgotten: ${ruleWords(r)}`; } if (all) { const n = p.rules.length + p.queue.length + (p.now ? 1 : 0); p.rules = []; p.queue = []; p.now = null; free(sim); return n ? 'All orders are forgotten. I go back to my own judgement.' : 'There were no orders to forget.'; } if (p.now || p.queue.length || p.farm || p.hold) { const t = p.now ? phrase(p.now) : 'that'; p.now = null; p.queue = []; free(sim); if (sim.s.place) home(sim); return `Forgotten: ${t}. I go back to climbing.`; } if (p.rules.length) { const r = p.rules.pop(); return `Forgotten: ${ruleWords(r)}`; } return 'There is nothing to cancel.'; },
-  help: () => 'Talk to me as you like, in English or Taglish. For example:\n\u2022 Push to floor 500, then ascend\n\u2022 Go fishing for 20 minutes every 3 hours\n\u2022 When we have 30 keys, pull relics\n\u2022 Keep 20k gems\n\u2022 Why are we stuck?\n\u2022 How long until floor 400?\n\u2022 Be braver\nIf I get something wrong, tell me what you meant, and I remember it.',
+  help: () => 'Talk to me as you like, in English or Taglish. For example:\n\u2022 Push to floor 500, then ascend\n\u2022 Go fishing for 20 minutes every 3 hours\n\u2022 When we have 30 keys, pull relics\n\u2022 Keep 20k gems\n\u2022 Why are we stuck?\n\u2022 How long until floor 400?\n\u2022 What is a Blood Moon?\n\u2022 Who is the boss on floor 75?\n\u2022 Grind means farm gold\nIf I get something wrong, tell me what you meant, and I remember it.',
   explain(sim, a) { if (a.res && /\b(?:how|where|paano|saan|get|find|makakuha)\b/.test(a.t)) return `${cap(nameOf(a.res))}: ${RES[a.res].from || CURRENCIES[a.res]?.from || 'from every enemy.'}`; const x = TOPICS.find(([re]) => re.test(a.t)); return x ? x[1] : a.res ? `${cap(nameOf(a.res))}: ${RES[a.res].from || CURRENCIES[a.res]?.from || 'from every enemy.'}` : { t: 'I do not know that one. The wiki has a page on nearly everything.', none: true }; },
-  who(sim) { const k = sim.s.auto.mind; return `I am ${called(sim.s)}, a small AI made just for this game. I have a neural network that reads what you write, and I work out every fight before it happens. I run on your device, and nothing you tell me leaves it. I know Lanternfall well and little else.${k.seen ? ` So far I was right about ${k.right} of ${k.seen} close bosses.` : ''}${P(sim.s).taught.length ? ` You have taught me ${P(sim.s).taught.length} sentence${P(sim.s).taught.length > 1 ? 's' : ''}.` : ''}`; },
+  who(sim) { const k = sim.s.auto.mind; return `I am ${called(sim.s)}, a small AI made just for this game. I have a neural network that reads what you write, and I work out every fight before it happens. I run on your device, and nothing you tell me leaves it. I have read the whole wiki, and know little else.${k.seen ? ` So far I was right about ${k.right} of ${k.seen} close bosses.` : ''}${P(sim.s).taught.length ? ` You have taught me ${P(sim.s).taught.length} sentence${P(sim.s).taught.length > 1 ? 's' : ''}.` : ''}`; },
   hours: (sim) => { const t = sim.s.stats; return `${span(t.playTime)} of climbing in all. Counted since the last update: ${span(t.online)} online and ${span(t.offline)} offline.`; },
   hello: (sim) => `Hello${sim.s.title.name && sim.s.title.name !== 'Lamplighter' ? `, ${sim.s.title.name}` : ''}! ${ANSWER.status(sim)}`, bye: () => 'See you! I keep climbing while you are away, and tell you about it later.', thanks: () => pick(['Any time.', 'Walang anuman!', 'Happy to help.']), praise: () => pick(['Thank you! On to the next floor.', 'We make a good team on these stairs.', 'Salamat! The lantern did most of the work.']),
   scold: () => ({ t: 'Sorry about that. What did you mean? Say it in other words, or choose one:', retry: true }), joke: () => pick(['Why did the slime climb the stairs? It heard the drops were better up there.', 'A skeleton asked for a raise. The boss said it had no backbone. It left with its head held high, under one arm.', 'I asked the bat for directions. It said: hang left.', 'The mimic opened a shop. Everything must go. Including the customers.', 'What do you call a brave lamplighter? De-lighted.']), howareyou: (sim) => `All my numbers add up, so I am fine. ${chance(sim) >= 85 ? 'The next boss looks easy, too.' : 'The next boss worries me a little.'}`,
   nameit(sim, a) { const m = /(?:name (?:is|to)(?: now)?|call (?:you|yourself)|called|named?(?: you)?|name you|mo ay|kitang|be)\s+(?:now\s+)?([\p{L}\p{N}][\p{L}\p{N} _-]{0,13})\s*[.!]?$/iu.exec(a.raw), n = m?.[1].trim(); if (!n) return ask('What should my name be? Say \u201cyour name is ...\u201d.'); P(sim.s).name = n; return `${n}. I like it. That is my name from now on.`; },
   love: () => 'That is kind of you. I am only a program that is good at stairs, so keep the big feelings for the people around you. I will keep the lantern lit.', store: () => ({ t: 'Opening the Store for you. What you buy there is up to you: I never touch Lumens.', open: 'topup' }),
-  none: (sim) => ({ t: 'That is outside of what I know. I only understand Lanternfall: climbing, fighting, gear, gems, fishing and so on. Say \u201chelp\u201d for examples.', none: true, h: sim ? undefined : 0 }),
+  none: (sim) => ({ t: 'That is outside of what I know. I only understand Lanternfall: climbing, fighting, gear, gems, fishing and so on. You can also teach me a word: \u201cgrind means farm gold\u201d.', none: true, h: sim ? undefined : 0 }),
 };
 const pick = (l) => l[Math.floor(Math.random() * l.length)], ruleWords = (r) => (r.when.k === 'every' ? `${cap(inWords(r.when))}: ${r.todo.map(phrase).join(', then ')}.` : `When ${inWords(r.when)}: ${r.todo.map(phrase).join(', then ')}.`);
 
 /* ---------- One sentence in, one answer out ---------- */
 const slim = ({ i, floor, sec, n, res, job }) => ({ i, ...(floor ? { floor } : {}), ...(sec ? { sec } : {}), ...(n ? { n } : {}), ...(res ? { res } : {}), ...(job ? { job } : {}) });
 const RISKY = { ascend: (s) => canAscend(s) && `Ascending ends this run at floor ${fmt(s.runBest)} and brings ${fmt(shardGain(s))} Soul Shards. Shall I?`, transcend: (s) => canTranscend(s) && `Transcending also resets your ascensions and brings ${fmt(emberGain(s))} Embers. Shall I?`, spendfree: (s, a) => (a.res || 'gems') === 'gems' && s.gems >= 1000 && `That lets me spend all ${fmt(s.gems)} gems on summons. Shall I?` };
+/* "go fishing for 10 mins go mining do the dungeon": several orders without a comma. Cut before each verb, and keep the cuts only if every piece makes sense. */
+const VERBS = new Set('go do push climb farm ascend summon pull play rest start fight join cook mine fish forge visit mangisda magmina magtanim akyat balik'.split(' ')), LEAN = new Set('to dont not never please pls lets can you should only just stop will would i we and then also now wag huwag again must could gonna'.split(' '));
+const sure = (t) => { const r = read(t); return DO.has(r.i) && r.p > 0.6; };
+function runOn(part) {
+  const w = part.trim().split(/\s+/), l = [[]]; w.forEach((x, k) => { if (k && VERBS.has(tidy(x)) && !LEAN.has(tidy(w[k - 1]))) l.push([]); l.at(-1).push(x); }); if (l.length < 2 || ASKS.test(tidy(part))) return [part];
+  const out = []; let keep = ''; for (const x of l) { keep = `${keep} ${x.join(' ')}`.trim(); if (sure(keep)) { out.push(keep); keep = ''; } } if (keep || out.length < 2) return [part]; return out;
+}
 function split(text) {
-  const out = []; for (const part of String(text).split(/\s*(?:[;\n!?]+|\.(?=\s|$)|,?\s*\b(?:and then|then|after that|afterwards|tapos|pagkatapos)\b)\s*/i)) { if (!part?.trim()) continue; const l = part.split(/\s*(?:,|\band\b|\bat saka\b)\s*/i).filter((x) => x.trim()); if (l.length > 1 && l.every((x) => { const r = read(x); return DO.has(r.i) && r.p > 0.6; })) out.push(...l); else out.push(part); } return out.slice(0, 8);
+  const out = []; for (const part of String(text).split(/\s*(?:[;\n!?]+|\.(?=\s|$)|,?\s*\b(?:and then|then|after that|afterwards|tapos|pagkatapos)\b)\s*/i)) { if (!part?.trim()) continue; const l = part.split(/\s*(?:,|\band\b|\bat saka\b)\s*/i).filter((x) => x.trim()); if (l.length > 1 && l.every((x) => { const r = read(x); return DO.has(r.i) && r.p > 0.6; })) out.push(...l); else out.push(...runOn(part)); } return out.slice(0, 8);
 }
 /** Do a list of orders: the first long one becomes the task in hand, the rest wait for it. */
 function start(sim, l) {
@@ -201,9 +221,47 @@ function start(sim, l) {
 }
 let pending = null;                                                             // a question that waits for yes or no
 const reply = (sim, o) => { const r = typeof o === 'string' ? { t: o } : o; tell(sim, r.t, { ...(r.c?.length ? { c: r.c } : {}), ...(r.open ? { open: r.open } : {}), quiet: true }); return r; };
+/* ---------- Being taught ---------- */
+let puzzled = '';                                                               // the last sentence it could not make sense of
+const bare = (t) => t.trim().replace(/^["\u201c\u2018']+|["\u201d\u2019'.!]+$/g, '').trim(), literal = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** Words the player taught, put into words it knows. */
+function speak(p, t) { for (const [x, y] of [...p.words].sort((a, b) => b[0].length - a[0].length)) { const r = new RegExp(`(^|[^\\p{L}\\p{N}])${literal(x)}(?![\\p{L}\\p{N}])`, 'iu'); if (r.test(t)) return t.replace(r, (_, a) => a + y).slice(0, 300); } return t; }
+const clear = (sim, y) => { const r = read(y, P(sim.s).taught); return (KNOWN.has(r.i) && r.i !== 'none' && r.p > 0.5) || split(y).every(sure) || !!Lore.named(sim, y) || !!Lore.find(y)?.named; };
+function learnWord(sim, x, y) {
+  const p = P(sim.s); x = bare(x).toLowerCase(); y = bare(y).replace(/^(?:to|that|you should|you must) /i, ''); const k = tidy(x); if (k.length < 2 || x.length > 60 || y.length < 2) return 'Tell me like this: \u201cburning kitchen means the weekly dungeon\u201d.';
+  if (k === tidy(y)) return 'That is the same word twice.'; if (/^(?:yes|no|stop|help|cancel|i|you|we|the|a|it|go|do)$/.test(k)) return `I need \u201c${x}\u201d for other things. Pick a word that is a little longer.`; if (!clear(sim, y)) return `I do not know what \u201c${y}\u201d is either. Explain it with something I know, such as \u201cgo fishing\u201d or \u201cthe tower\u201d.`;
+  p.words = [[x, y.slice(0, 160)], ...p.words.filter(([w]) => w !== x)].slice(0, 60); puzzled = ''; return `Learned: \u201c${x}\u201d means \u201c${y}\u201d. I understand that from now on.`;
+}
+/** Is the player teaching something? Returns { t } to answer, { words } to go on with, or nothing. */
+function lesson(sim, t) {
+  const p = P(sim.s); let m;
+  if ((m = /^(?:when|whenever|if|pag|kapag)\s+i\s+(?:say|type|write)\s+["\u201c']?(.+?)["\u201d']?,?\s+(?:it means|that means|i mean|i want you to|you should|you|then|do|gawin mo)\s+(.+)$/i.exec(t))) return { t: learnWord(sim, m[1], m[2]) };
+  if (!/^(?:what|who|how|why|when|if|does|ano|sino)\b/i.test(t) && (m = /^(?:(?:remember|note|learn)(?: that)?[ :,]+)?["\u201c']?(.{2,60}?)["\u201d']?\s+(?:means|is another (?:word|name) for|is the same as|ibig sabihin(?: ay)?|=)\s+(.+)$/i.exec(t))) return { t: learnWord(sim, m[1], m[2]) };
+  if ((m = /^(?:no,? |hindi,? )?(?:i mean|i meant|what i meant (?:was|is)|ibig kong sabihin)[ :,]+(.+)$/i.exec(t))) { const was = puzzled; puzzled = ''; if (was && was.length <= 60 && clear(sim, m[1])) p.words = [[was.toLowerCase(), bare(m[1]).slice(0, 160)], ...p.words.filter(([w]) => w !== was.toLowerCase())].slice(0, 60); return { words: m[1] }; }
+  if (/^(?:what|ano)\b.*\b(?:remember|taught|learn(?:ed|t)?|natutunan|notes?)\b/i.test(t)) { const l = [...p.words.map(([x, y]) => `\u201c${x}\u201d means \u201c${y}\u201d`), ...p.notes]; return { t: `I know ${Lore.size()} facts from ${Lore.pageCount()} pages of the wiki, and the names of everyone and everything we own.${l.length ? `\nFrom you I learned:\n${l.map((x) => `\u2022 ${x}`).join('\n')}` : ' You have not taught me words of your own yet. Try \u201cgrind means farm gold\u201d.'}` }; }
+  if ((m = /^(?:please |pls )?(?:remember|note|take note|tandaan(?: mo)?)(?:(?: that| this| na)|[:,])*\s+(.+)$/i.exec(t))) { if (/^to /i.test(m[1]) || rule(m[1]) || split(m[1]).every(sure)) return { words: m[1].replace(/^to /i, '') }; const n = bare(m[1]).slice(0, 200); p.notes = [n, ...p.notes.filter((x) => x !== n)].slice(0, 40); return { t: `I will remember: ${n}.` }; }
+  if ((m = /^forget (?:the word |the note |that |about )*(.+)$/i.exec(t))) { const k = tidy(m[1]), n = p.words.length + p.notes.length; p.words = p.words.filter(([x]) => tidy(x) !== k); p.notes = p.notes.filter((x) => tidy(x) !== k); if (p.words.length + p.notes.length < n) return { t: `Forgotten: ${bare(m[1])}.` }; }
+  return null;
+}
+/* ---------- Knowing things ---------- */
+const OWN = new Set(['status', 'eta', 'strong', 'next', 'did', 'rate', 'have', 'rules', 'cancel', 'worth', 'hours', 'help', 'who', 'hello', 'bye', 'thanks', 'praise', 'scold', 'joke', 'howareyou', 'nameit', 'love', 'store', 'yes', 'no', 'stuck']);
+const wikiSays = (f) => ({ t: Lore.tellOf(f.d), ...(f.more.length ? { c: f.more.map((d) => [d.name, 'explain', { q: d.name }]) } : {}) });
+/** Names of ours, bosses of any floor, notes, and the wiki. Null when the sentence is about something else. */
+function lookUp(sim, words, a) {
+  const s = sim.s, p = P(s), t = tidy(words), asks = ASKS.test(t), short = t.split(' ').length <= 5, order = DO.has(a.i) && a.p > 0.7 && !asks; let x;
+  if (!asks && /\b(?:ride|saddle|sakyan|sakay)\b/.test(t) && (x = Lore.named(sim, words, 'mount'))) { s.mounts.ride = x.id; sim.recompute(); return `You ride ${x.name} now.`; }
+  if (!asks && /\b(?:be|become|use|switch|change|play)\b/.test(t) && (x = Lore.named(sim, words, 'class'))) { if (x.id < 0) return x.say(); if (busy(sim)) return 'We are in the middle of a fight. Ask me again in a moment.'; const auto = s.auto.cls; s.auto.cls = false; switchClass(s, x.id); sim.recompute(); return `We are a ${x.name} now.${auto ? ' I switched off \u201cFind better classes\u201d, so it stays that way.' : ''}`; }
+  if (order || a.known) return null;
+  if (asks && a.floor && /\b(?:boss|who|sino|guards?|waits?|enemy)\b/.test(t) && !/\b(?:long|matagal)\b/.test(t)) { const f = Math.ceil(a.floor / 5) * 5, b = bossFor(f), beats = Object.entries(ELEMENTS).find(([, e]) => e.beats === b.el)?.[1].name; return `${b.name} waits on floor ${fmt(f)}. ${ELEMENTS[b.el] ? `Its element is ${ELEMENTS[b.el].name}` : 'It has no element'}${beats ? `, so ${beats} hurts it most` : ''}.`; }
+  const mine = OWN.has(a.i) && a.p > 0.6; if ((asks || short) && !mine && (x = Lore.named(sim, words))) return x.say();
+  if (asks && !mine) { const q = new Set(t.split(' ').filter((w) => w.length > 3)), hit = p.notes.map((n) => [n, tidy(n).split(' ').filter((w) => q.has(w)).length]).sort((m, n) => n[1] - m[1])[0]; if (hit && hit[1] >= 2) return `You told me: ${hit[0]}.`; }
+  if (mine || (a.i === 'explain' && a.res && /\b(?:how|where|paano|saan|get|find|makakuha)\b/.test(a.t))) return null; const topic = a.i === 'explain' && TOPICS.some(([re]) => re.test(a.t)), f = Lore.find(words); if (!f) return null;
+  if (f.named ? f.d.own || f.d.key.includes(' ') || !topic : !topic && (asks || a.i === 'explain' || a.i === 'none' || a.i === 'boss')) return a.i === 'boss' && !f.named ? null : wikiSays(f); return null;
+}
 /** The player said something. */
 export function say(sim, text) {
-  const s = sim.s, p = P(s), words = String(text).trim().slice(0, 300); if (!words) return null; p.log.push({ w: 'me', t: words, at: Date.now() });
+  const s = sim.s, p = P(s); let words = String(text).trim().slice(0, 300); if (!words) return null; p.log.push({ w: 'me', t: words, at: Date.now() });
+  const L = lesson(sim, words); if (L?.t) return reply(sim, L.t); words = speak(p, L?.words || words); const cut = /^(?:(?:stop|cancel|forget) (?:that|it|this|everything)|(?:no|nope|wait|hindi),|wait)[ ,.]*(\S+ .+)$/i.exec(words); if (cut && split(cut[1]).some(sure)) words = cut[1];
   const first = read(words, p.taught);
   if (pending) { const q = pending; pending = null; if (first.i === 'yes') return reply(sim, start(sim, q)); if (first.i === 'no') return reply(sim, 'All right, I leave it.'); }
   let R = rule(words); if (!R && first.floor && (first.i === 'ascend' || first.i === 'transcend' || (/\bascend|prestige/.test(first.t) && /\b(?:at|on|sa|pag)\b/.test(first.t) && first.i !== 'noascend')) && split(words).length === 1) R = { when: { k: 'floor', n: first.floor }, rest: /trans/.test(first.t) ? 'transcend' : 'ascend' };
@@ -213,16 +271,19 @@ export function say(sim, text) {
   const parts = split(words).map((x) => read(x, p.taught)), orders = parts.filter((a) => DO.has(a.i) && a.p > 0.45);
   if (orders.length > 1) return risky(sim, orders.map(slim), words);
   const a = parts.length === 1 ? parts[0] : first.p >= Math.max(...parts.map((x) => x.p)) - 0.1 ? first : [...parts].sort((x, y) => y.p - x.p)[0];
+  if (a.i === 'have' && /^how much (?:is|are|does|do)\b/.test(a.t) && !/\b(?:we|i|my|our)\b/.test(a.t)) a.i = 'explain';
+  const known = lookUp(sim, words, a); if (known) return reply(sim, known); if (a.p < 0.5 && ASKS.test(a.t) && !DO.has(a.i) && !OWN.has(a.i)) { puzzled = bare(words); return reply(sim, ANSWER.none(sim)); }
   if (a.p < 0.3 || (a.p < 0.5 && a.p < 1.7 * (a.top.find(([i]) => i !== a.i)?.[1] || 0))) return unsure(sim, a);
   if (DO.has(a.i)) return risky(sim, [slim(a)], words);
   if (a.i === 'yes' || a.i === 'no') return reply(sim, a.i === 'yes' ? 'Good. Tell me what you would like.' : 'All right.');
-  const r = ANSWER[a.i](sim, a); if (r?.retry) return unsure(sim, null, r.t); return reply(sim, r);
+  if (a.i === 'none') puzzled = bare(words); const r = ANSWER[a.i](sim, a); if (r?.retry) return unsure(sim, null, r.t); return reply(sim, r);
 }
 function risky(sim, l, words) { const s = sim.s, first = l[0], q = RISKY[first.i]?.(s, first); if (q) { pending = l; return reply(sim, { t: q, c: [['Yes', 'yes', {}], ['No', 'no', {}]] }); } if (l.slice(1).some((a) => a.i === 'transcend') && !words) return reply(sim, 'Tell me again, please.'); return reply(sim, start(sim, l)); }
 /** Not sure: offer the likeliest meanings. What is chosen is remembered for next time. */
-function unsure(sim, a, t) { const last = P(sim.s).log.filter((x) => x.w === 'me').at(a ? -1 : -2), r = a || (last && read(last.t)); if (!r) return reply(sim, 'What did you mean?'); if (a && a.i === 'none') return reply(sim, ANSWER.none()); const l = r.top.filter(([i]) => (SHORT[i] || LONG[i]) && (r.job || !/^job/.test(i))).slice(0, a ? 3 : 4).slice(a ? 0 : 1); return reply(sim, { t: t || 'I am not sure I understood. Did you mean:', c: l.map(([i]) => [cap(phrase({ ...slim(r), i, job: r.job, floor: r.floor || (i === 'goto' ? 1 : undefined) })), i, slim(r), r.t]) }); }
+function unsure(sim, a, t) { const last = P(sim.s).log.filter((x) => x.w === 'me').at(a ? -1 : -2), r = a || (last && read(last.t)); if (!r) return reply(sim, 'What did you mean?'); puzzled = last ? bare(last.t) : ''; if (a && a.i === 'none') return reply(sim, ANSWER.none()); const l = r.top.filter(([i]) => (SHORT[i] || LONG[i]) && (r.job || !/^job/.test(i))).slice(0, a ? 3 : 4).slice(a ? 0 : 1); return reply(sim, { t: t || 'I am not sure I understood. Pick what you meant, or say \u201cI mean ...\u201d in other words, and I remember it:', c: l.map(([i]) => [cap(phrase({ ...slim(r), i, job: r.job, floor: r.floor || (i === 'goto' ? 1 : undefined) })), i, slim(r), r.t]) }); }
 /** A button under an answer. learnt: the sentence it stands for, if it was a correction. */
 export function choose(sim, [label, i, args, learnt]) {
+  if (args?.q) { P(sim.s).log.push({ w: 'me', t: label, at: Date.now() }); const f = Lore.find(args.q); return reply(sim, f ? wikiSays(f) : ANSWER.none(sim)); }
   const p = P(sim.s); p.log.push({ w: 'me', t: label, at: Date.now() }); if (i === 'yes' || i === 'no') { const q = pending; pending = null; return reply(sim, i === 'yes' && q ? start(sim, q) : 'All right, I leave it.'); }
   let thanks = ''; if (learnt) { p.taught = [[learnt, i], ...p.taught.filter(([t]) => t !== learnt)].slice(0, 80); thanks = ' I will remember that you mean it that way.'; }
   const a = { ...args, i, t: learnt || '', raw: label }; if (DO.has(i)) { const q = RISKY[i]?.(sim.s, a); if (q) { pending = [slim(a)]; return reply(sim, { t: q, c: [['Yes', 'yes', {}], ['No', 'no', {}]] }); } const r = start(sim, [slim(a)]); return reply(sim, r.t + thanks); } const r = ANSWER[i](sim, a), o = typeof r === 'string' ? { t: r } : r; return reply(sim, { ...o, t: o.t + thanks });
@@ -233,9 +294,9 @@ const holds = (sim, r) => { const s = sim.s, c = r.when; return c.k === 'floor' 
 /** Every couple of seconds on the stairs, also while catching up. */
 export function tick(sim, did) {
   const s = sim.s, p = P(s), t = s.stats.playTime; const last = p.trace.at(-1); if (!last || t - last[0] >= 300 || s.runBest < last[1]) { if (last && s.runBest < last[1]) p.trace = []; p.trace.push([t, s.runBest, s.stats.goldEarned.toString(), Math.floor(s.gems)]); if (p.trace.length > 40) p.trace.shift(); }
-  if (busy(sim)) return;
-  const a = p.now; if (a) {
-    const ends = a.i === 'push' ? s.runBest >= a.floor : a.until ? t >= a.until : ['fish', 'mine', 'garden', 'town', 'rest'].includes(a.i) ? !s.place : false;
+  if (busy(sim)) return; if (p.later && !sim.bus.quiet && !p.now && !s.place) { p.later = false; tell(sim, start(sim, [{ i: 'dungeon' }]).t); return; }
+  const a = p.now; if (a?.i === 'dungeon' && !sim.went) { if (sim.bus.quiet) { p.later = true; sim.went = true; } else sim.want = 'dungeon'; } if (a) {
+    const ends = a.i === 'dungeon' ? sim.went : a.i === 'push' ? s.runBest >= a.floor : a.until ? t >= a.until : ['fish', 'mine', 'garden', 'town', 'rest'].includes(a.i) ? !s.place : false;
     if (ends) { p.now = null; if (a.i !== 'push') free(sim); const next = p.queue; const w = a.i === 'push' ? `We reached floor ${fmt(a.floor)}!` : `Done: ${phrase(a)}.`; did.push(w); const r = next.length ? start(sim, next) : null; tell(sim, `${w}${r ? ` ${r.t}` : a.i === 'push' ? ' I keep going.' : ' Back to climbing.'}`); return; }
   } else if (p.farm > 0 && t >= p.farm) free(sim);
   if (!p.now) for (const r of p.rules) {
