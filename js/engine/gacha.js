@@ -30,6 +30,7 @@ export function odds(pity) {
   return [Math.max(0, 1 - mythic - l - e), e, l, mythic];
 }
 
+const KEEP = 1200;
 export const cost = (n) => (n === 10 ? GACHA.cost10 : GACHA.cost1 * n);
 export const TOKEN = { relics: 'keys', companions: 'chimes' };
 /** How the next summon is paid for: tokens first when there are enough, otherwise gems. */
@@ -72,6 +73,7 @@ export function grant(s, banner, id) {
     s[banner][id] = { stars: 0, copies: 0 };
     const slots = s[slotKey[banner]];
     if (slots.length < slotCount[banner](s)) slots.push(id);     // fill empty slots automatically
+    if (Object.keys(s[banner]).length > KEEP) for (const x of ranked(s, banner).slice(Math.floor(KEEP * 0.85))) if (x !== id && !slots.includes(x)) { s.gems += COLLECT.releaseGems[info(banner, x).tier]; delete s[banner][x]; }      // the weakest leave, paid as usual
     return { id, tier, isNew: true, stars: 0 };
   }
   if (own.stars >= GACHA.maxStars) {

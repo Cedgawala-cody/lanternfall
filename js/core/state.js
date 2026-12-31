@@ -145,6 +145,7 @@ export function hydrate(raw) {
   s.companions = owned(raw.companions, 'companions');
   s.relicSlots = [...new Set(raw.relicSlots || [])].filter((id) => s.relics[id]);
   s.companionSlots = [...new Set(raw.companionSlots || [])].filter((id) => s.companions[id]);
+  for (const [own, slots] of [[s.relics, s.relicSlots], [s.companions, s.companionSlots]]) { const ids = Object.keys(own); if (ids.length > 1200) for (const id of ids.filter((x) => !slots.includes(x)).sort((a, b) => own[b].stars - own[a].stars || own[b].copies - own[a].copies).slice(1000)) delete own[id]; }      // a collection has to stay small enough to work with
   for (const b of Object.keys(s.pity)) for (const k of Object.keys(s.pity[b])) s.pity[b][k] = int(raw.pity?.[b]?.[k], 0);
   for (const k of Object.keys(CONSTELLATION)) if (raw.constellation?.[k]) s.constellation[k] = int(raw.constellation[k], 0, 0, CONSTELLATION[k].cap || undefined);
   for (const k of Object.keys(MILESTONES)) if (raw.milestones?.[k]) s.milestones[k] = int(raw.milestones[k], 0);
@@ -183,7 +184,7 @@ export function hydrate(raw) {
   const lk = (l) => (l && typeof l === 'object' && Number.isFinite(l.s) ? { s: int(l.s, 0, 0, 4294967295), r: int(l.r, 0), f: int(l.f, 0, 0, 2), ...(l.n ? { n: 1 } : {}), ...(/^[a-z]{3,12}$/.test(l.x || '') ? { x: l.x } : {}), ...(ELEMENTS[l.e] ? { e: l.e } : {}) } : null);
   const wear = (src) => { const out = {}; for (const k of PART_KEYS) { const v = src?.[k]; if (v === 'class' || v === 'none') out[k] = v; else if (lk(v)) out[k] = lk(v); } return out; };
   const dye = (src) => Object.fromEntries(PART_KEYS.filter((k) => /^#[0-9a-f]{6}$/i.test(src?.[k])).map((k) => [k, src[k]]));
-  for (const k of PART_KEYS) s.looks.own[k] = (Array.isArray(raw.looks?.own?.[k]) ? raw.looks.own[k] : []).map(lk).filter(Boolean);
+  for (const k of PART_KEYS) s.looks.own[k] = (Array.isArray(raw.looks?.own?.[k]) ? raw.looks.own[k] : []).map(lk).filter((l, i) => l && (i < 500 || l.x || l.s === raw.looks?.worn?.[k]?.s));
   s.looks.worn = wear(raw.looks?.worn); s.looks.dyes = dye(raw.looks?.dyes);
   s.looks.outfits = (Array.isArray(raw.looks?.outfits) ? raw.looks.outfits : []).filter((o) => o && typeof o.name === 'string').map((o) => ({ name: o.name.slice(0, 30), worn: wear(o.worn), dyes: dye(o.dyes) }));
   const tt = raw.title || {};

@@ -149,7 +149,9 @@ async function boot() {
   const save = new SaveManager(() => game.s, (st) => game?.renderer?.saveStatus(st));
   const link = await enter(save);
   const loaded = await save.load();
+  const opening = document.getElementById('opening');
   if (loaded.blocked) {
+    opening?.remove();
     const b = document.getElementById('boot');
     b.hidden = false; b.textContent = `${loaded.blocked}. Your save has not been changed. Update the game files, then reload.`;
     return;
@@ -161,6 +163,7 @@ async function boot() {
   // Offline progress, before anything is drawn.
   const gap = loaded.state ? (Date.now() - Math.max(loaded.savedAt, loaded.state.lastSeen)) / 1000 : 0;
   let summary = null;
+  if (gap > 60) { if (opening) opening.textContent = 'Catching up on the time you were away\u2026'; await new Promise((r) => { requestAnimationFrame(() => setTimeout(r)); setTimeout(r, 200); }); }      // let the words appear before the hard work
   if (gap > 2 && !game.s.paused) { summary = game.sim.fastForward(gap); game.s.stats.offline += Math.min(gap, COMBAT.maxOffline); }
   game.last = Date.now();
 
@@ -169,6 +172,7 @@ async function boot() {
   game.renderer.layoutChanged();
   game.black = createBlack(game); setupPhone(game); setupModes(game); setupRooms(game); setupTogether(game); setupExplore(game);
   connectFeedback(game); setupLoot(game); setupGuide(game);
+  opening?.remove();
   game.startHeart();
   game.library.start();
   save.start(); save.touch();

@@ -325,6 +325,7 @@ export class Sim {
       return;
     }
     this.heal(st.regen / 100 * dt);
+    if (!this.duel && !this.raid && !this.trial && !this.enemy.boss) { if (this.enemy !== this.facing) { this.facing = this.enemy; this.faced = 0; } if ((this.faced += dt) > COMBAT.stalemate) return this.fail('timeout'); }
     this.heroTimer += dt;
     const every = 1 / (st.aspd * (RULES[this.enemy.rule]?.slow || 1));
     while (this.heroTimer >= every) {
@@ -698,7 +699,7 @@ export class Sim {
     const s = this.s, total = Math.min(seconds, COMBAT.maxOffline);
     const before = this.snapshot(), first = s.level; this.haul = [];
     this.bus.quiet = true;
-    let t = 0, n = 0, sinceForge = 0;
+    let t = 0, n = 0, sinceForge = 0, gap = 25; const clock = () => globalThis.performance?.now?.() ?? 0, from = clock();
     if (this.phase === 'down') { this.heroHp = this.st.hp; this.phase = 'travel'; }
     while (t < total && n < COMBAT.maxEncounters) {
       this.checkRetry();
@@ -706,7 +707,7 @@ export class Sim {
       const used = this.encounter();
       t += used; s.stats.playTime += used; n++; this.passTime(used);
       if (s.stats.playTime >= this.buffEnd) this.expireBuffs();
-      if (++sinceForge >= 25) { sinceForge = 0; this.chores(); }
+      if (++sinceForge >= gap) { sinceForge = 0; this.chores(); const ms = clock() - from; if (ms > 4000) break; gap = ms > 2500 ? 400 : ms > 1200 ? 100 : 25; }      // nobody should wait long for a page to open: the rest is averaged
     }
     if (t < total) {                              // very long gap: extend at the average rate
       const left = total - t, k = left / t, now = this.snapshot();
@@ -750,7 +751,7 @@ export class Sim {
     const interval = 1 / st.aspd;
     const ttk = Math.max(interval, Math.min(1e6, e.hp.div(dps).toNumber() + interval * 0.4));
     const hitsTaken = Math.floor(ttk * rate);
-    const limit = e.boss ? e.time : 1e6;
+    const limit = e.boss ? e.time : COMBAT.stalemate;
     const net = this.enemyHit.mul(rate * (1 + e.enrage * Math.min(ttk, limit) / 2)).sub(st.hp.mul(st.regen / 100 + st.skillHeal + st.burstHeal));
     const ttd = hitsTaken < 1 || net.lte(0) ? Infinity : Math.max(1 / rate, this.heroHp.div(net).toNumber());
     if (this.critHit.gt(this.s.stats.bestHit)) this.s.stats.bestHit = this.critHit;

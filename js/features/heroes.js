@@ -33,7 +33,10 @@ const hsl = (h, s, l) => `hsl(${Math.round(h)} ${Math.round(s)}% ${Math.round(l)
 const EL_HUE = { fire: 12, venom: 110, storm: 48, frost: 200, light: 40, shadow: 268 };
 
 const PATTERN = /^h([345])-(\d{1,10})$/, cache = new Map();
-export const isHero = (id) => PATTERN.test(id);
+export const isHero = (id) => PATTERN.test(id), starsOf = (id) => +id[1];                    // the stars are in the id: no need to draw the whole hero
+/** So many heroes can be kept. Beyond that the plainest leave: fewest stars and flames first, never one from the squad. */
+export const MOST = 1200;
+export function thin(own, line, most = MOST) { const all = Object.keys(own); if (all.length <= most) return 0; const stay = new Set(line), rest = all.filter((id) => !stay.has(id)).sort((a, b) => (own[a].f - own[b].f) || (starsOf(a) - starsOf(b)) || (own[a].bond - own[b].bond)), n = all.length - Math.floor(most * 0.9); for (const id of rest.slice(0, n)) delete own[id]; return Math.min(n, rest.length); }
 export const heroId = (stars, seed) => `h${stars}-${seed}`;
 export function heroInfo(id) {
   let d = cache.get(id);
@@ -50,7 +53,7 @@ export function heroInfo(id) {
     back: stars === 5 ? { ...lookOf('back', { s, r: 6, f: r() < 0.65 ? 2 : 0, n: 1 }), c: suit.c, c2: suit.c2 } : null };
   d = { id, stars, seed, name, title: `${pick(T1)} ${pick(T2)}`, el, role, line: pick(LINES), every, hit: rate * R.rate * every, fx, look, heal: R.heal || 0,
     burst: { name: pick(BURST[el]), shape: pick(Object.keys(SKILLS).filter((x) => x !== 'bloom' && x !== 'drain')), el, cd, power: Math.round(rate * R.burst * cd * 0.9 * 100) / 100 } };
-  if (cache.size > 3000) cache.clear();
+  if (cache.size > 6000) { let n = 3000; for (const k of cache.keys()) { cache.delete(k); if (--n <= 0) break; } }
   cache.set(id, d);
   return d;
 }
@@ -61,7 +64,7 @@ export const fresh = () => ({ own: Object.fromEntries(STARTERS.map((id) => [id, 
 export function clean(raw) {
   if (!raw) return fresh();
   const own = map(raw.own, isHero, (v) => ({ f: int(v?.f), lv: int(v?.lv, 1, 1, 1e6), bond: num(v?.bond) }));
-  return { own, line: [...new Set(list(raw.line, (id) => own[id] && id, HERO_RULES.size))] };
+  const line = [...new Set(list(raw.line, (id) => own[id] && id, HERO_RULES.size))]; thin(own, line); return { own, line };
 }
 export const bondOf = (own) => Math.floor(Math.sqrt(own.bond / HERO_RULES.bondSeconds));
 /** Gold levels lift the whole team, you included, so no single part of a build is left behind. In powers of ten. */
@@ -98,7 +101,7 @@ export function squad(s, boost = 1, charge = 1) {
 export function addHero(s, id) {
   const own = s.heroes.own[id];
   if (own) { own.f++; return { id, isNew: false, flame: own.f }; }
-  s.heroes.own[id] = { f: 0, lv: 1, bond: 0 };
+  s.heroes.own[id] = { f: 0, lv: 1, bond: 0 }; if ((s.heroes.n = (s.heroes.n || 0) + 1) % 100 === 0) thin(s.heroes.own, [...s.heroes.line, id]);
   if (s.heroes.line.length < HERO_RULES.size) s.heroes.line.push(id);
   return { id, isNew: true, flame: 0 };
 }
@@ -119,7 +122,7 @@ export function levelSquad(s, share = 1, limit = 400) {
 }
 /** Lasting worth: used to choose a line-up. Levels are ignored, because gold catches anyone up. */
 export const worth = (s, id) => { const d = heroInfo(id); return (d.hit / d.every + d.burst.power / d.burst.cd) * lasting(s.heroes.own[id]) * (1 + d.stars * 0.05); };
-export const ranked = (s) => Object.keys(s.heroes.own).sort((a, b) => worth(s, b) - worth(s, a));
+export const ranked = (s) => Object.keys(s.heroes.own).map((id) => [id, worth(s, id)]).sort((a, b) => b[1] - a[1]).map(([id]) => id);      // each is weighed once
 /** Best five. A newcomer takes over the levels of whoever they replace, so swapping never sets you back. */
 export function setLine(s, line) {
   const out = s.heroes.line.filter((id) => !line.includes(id)), fresh_ = line.filter((id) => !s.heroes.line.includes(id));

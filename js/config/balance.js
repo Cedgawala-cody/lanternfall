@@ -40,6 +40,7 @@ export const COMBAT = {
   elemStrong: 1.35, elemWeak: 0.85,
   retry: { base: 15, growth: 1.5, max: 240, powerJump: 1.2 },
   fastForwardThreshold: 90, // seconds of missed time before switching to per-encounter maths
+  stalemate: 120,           // seconds: nobody wins, so the ordinary fight is called off
   maxEncounters: 24000,     // offline: detailed encounters before averaging the remainder
   maxOffline: 7 * 24 * 3600,
 };

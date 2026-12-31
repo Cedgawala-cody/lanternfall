@@ -155,8 +155,14 @@ function wait(sim) { const m = sim.mind, t = sim.s.retry; m.go = false; m.dare =
 
 /** Is a fresh start worth more than staying? It works out on paper how much stronger the Soul Shards would make you,
     and compares that with how fast this run is still climbing. */
+let known = {};                               // working this out takes a while with a lot of shards, and it hardly moves
 export function gain(s) {
-  if (!canAscend(s)) return 0; const c = { constellation: { ...s.constellation }, shards: s.shards.add(shardGain(s)) }, was = s.constellation; stars(c);
+  if (!canAscend(s)) return 0; const T = s.stats.playTime, A = s.stats.ascensions;
+  if (known.s === s && known.a === A && known.best === s.runBest && Math.abs(T - known.t) < 120) return known.v;
+  const v = gain_(s); known = { s, a: A, best: s.runBest, t: T, v }; return v;
+}
+function gain_(s) {
+  const c = { constellation: { ...s.constellation }, shards: s.shards.add(shardGain(s)) }, was = s.constellation; stars(c);
   let g = 0; for (const k of ['wick', 'glass', 'oil', 'primer']) g += ((c.constellation[k] || 0) - (was[k] || 0)) * { wick: 0.097, glass: 0.05, oil: 0.03, primer: 0.02 }[k];
   return g + Math.log10((1 + ASCEND.perAscension * (s.stats.ascensions + 1)) / (1 + ASCEND.perAscension * s.stats.ascensions));
 }

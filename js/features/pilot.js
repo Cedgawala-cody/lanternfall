@@ -243,5 +243,5 @@ export function tick(sim, did) {
     if (r.when.k === 'every') r.at = t; else if (r.when.k === 'in') p.rules = p.rules.filter((x) => x !== r); else r.off = true; const o = start(sim, r.todo.map((x) => ({ ...x }))); did.push(`Your order: ${r.todo.map(phrase).join(', then ')}`); tell(sim, `${r.when.k === 'every' ? 'It is time again.' : `${cap(inWords(r.when))}, so I follow your order.`} ${o.t}`); return;
   }
   /* Now and then it speaks up by itself, but only when it has something to say. */
-  if (s.retry && sim.mind?.view && t - p.hint > 5400 && Mind.gain(s) >= 0.5 && !s.auto.ascend && Mind.ripe(sim)) { p.hint = t; tell(sim, `We have slowed down at floor ${fmt(s.retry.floor)}. Ascending now would make us about ${fmt(10 ** Mind.gain(s))} times as strong, but you have not allowed me to do it by myself.`, { c: [['Ascend now', 'ascend', {}], ['You may always decide that', 'yesascend', {}]] }); }
+  if (s.retry && !s.auto.ascend && sim.mind?.view && t - p.hint > 5400 && Mind.gain(s) >= 0.5 && Mind.ripe(sim)) { p.hint = t; tell(sim, `We have slowed down at floor ${fmt(s.retry.floor)}. Ascending now would make us about ${fmt(10 ** Mind.gain(s))} times as strong, but you have not allowed me to do it by myself.`, { c: [['Ascend now', 'ascend', {}], ['You may always decide that', 'yesascend', {}]] }); }
 }

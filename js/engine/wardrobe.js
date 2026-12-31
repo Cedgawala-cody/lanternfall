@@ -4,10 +4,11 @@ import { CURVE } from '../config/balance.js';
 import { SHAPES, gearLook, partOf } from '../config/cosmetics.js';
 import { rollRarity } from './items.js';
 
+const LOOKS = 500;                            // per part; the oldest plain ones make room, bought and festival looks never do
 /** Wearing a piece of gear adds its look to the wardrobe for good. */
 export function unlockLook(s, it) {
   const list = s.looks.own[partOf(it.slot)], l = gearLook(it);
-  if (!list.some((x) => x.s === l.s)) list.unshift(l);
+  if (!list.some((x) => x.s === l.s)) { list.unshift(l); if (list.length > LOOKS) { const on = s.looks.worn[partOf(it.slot)]?.s; for (let i = list.length - 1, n = LOOKS / 5; i > 0 && n > 0; i--) if (!list[i].x && list[i].s !== on) { list.splice(i, 1); n--; } } }
 }
 /** Stop covering a slot, so the gear in it shows. No slot = every part. */
 export function showGear(s, slot = null) {

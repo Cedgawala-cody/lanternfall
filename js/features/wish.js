@@ -1,6 +1,6 @@
 /* wish.js - hero banners: two limited ones that change every week and a lasting one.
    Soft pity, hard pity, and a coin toss for the featured hero that you cannot lose twice. */
-import { heroInfo, heroId, addHero, isHero } from './heroes.js';
+import { heroInfo, heroId, addHero, isHero, starsOf } from './heroes.js';
 import { int, num, list, hash, newSeed, weekOf, picker } from './clean.js';
 
 export const WISH = {
@@ -52,7 +52,7 @@ export function wish(s, which, n, rng = Math.random, week = weekOf()) {
 }
 /** Mostly someone nobody has met; sometimes one you know, which feeds their flame. */
 function any(s, stars, rng) {
-  const mine = Object.keys(s.heroes.own).filter((id) => heroInfo(id).stars === stars);
+  const mine = Object.keys(s.heroes.own).filter((id) => starsOf(id) === stars);
   if (mine.length > 2 && rng() > (stars === 5 ? WISH.fresh5 : WISH.fresh4)) return mine[Math.floor(rng() * mine.length)];
   return heroId(stars, newSeed(rng));
 }
