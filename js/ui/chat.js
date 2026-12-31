@@ -6,7 +6,7 @@ import { personLook } from '../config/cosmetics.js';
 import { PLACES } from '../config/people.js';
 import { dialog } from './overlay.js';
 import { paintName } from './paint.js';
-import { plates } from './titles.js';
+import { plate, plates } from './titles.js';
 import { gradeTier } from './fancy.js';
 import { ELEMENTS, GACHA_TIERS, rarity } from '../config/balance.js';
 import { info } from '../config/collect.js';
@@ -37,7 +37,7 @@ export function profile(p) {
     kv('Enemies defeated', n(m.deeds.kills)); kv('Bosses defeated', n(m.deeds.bosses)); kv('Mount', m.mount?.name); kv('Pet', m.pal && petInfo(m.pal).name); kv('Time played', m.deeds.hours && `${n(m.deeds.hours)} hours`);
   }
   const small = (title, items) => items.length > 0 && h('section', {}, h('h4', {}, title), h('div.pficons', {}, items)), F = m?.found;
-  return h('div.profile', {}, h('div.pfside', {}, m?.title && plates([m.title, ...(m.more || [])]), fig, nameOf(p, 'h3'), m?.guild && h('div.pfguild', {}, art.apply(h('img', { alt: '' }), 'crest', m.guild.emblem, { color: m.guild.color }), h('span', {}, m.guild.name, h('span.dim.small', {}, ` level ${n(m.guild.level)}`)))),
+  return h('div.profile', {}, h('div.pfside', {}, fig, m?.title && plates([m.title, ...(m.more || [])]), nameOf(p, 'h3'), m?.guild && h('div.pfguild', {}, art.apply(h('img', { alt: '' }), 'crest', m.guild.emblem, { color: m.guild.color }), h('span', {}, m.guild.name, h('span.dim.small', {}, ` level ${n(m.guild.level)}`)))),
     h('div.pfmain', {}, h('dl.kv', {}, rows),
       m && small('Squad', m.line.map((id) => { const d = heroInfo(id); return h('span', { title: `${d.name}, ${d.stars} stars` }, art.bust(h('img', { alt: d.name }), d)); })),
       m && small('Relics and companions', [...m.relics.map((id) => ['relics', id]), ...m.companions.map((id) => ['companions', id])].map(([b, id]) => { const d = info(b, id); return h('span', { title: d.name, style: { '--c': GACHA_TIERS[d.tier].color } }, art.own(h('img', { alt: d.name }), b, id)); })),
@@ -66,7 +66,7 @@ export function setupChat(g, talk) {
   const panel = h('section.chatbox', { hidden: true, 'aria-label': 'Chat with everyone' }, h('header.row.spread', {}, h('div', {}, h('b', {}, 'Everyone '), count), h('button.btn.slim.quiet', { type: 'button', onclick: () => toggle(false) }, 'Close')), log, note, form);
   (document.querySelector('.topright') || document.body).prepend(btn); document.body.append(panel); let isOpen = false, unread = 0, timer = 0;
   const say = (t, ms = 5000) => { text(note, t); clearTimeout(timer); if (ms) timer = setTimeout(() => text(note, ''), ms); };
-  const row = (m) => { const b = h('button.chatname', { type: 'button', onclick: () => meet(g, m, m) }, nameOf(m)); return h(`div.chatrow${m.news ? '.isnews' : ''}`, {}, face(m.look, '.chatface', m.gear), h('div', {}, h('div.chattop', {}, b, h('span.dim', {}, clock(m.at))), h('p', {}, m.text))); };
+  const row = (m) => { const top = (talk.here[m.uid]?.me || m.me)?.title, b = h('button.chatname', { type: 'button', onclick: () => meet(g, m, m) }, nameOf(m)); return h(`div.chatrow${m.news ? '.isnews' : ''}`, {}, face(m.look, '.chatface', m.gear), h('div', {}, top && plate(top), h('div.chattop', {}, b, h('span.dim', {}, clock(m.at))), h('p', {}, m.text))); };
   function draw() {
     if (!isOpen) return; const low = log.scrollHeight - log.scrollTop - log.clientHeight < 60, list = talk.list.filter((m) => !talk.hides(m.uid));
     log.replaceChildren(...(list.length ? list.map(row) : [h('p.dim', {}, 'Nobody has said anything today. Be the first.')])); if (low) log.scrollTop = log.scrollHeight;
