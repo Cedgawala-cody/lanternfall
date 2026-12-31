@@ -14,6 +14,8 @@ import { HERO_RULES, levelCost, ranked as rankedHeroes, setLine } from './heroes
 import { TREE, NODES, rankOf, nodeOpen, nodeCost as pointCost, pointsLeft, book, slots, skillsInUse } from './skills.js';
 import { price, canWish } from './wish.js';
 import { num, int } from './clean.js';
+import { bestWeapon } from './foresight.js';
+import { itemName } from '../engine/items.js';
 
 export const fresh = () => ({ bias: 0, seen: 0, right: 0, from: 0, arm: 1, runs: [[0, 0], [0, 0], [0, 0]] });
 export const clean = (r) => (r && typeof r === 'object' ? { bias: num(r.bias, 0, -0.5, 0.5), seen: int(r.seen), right: int(r.right), from: num(r.from, 0), arm: int(r.arm, 1, 0, 2), runs: [0, 1, 2].map((i) => [num(r.runs?.[i]?.[0], 0, 0, 1e6), num(r.runs?.[i]?.[1], 0, 0, 1e6)]) } : fresh());
@@ -91,6 +93,7 @@ function dress(sim, did) {
       for (const id in real) s.heroes.own[id].lv = real[id]; s.heroes.line = now; setLine(s, want); out.push('squad');
     }
   }
+  if (s.settings.autoEquip) { const b = bestWeapon(sim), old = s.equipped.weapon; if (b && b.floors >= 1.5) { const was = old.lock; old.lock = true; sim.equip(b.item); old.lock = was; did.push(`Took ${itemName(b.item)} for the next boss`); out.push('weapon'); } }
   if (a.learn) { const all = book(s).map((k) => k.key), now = skillsInUse(s).map((k) => k.key); if (all.length > now.length && better(sim, now, all, slots(s), (l) => { s.skills.pick = l; })) out.push('skills'); }
   if (a.cls && s.roster.length) {
     const f = sim.mind.wall; let top = worth(paper(sim, () => {}, () => {}), f) + 0.03, pick = -1;

@@ -127,6 +127,11 @@ Things that only the Store has are in `js/config/exclusive.js`. How many Lumens 
 database, not in the save, and its rules check each purchase (`js/online/till.js`, `ONLINE-SETUP.md`). An exclusive is never stronger than the
 best of its kind that can be found by playing.
 
+**The bigger mind** (`js/features/deep.js`, `js/ui/deepmind.js`, `js/ui/deepworker.js`): an optional language model on the player's own device, through
+Chrome's Prompt API or WebLLM (`js/vendor/webllm`, Apache 2.0) with Qwen3.5 (Apache 2.0). The model only proposes orders in a fixed JSON form; `obey()`
+checks every one and carries it out with the same code as the quick mind. `js/features/instruct.js` reads long instructions without any model, and
+`js/features/foresight.js` tries upgrades, weapons and classes on paper.
+
 **The pilot you can talk to** (part of Autopilot+): `js/features/pilot.js` reads what a player types with a small neural network of its own
 (`js/config/brain.js`, trained on sentences written for this game in English and Taglish), picks out floors, amounts, times and currencies,
 and turns them into orders, goals and standing rules ("when we reach floor 500, ascend"). It runs on the player's device, needs no

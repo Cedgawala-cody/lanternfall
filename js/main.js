@@ -28,6 +28,7 @@ import { createBlack } from './ui/black.js';
 import { enter, follow } from './online/cloud.js';
 import { setupPhone, isPhone } from './ui/phone.js';
 import { Taskbar } from './ui/taskbar.js';
+import { setupDeep } from './ui/deepmind.js';
 import { tellOutside } from './ui/outside.js';
 import { called as pilotName } from './features/pilot.js';
 import { PASS } from './config/wares.js';
@@ -203,7 +204,7 @@ async function boot() {
   addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
   if (channel) channel.onmessage = (e) => { if (e.data !== me) game.yieldTo(); };
   follow(game, link);
-  setupTour(game); greetClasses(game); if (link?.owner) game.renderer.addMenu('hammer', 'Admin', () => toggle(game));      // only on the owner's own account
+  setupTour(game); setupDeep(game); greetClasses(game); if (link?.owner) game.renderer.addMenu('hammer', 'Admin', () => toggle(game));      // only on the owner's own account
   if (!link?.api || link.owner) listen(game);          // online, the hidden tools are for the owners only
   if (!link?.api || link.owner || ['localhost', '127.0.0.1'].includes(location.hostname)) window.lanternfall = game;          // handy in the browser console, but not for players online
 }

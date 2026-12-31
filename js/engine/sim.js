@@ -24,7 +24,7 @@ import { tickShops, buy, canBuy } from './shops.js';
 import { claimQuests, fillBoard } from './quests.js';
 import { run as autopilot } from '../features/auto.js';
 import * as Mind from '../features/mind.js';
-import { home as pilotHome } from '../features/pilot.js';
+import { over as pilotOver } from '../features/pilot.js';
 import { warm, addEgg, find as findPet, PETS } from '../features/pets.js';
 import { CARDS, findCard, trim as trimCards } from '../features/skills.js';
 import { gather } from '../features/craft.js';
@@ -276,7 +276,7 @@ export class Sim {
   advance(dt) {
     const o = this.s.auto.pilot; if (!(o.left > 0) || this.s.paused) return this.go_(dt);
     if (!this.s.place) { o.left = 0; return this.go_(dt); }                      // came back earlier
-    const use = Math.min(dt, o.left), first = this.go_(use); o.left -= use; if (o.left <= 0) pilotHome(this);        // the time it was given is over
+    const use = Math.min(dt, o.left), first = this.go_(use); o.left -= use; if (o.left <= 0) pilotOver(this);        // the time it was given is over
     return dt - use > 0.01 ? this.go_(dt - use) || first : first;
   }
   go_(dt) {
@@ -710,7 +710,7 @@ export class Sim {
       t += used; s.stats.playTime += used; n++; this.passTime(used);
       if (s.stats.playTime >= this.buffEnd) this.expireBuffs();
       if (++sinceForge >= gap) { sinceForge = 0; this.ago = total - t; this.chores(); const ms = clock() - from; if (ms > 4000) break; gap = ms > 2500 ? 400 : ms > 1200 ? 100 : 25;
-        const o = s.auto.pilot; if (s.place && o.left > 0 && (s.fishing.on || s.mining.on || s.farm.on)) { const use = Math.min(o.left, total - t); this.work(use); t += use; o.left -= use; if (o.left <= 0) { this.ago = total - t; pilotHome(this); this.chores(); } else break; } }      // nobody should wait long for a page to open: the rest is averaged
+        const o = s.auto.pilot; while (s.place && o.left > 0 && t < total && (s.fishing.on || s.mining.on || s.farm.on)) { const use = Math.min(o.left, total - t); this.work(use); t += use; o.left -= use; this.ago = total - t; if (o.left <= 0) pilotOver(this); if (!s.place) this.chores(); else if (!(o.left > 0)) break; } }      // nobody should wait long for a page to open: the rest is averaged
     }
     if (t < total) {                              // very long gap: extend at the average rate
       const left = total - t, k = left / t, now = this.snapshot();

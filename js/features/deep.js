@@ -1,0 +1,94 @@
+/* deep.js - what a real language model needs to be the pilot: who it is, what it may do, how things stand, and what the
+   wiki says about the question. The model only proposes. It answers in a fixed form, every order in it is checked here
+   against the rules of the game, and carried out by the same code as always. Risky ones still ask first.
+   Which model runs, and where, is decided in ui/deepmind.js. */
+import { fmt } from '../core/bignum.js';
+import { SWITCHES } from './auto.js';
+import { TYPES } from '../config/grind.js';
+import { ENH } from '../config/grind.js';
+import { classFor } from '../config/classes.js';
+import * as Lore from './lore.js';
+import * as Mind from './mind.js';
+import * as Grind from './grind.js';
+import { carry } from './instruct.js';
+import { called, answer, cond, itemIn, order, phrase, tidy, inWords } from './pilot.js';
+
+/* The words the model uses for orders, and the pilot's own. */
+const ACTS = { climb: 'push', farm: 'farm', stay: 'hold', go_to_floor: 'goto', play_normally: 'resume', ascend: 'ascend', never_ascend: 'noascend', may_ascend: 'yesascend', transcend: 'transcend', save: 'save', may_spend: 'spendfree', summon_heroes: 'summon', stop_summoning: 'nosummon', pull_relics: 'relics', call_mounts: 'mounts', fish: 'fish', mine: 'mine', garden: 'garden', tavern: 'town', rest: 'rest', back_to_stairs: 'stairs', world_boss: 'worldboss', weekly_dungeon: 'dungeon', dailies: 'dailies', make: 'grind', enhance: 'enhance', tower_and_arena: 'trials', raid: 'raids', forge: 'forge', best_setup: 'gear', best_weapon: 'wield', level_squad: 'squad', better_class: 'class', job_on: 'jobon', job_off: 'joboff', brave: 'brave', careful: 'careful', balanced: 'balanced', cancel_all: 'cancel' };
+const THINGS = ['gold', 'gems', 'dust', 'xp', 'comets', 'keys', 'chimes', 'bridles', 'shards', 'embers', 'marks', 'scales', 'pearls', 'quartz', 'clover', 'treats'];
+const WHENS = ['floor', 'level', 'have', 'stuck', 'time_of_day', 'every_minutes', 'in_minutes'], LOOK = ['none', 'status', 'helps', 'road', 'plan', 'weapon', 'best', 'boss', 'stuck', 'have', 'rate', 'eta', 'did', 'rules', 'worth', 'strong'];
+const when = { type: 'object', properties: { if: { type: 'string', enum: WHENS }, number: { type: 'number' }, thing: { type: 'string' }, daily: { type: 'boolean' } }, required: ['if'], additionalProperties: false };
+const step = { type: 'object', properties: { act: { type: 'string', enum: Object.keys(ACTS) }, floor: { type: 'integer' }, amount: { type: 'number' }, minutes: { type: 'number' }, thing: { type: 'string' }, until: when }, required: ['act'], additionalProperties: false };
+export const SCHEMA = { type: 'object', properties: { say: { type: 'string' }, look: { type: 'string', enum: LOOK }, do: { type: 'array', items: step, maxItems: 8 }, rules: { type: 'array', maxItems: 5, items: { type: 'object', properties: { when, do: { type: 'array', items: step, maxItems: 5 } }, required: ['when', 'do'], additionalProperties: false } } }, required: ['say', 'look', 'do', 'rules'], additionalProperties: false };
+
+/** The part that never changes. */
+export const system = (name) => `You are ${name}, the pilot in the idle game Lanternfall. You play for the player and talk with them: warm, clear, brief. You understand English, Tagalog and Taglish. Reply only with JSON:
+{"say": text, "look": word, "do": [orders for now, in sequence], "rules": [{"when": condition, "do": [orders]}]}
+
+say: your answer in 1 to 4 short sentences, in the player's language. Use only numbers from FACTS or from the player. If FACTS does not have it, say you do not know.
+look: a report the game shows under your answer. One of: status, helps (what upgrade helps most), road (bosses ahead), plan (plan for the next hours), weapon, best (best class), boss, stuck (why we do not get further), have (what we own), rate (income), eta (how long), did (what I did lately), rules (standing orders), worth (is ascending worth it), strong (stats). "none" when no report is needed.
+do: only what the player really asks for. Empty for questions and small talk. Never add orders of your own.
+Orders: ${Object.keys(ACTS).join(', ')}.
+Fields of an order: floor (climb, go_to_floor), minutes (how long), amount, thing, until (a condition that ends it).
+thing for farm, save, may_spend: ${THINGS.join(', ')}. "save" with amount keeps that much and spends the rest.
+thing for make: the name of a weapon, class or material. thing for enhance: a slot (${Object.keys(ENH).join(', ')}) and maybe a type (${Object.keys(TYPES).join(', ')}), amount is the level.
+thing for job_on, job_off: ${Object.keys(SWITCHES).join(', ')}.
+Condition: {"if": ${WHENS.join(' | ')}, "number": n, "thing": what for have}. time_of_day: number is minutes after midnight (8 pm = 1200), "daily": true for every day.
+
+Examples:
+Player: I'm off to work until six, so fish for an hour, dig a bit after that, and whatever you do don't touch my gems
+{"say":"Have a good day at work! I fish for an hour, then mine, and your gems stay where they are.","look":"none","do":[{"act":"save","thing":"gems"},{"act":"fish","minutes":60},{"act":"mine","minutes":30}],"rules":[]}
+Player: pag di na tayo makausad mag farm ka muna ng gold mga 20 mins tapos subukan mo ulit
+{"say":"Sige! Kapag na-stuck tayo, magfa-farm ako ng gold ng 20 minutes, tapos aakyat ulit.","look":"none","do":[],"rules":[{"when":{"if":"stuck"},"do":[{"act":"farm","thing":"gold","minutes":20},{"act":"climb"}]}]}
+Player: honestly I have no idea what I should spend my time on, everything feels weak
+{"say":"Let me show you what I worked out. The top line helps us most right now.","look":"helps","do":[],"rules":[]}
+Player: get 300 pearls but stop at 9 at night no matter what, and once we have 40 keys open the vault
+{"say":"I fish until we have 300 Pearls, and I am back on the stairs at 9 pm at the latest.","look":"none","do":[{"act":"fish","until":{"if":"have","thing":"pearls","number":300}}],"rules":[{"when":{"if":"time_of_day","number":1260},"do":[{"act":"back_to_stairs"}]},{"when":{"if":"have","thing":"keys","number":40},"do":[{"act":"pull_relics"}]}]}`;
+
+const short = (t, n) => (t.length > n ? `${t.slice(0, n).replace(/\s+\S*$/, '')}\u2026` : t), flat = (o) => (typeof o === 'string' ? o : o?.t || '').replace(/\s*\n\s*/g, ' ');
+/** How things stand, and what the wiki knows about what was asked. */
+export function facts(sim, text) {
+  const s = sim.s, p = s.auto.pilot, l = [], add = (k, t) => { if (t) l.push(`${k}: ${t}`); }, d = new Date(Grind.clock(sim)), t = tidy(text);
+  add('Time', `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}, ${d.getHours() * 60 + d.getMinutes()} minutes after midnight`); add('Now', flat(answer(sim, 'status'))); add('We', `level ${fmt(s.level)}, floor ${fmt(s.floor)}, deepest ever ${fmt(s.bestFloor)}, class ${classFor(s.cls).name}, ${fmt(s.stats.ascensions)} ascensions`); add('We have', flat(answer(sim, 'have')).replace(/^We have /, ''));
+  add('Next boss', flat(answer(sim, 'boss'))); if (!s.place) add('What holds us back', flat(answer(sim, 'stuck'))); add('Ascending', flat(answer(sim, 'worth')));
+  if (/strong|weak|upgrade|help|better|improve|focus|next|advice|lakas|spend|best/.test(t)) add('What helps most, tried on paper', short(flat(answer(sim, 'helps')), 420)); if (/far|deep|ahead|wall|floor/.test(t)) add('Road ahead', short(flat(answer(sim, 'road')), 360));
+  add('Standing orders', p.rules.length ? p.rules.map((r) => `when ${inWords(r.when)}: ${r.todo.map(phrase).join(', then ')}`).join('; ') : 'none'); if (p.queue.length) add('After that', p.queue.map(phrase).join(', then ')); if (p.notes.length) add('The player told me', p.notes.slice(0, 6).join('; ')); if (p.words.length) add('Their words', p.words.slice(0, 8).map(([x, y]) => `"${x}" means "${y}"`).join('; '));
+  const own = Lore.named(sim, text); if (own) add('Ours', short(flat(own.say()), 260)); const f = Lore.find(text); if (f) for (const x of [f.d, ...f.more].slice(0, 3)) add('Wiki', short(Lore.tellOf(x), 330)); return l.join('\n');
+}
+/** Everything to send: [{ role, content }] */
+export function messages(sim, text) {
+  const log = sim.s.auto.pilot.log, past = log.slice(0, log.at(-1)?.w === 'me' ? -1 : undefined).slice(-4).map((x) => `${x.w === 'me' ? 'Player' : 'You'}: ${short(x.t.replace(/\s*\n\s*/g, ' '), 180)}`).join('\n');
+  return [{ role: 'system', content: system(called(sim.s)) }, { role: 'user', content: `FACTS\n${facts(sim, text)}${past ? `\n\nBEFORE THIS\n${past}` : ''}\n\nPlayer: ${short(text, 700)}` }];
+}
+
+/* ---------- Reading the reply ---------- */
+const parse = (t) => { if (t && typeof t === 'object') return t; const x = String(t).replace(/<think>[\s\S]*?<\/think>/g, ''), a = x.indexOf('{'), b = x.lastIndexOf('}'); if (a < 0 || b <= a) return null; try { return JSON.parse(x.slice(a, b + 1)); } catch { return null; } };
+const thingOf = (t) => { const k = tidy(t || ''); return THINGS.find((x) => x === k) || THINGS.find((x) => k.includes(x.replace(/s$/, ''))) || ({ clovers: 'clover', 'vault keys': 'keys', tickets: 'comets', 'comet tickets': 'comets', horseshoes: 'bridles', experience: 'xp', diamonds: 'gems' })[k]; };
+const pos = (n) => (Number.isFinite(Number(n)) && Number(n) > 0 ? Number(n) : 0);
+function when_(w) {
+  if (!w || typeof w !== 'object') return null; const n = pos(w.number);
+  switch (w.if) { case 'floor': case 'level': return n ? cond({ k: w.if, n: Math.round(n) }) : null; case 'stuck': return cond({ k: 'stuck' }); case 'in_minutes': return n ? cond({ k: 'in', n: n * 60 }) : null; case 'every_minutes': return n ? cond({ k: 'every', n: Math.max(300, n * 60) }) : null; case 'time_of_day': return cond({ k: 'clock', n: Math.min(1439, Math.round(n)), ...(w.daily ? { d: 1 } : {}) });
+    case 'have': { const r = thingOf(w.thing); if (r) return n ? cond({ k: 'res', r, n }) : null; const id = itemIn(tidy(w.thing || '')); return id && n ? cond({ k: 'mat', id, n }) : null; } } return null;
+}
+/** One order of the model, turned into one of the pilot's. null when it makes no sense in the game. */
+function step_(x, sim) {
+  const i = Object.hasOwn(ACTS, x?.act || '') && ACTS[x.act]; if (!i) return null; const a = { i }, n = pos(x.amount), sec = pos(x.minutes) * 60;
+  if (['push', 'goto'].includes(i) && pos(x.floor)) a.floor = Math.round(pos(x.floor)); if (i === 'goto' && !a.floor) return null; if (sec && ['farm', 'hold', 'goto', 'fish', 'mine', 'garden', 'town', 'rest', 'resume'].includes(i)) a.sec = sec;
+  if (['farm', 'save', 'spendfree'].includes(i)) { const r = thingOf(x.thing); if (r) a.res = r; else if (x.thing && i === 'farm') { const id = itemIn(tidy(x.thing)); if (id) return { i: 'grind', id, n: n || 100 }; } if (i === 'save') { a.res ??= 'gems'; if (n) a.n = n; } }
+  if (i === 'summon' && n) a.n = Math.min(100, n); if (i === 'jobon' || i === 'joboff') { const k = tidy(x.thing || ''), j = Object.keys(SWITCHES).find((y) => y === k) || Object.keys(SWITCHES).find((y) => k && tidy(SWITCHES[y][0]).includes(k)); if (!j) return null; a.job = j; }
+  if (i === 'grind') { const id = itemIn(tidy(x.thing || '')); if (!id) return null; a.id = id; if (n > 1) a.n = Math.min(1e6, n); }
+  if (i === 'enhance' && x.thing) { const k = tidy(x.thing), slot = Object.keys(ENH).find((y) => k.includes(y)) || (/sword|blade/.test(k) && 'weapon'); if (slot) { const y = Object.keys(TYPES).find((z) => k.includes(z)) || sim.s.grind.enh[slot]?.on || Grind.suggest(sim, slot); a.i = 'grind'; a.id = `enh:${slot}:${y}`; const at = Grind.levelOf(sim.s, a.id); a.n = Math.max(1, (n || at + 1) - at); } }
+  const c = when_(x.until); if (c) { if (c.k === 'floor' && i === 'push') a.floor = c.n; else if (c.k === 'in') a.sec = c.n; else a.till = c; } return order(a);
+}
+/* A number that is neither in the facts nor from the player is made up. The sentence with it goes. */
+const digits = (t) => (String(t).replace(/(\d)[,\s](?=\d{3}\b)/g, '$1').match(/\d+(?:\.\d+)?/g) || []).map(Number);
+export function honest(say, known) { const ok = new Set(digits(known)); return String(say).split(/(?<=[.!?])\s+/).filter((x) => digits(x).every((n) => n < 13 || ok.has(n) || [...ok].some((k) => Math.abs(k - n) <= 0.51))).join(' ').trim(); }
+/** Takes the model's reply and does it. Returns what to say, or null when it was no use. */
+export function obey(sim, reply, sent) {
+  const o = parse(reply); if (!o) return null; const list = (l) => (Array.isArray(l) ? l.slice(0, 8).map((x) => step_(x, sim)).filter(Boolean) : []), steps = list(o.do), rules = (Array.isArray(o.rules) ? o.rules : []).slice(0, 5).map((r) => ({ when: when_(r?.when), todo: list(r?.do) })).filter((r) => r.when && r.todo.length);
+  const lead = honest(o.say || '', sent).slice(0, 700), stop = Array.isArray(o.do) && o.do.some((x) => x?.act === 'cancel_all'); let r = null; if (stop) r = answer(sim, 'cancel', { t: 'all' });
+  if (steps.length || rules.length) { const c = carry(sim, steps, rules); r = r ? { ...c, t: `${flat(r)}\n${c.t}` } : c; }
+  const look = LOOK.includes(o.look) && o.look !== 'none' && !steps.length ? answer(sim, o.look) : null, tail = r || look; if (!lead && !tail) return null; const t = typeof tail === 'string' ? { t: tail } : tail || {}; return { ...t, t: [lead, t.t].filter(Boolean).join('\n\n') };
+}
+/** Is the pilot's own quick mind enough for this? */
+export const ready = (sim) => Mind.thinks(sim);

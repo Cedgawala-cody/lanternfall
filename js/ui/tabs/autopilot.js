@@ -1,6 +1,7 @@
 /* autopilot.js - what runs by itself, and what it did lately. */
 import { h, icon } from '../dom.js';
 import { createTalk } from '../pilot.js';
+import { createOverview, createMinds } from '../cockpit.js';
 import { page, btn } from '../page.js';
 import { subnav } from '../subnav.js';
 import { SWITCHES, GROUPS } from '../../features/auto.js';
@@ -13,7 +14,7 @@ const ago = (at) => { const m = Math.max(0, Math.round((Date.now() - at) / 60000
 export default {
   id: 'autopilot', label: 'Autopilot', icon: 'auto',
   mount(root, g) {
-    const plus = () => !!g.sim.plus, talkBox = h('div.ptalk'), jobs = h('div'), report = h('div'), nav = subnav([['talk', 'Talk', [talkBox]], ['jobs', 'Jobs', [jobs]], ['did', 'What it did', [report]]], () => both?.update()); root.append(nav.el, talkBox, jobs, report); let talk = null;
+    const plus = () => !!g.sim.plus, talkBox = h('div.ptalk'), overBox = h('div'), mindBox = h('div'), jobs = h('div'), report = h('div'), nav = subnav([['over', 'Overview', [overBox]], ['talk', 'Talk', [talkBox]], ['mind', 'Mind', [mindBox]], ['jobs', 'Jobs', [jobs]], ['did', 'What it did', [report]]], () => both?.update()); root.append(nav.el, overBox, mindBox, talkBox, jobs, report); let talk = null;
     const again = () => { g.sim.slowAt = -1e9; g.changed(true); view.update(); }, set = (want) => () => { for (const k in SWITCHES) g.s.auto[k] = want(k); g.s.auto.on = true; again(); };
     const brain = h('div'), mind = page(brain, g, { stamp: () => { if (!g.sim.plus) return `shop${!!g.cloud?.api}${isOpen(g)}`; const w = thinks(g.sim) && words(g.sim); return JSON.stringify([g.s.auto.on, g.s.auto.think, w, w && advice(g.sim)]); }, draw: () => {
       const a = g.s.auto, key = () => openCodes(g);
@@ -36,10 +37,11 @@ export default {
         h('p.dim.small', { style: { 'margin-top': '14px' } }, 'Wearing better gear and salvaging the rest are in Settings.')];
     } });
     const list = page(report, g, { stamp: () => JSON.stringify([g.s.auto.did[0], g.s.auto.did.length, Math.floor(Date.now() / 60000)]), draw: () => [h('div.didlist', {}, g.s.auto.did.length ? g.s.auto.did.map((d) => h('div', {}, h('span.dim.small', {}, ago(d.at)), h('span', {}, d.t))) : h('p.dim', {}, 'Nothing to report yet. Levelling and forging happen all the time and are not listed.'))] });
-    const both = { open() { mind.open(); view.open(); list.open(); talk?.open(); }, update() {
+    const over = createOverview(overBox, g, (id) => nav.pick(id)), minds = createMinds(mindBox, g), only = () => { for (const k of ['over', 'mind']) nav.el.querySelector(`[data-sub=${k}]`).hidden = !plus(); };
+    const both = { open() { only(); over.open(); minds.open(); mind.open(); view.open(); list.open(); talk?.open(); }, update() {
       if (plus() && !talk) { talkBox.replaceChildren(); talk = createTalk(talkBox, g); talk.open(); }                    // the key was just bought
       if (!plus() && !talkBox.firstChild) talkBox.append(h('p', { style: { margin: '14px 0' } }, 'Talking to your pilot is part of Autopilot+. You tell it what you want in your own words, and it does it, also while you are away.'), h('div.row.gap', {}, isOpen(g) ? btn('Look at Autopilot+', () => wareSheet(g, 'plus'), '.go') : h('span.dim', {}, 'Not on sale yet.'), btn('I have a key', () => openCodes(g))));
-      brain.hidden = nav.open !== 'jobs'; if (nav.open === 'talk') talk?.update(); else if (nav.open === 'did') list.update(); else { mind.update(); view.update(); } } };
-    nav.pick(plus() ? 'talk' : 'jobs'); return both;
+      only(); if (!plus() && ['over', 'mind'].includes(nav.open)) nav.pick('talk'); brain.hidden = nav.open !== 'jobs' || plus(); if (plus() && nav.open === 'over') { over.update(); return; } if (nav.open === 'mind') { minds.update(); return; } if (nav.open === 'talk') talk?.update(); else if (nav.open === 'did') list.update(); else { mind.update(); view.update(); } } };
+    nav.pick(plus() ? 'over' : 'jobs'); return both;
   },
 };
