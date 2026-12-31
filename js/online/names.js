@@ -1,7 +1,7 @@
 /* names.js - every name belongs to one player. names/<key> says whose it is, nameof/<player> which one they hold.
    The key leaves out capitals, spaces and look-alikes, so "Kiko", "KIKO" and "K1ko" are the same name. The database rules
    (ONLINE-SETUP.md) work out the same key, so a name that is taken cannot be used in the chat or in town either. */
-export const PRICE = (changes) => Math.min(50000, 1000 * 2 ** Math.min(6, changes)), START = 'Lamplighter';
+export const START = 'Lamplighter';
 const SAME = [[' ', ''], ['_', ''], ['-', ''], ['0', 'o'], ['1', 'l'], ['i', 'l'], ['3', 'e'], ['4', 'a'], ['5', 's'], ['7', 't'], ['8', 'b']];
 export const keyOf = (n) => SAME.reduce((t, [a, b]) => t.replaceAll(a, b), String(n).toLowerCase());
 const HELD = new Set('admin administrator moderator mod lanternfall lamplighter gamemaster gm official support system maker developer dev autopilot traveller null undefined'.split(' ').map(keyOf));
@@ -23,9 +23,15 @@ export function createNames(g, link) {
     /** Takes a name and lets go of the old one, in one step. 'ok', 'taken' or 'offline'. */
     async take(n) {
       const k = keyOf(n), s = await names.look(n); if (s === 'taken') return 'taken'; if (s === 'none') return 'ok'; if (s === 'unknown') return 'offline';
-      try { const old = (await live().get(`nameof/${uid}`)) || null; await live().patch({ [`names/${k}`]: { u: uid, n, at: live().now() }, ...(old && old !== k ? { [`names/${old}`]: null } : {}), [`nameof/${uid}`]: k }); mine = k; return 'ok'; } catch (e) { console.warn('Name not taken', e); return denied(e) ? 'taken' : 'offline'; }
+      try { await live().patch(await names.lines(n)); mine = k; return 'ok'; } catch (e) { console.warn('Name not taken', e); return denied(e) ? 'taken' : 'offline'; }
     },
+    /** What has to be written to swap the old name for this one. */
+    async lines(n) { const k = keyOf(n), old = (await live().get(`nameof/${uid}`)) || null; return { [`names/${k}`]: { u: uid, n, at: live().now() }, ...(old && old !== k ? { [`names/${old}`]: null } : {}), [`nameof/${uid}`]: k }; },
+    /** Swaps the name for Lumens. The name and the payment go through together or not at all. Throws in words. */
+    async buy(n) { const s = await names.look(n); if (s === 'taken') return 'taken'; if (s === 'unknown') return 'offline'; await link.till.buy('rename', s === 'none' ? {} : await names.lines(n)); mine = keyOf(n); return 'ok'; },
     /** When the game opens: make sure the name is really ours. Players from before the register get theirs, first come, first served. */
-    async settle() { const n = g.s.title.name; if (!n || n === START) return 'ok'; if (wrong(n, link.owner)) return (await names.look('zz')) === 'none' ? 'ok' : 'bad'; const r = await names.take(n); return r === 'offline' ? 'ok' : r; },
+    async settle() { const n = g.s.title.name; if (!n || n === START) return 'ok';
+      try { const k = await live().get(`nameof/${uid}`), v = k && k !== keyOf(n) && await live().get(`names/${k}`); if (v?.u === uid && !wrong(v.n, true)) { g.s.title.name = v.n; g.changed(true); mine = k; return 'ok'; } } catch { /* no register yet */ }      // changed on another device, or the game closed right after paying
+      if (wrong(n, link.owner)) return (await names.look('zz')) === 'none' ? 'ok' : 'bad'; const r = await names.take(n); return r === 'offline' ? 'ok' : r; },
   }; return names;
 }

@@ -22,6 +22,7 @@ export const WARES = {
   t_light:   { name: 'Keeper of the Last Light', part: 'flair', c: 500, one: true, has: [['honour', 'light', 1]] },
   t_storm:   { name: 'Stormborn Sovereign', part: 'flair', c: 500, one: true, has: [['honour', 'storm', 1]] },
   t_moon:    { name: 'Child of the Moon', part: 'flair', c: 500, one: true, has: [['honour', 'moon', 1]] },
+  rename:    { name: 'New name', part: 'flair', c: 300, pic: 'crown', note: 'Change your name. Every name belongs to one player only.', has: [] },
   starter:   { name: 'Starter Bundle', part: 'bundle', c: 500, one: true, pic: 'gift', note: 'The best start for a new player. Once per player.', has: [g(10000), c(25), ['coin', 'keys', 15], ['coin', 'chimes', 15]] },
   pass:      { name: 'Lantern Pass', part: 'bundle', c: 1000, pic: 'lantern', note: 'A present on every day you play. Days you miss are not lost.', has: [['pass', '', 30]] },
   plus:      { name: 'Autopilot+', part: 'bundle', c: 1500, one: true, pic: 'auto', note: 'Autopilot that thinks: it plans fights, spending and the right moment to ascend. Yours for good.', has: [] },

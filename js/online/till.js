@@ -37,10 +37,10 @@ export function createTill(g, link, live) {
   setInterval(open, 30e3);
   till.ware = ware; till.shelf = () => till.wares.filter((w) => onSale(w, live.time()));
   till.has = (id) => (id === 'plus' ? !!link.plus : !!(till.bought[id] && ware(id)?.one));
-  till.buy = async (id) => {
+  till.buy = async (id, along = {}) => {
     up(); const w = ware(id); if (busy) throw new Error('One moment, the last purchase is still going through.'); if (!w || !onSale(w, live.time())) throw new Error('That is not on sale any more.'); if (till.has(id)) throw new Error('You already have that one.'); if (till.lumens < w.c) throw new Error('Not enough Lumens.');
     busy = true; const key = w.one ? id : live.key(`buys/${uid}`), left = till.lumens - w.c;
-    try { await live.patch({ [`purse/${uid}`]: { n: left, k: key }, [`buys/${uid}/${key}`]: { w: id, c: w.c, at: live.now(), ...(w.has.length ? {} : { g: true }) }, ...(id === 'plus' ? { [`plus/${uid}`]: { k: 'store', at: live.now() } } : {}) }); } catch (e) { if (e.code) { console.warn(e); throw new Error('That did not go through, and no Lumens were used. The price may have just changed. Try again.'); } throw e; } finally { busy = false; }
+    try { await live.patch({ [`purse/${uid}`]: { n: left, k: key }, [`buys/${uid}/${key}`]: { w: id, c: w.c, at: live.now(), ...(w.has.length ? {} : { g: true }) }, ...(id === 'plus' ? { [`plus/${uid}`]: { k: 'store', at: live.now() } } : {}), ...along }); } catch (e) { if (e.code) { console.warn(e); throw new Error('That did not go through, and no Lumens were used. The price may have just changed. Try again.'); } throw e; } finally { busy = false; }
   };
   /** Things for good that this save does not have, for example after starting over. */
   till.lost = () => Object.values(till.bought).filter((b) => b?.g).flatMap((b) => ware(b.w)?.has || []).map(([kind, id, n]) => ({ kind, id, n })).filter((p) => KEEPS.includes(p.kind) && !has(g.s, p));

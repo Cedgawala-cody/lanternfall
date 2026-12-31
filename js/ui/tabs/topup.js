@@ -1,5 +1,6 @@
 /* topup.js - the Store. Real money buys Lumens and nothing else; Lumens buy everything on the shelves.
    Prices and what is on sale come from the database, see online/till.js. */
+import { rename } from '../rename.js';
 import { h, icon, text } from '../dom.js';
 import { page, btn } from '../page.js';
 import { dialog } from '../overlay.js';
@@ -82,7 +83,7 @@ export default {
     const view = page(root, g, { stamp: () => { const T = till(g); return JSON.stringify([shelf, T?.pay, T?.mine, T?.lumens, T?.wares, Object.keys(T?.bought || {}).length, g.sim.plus, g.s.pass.left, g.s.title.name, g.s.looks.worn, T?.lost().length, Math.floor(now(g) / 6e4)]); }, draw: () => {
       const T = till(g); if (!T) return [h('p.dim', {}, 'The store needs an internet connection.')]; const open = isOpen(g), t = now(g), sale = T.shelf(), ready = T.wares.length > 0;
       const goods = ready ? sale : Object.entries(WARES).map(([id, w]) => ({ id, on: true, until: 0, ...w })), part = (...k) => goods.filter((w) => k.includes(w.part)), fresh = goods.filter((w) => w.custom || w.until);
-      const card = (w) => { const had = T.has(w.id); return h(`button.ware.p-${w.part}`, { type: 'button', 'aria-label': `${w.name}, ${num(w.c)} Lumens`, style: { '--c': GLOW[w.part] || GLOW.special }, 'data-id': w.id, onclick: () => wareSheet(g, w.id) }, w.until > 0 && h('span.packmore', {}, `${duration(Math.max(0, (w.until - t) / 1000))} left`), h('div.warepic', {}, face(g, w)), h('b.packname', {}, w.name), h('span.wareprice', { class: `wareprice${had ? ' had' : T.lumens < w.c ? ' short' : ''}` }, had ? 'Yours' : cost(w.c))); };
+      const card = (w) => { const had = T.has(w.id); return h(`button.ware.p-${w.part}`, { type: 'button', 'aria-label': `${w.name}, ${num(w.c)} Lumens`, style: { '--c': GLOW[w.part] || GLOW.special }, 'data-id': w.id, onclick: () => (w.id === 'rename' ? rename(g) : wareSheet(g, w.id)) }, w.until > 0 && h('span.packmore', {}, `${duration(Math.max(0, (w.until - t) / 1000))} left`), h('div.warepic', {}, face(g, w)), h('b.packname', {}, w.name), h('span.wareprice', { class: `wareprice${had ? ' had' : T.lumens < w.c ? ' short' : ''}` }, had ? 'Yours' : cost(w.c))); };
       const sect = (title, l, cls = '') => l.length > 0 && h('section.sect', {}, h('h3', {}, title), h(`div.wares${cls}`, {}, l.map(card)));
       const usd = open && !ways(T.pay).includes('gcash'), pack = ([id, P], i) => { const able = !usd || P.usd, more = bonus(P); return h('article.pack.tall.lumpack', {}, more > 0 && h('span.packmore', {}, `+${num(more)} extra`), h('div.packpic', {}, icon('lumens', 44 + i * 9)), h('b.packname', {}, num(P.l)), h('span.small', {}, 'Lumens'), h('button.btn.go.price', { type: 'button', disabled: !open || !able, onclick: () => pay(g, id) }, !able ? 'GCash only' : usd ? `$${P.usd}` : peso(P.php))); };
       const lost = T.lost().length, tabs = [['special', 'Exclusives'], ['bundle', 'Bundles and supplies'], ['lumens', 'Get Lumens']];
