@@ -1,4 +1,5 @@
 /* scene.js - the battle view. Used at full size on the dashboard and small in the strip. */
+import { nameTag } from './rank.js';
 import { guildLine } from './crest.js';
 import { Q } from './quality.js';
 import { h, text, bar, toggle, show, replay } from './dom.js';
@@ -6,7 +7,6 @@ import { art } from '../engine/art.js';
 import { PLACES, person, line } from '../config/people.js';
 import { crowd } from '../engine/town.js';
 import { heroLook, personLook } from '../config/cosmetics.js';
-import { paintName } from './paint.js';
 import { meet } from './chat.js';
 import { RAIDS, RAID, VOICES } from '../config/house.js';
 import { duration } from '../core/bignum.js';
@@ -144,12 +144,12 @@ export function createScene(g, root) {
   const wear = (el, who) => {
     show(el, who);
     if (!who) { el.seed = null; return; }
-    const p = person(who); el.seed = who.seed; text(el.tag, p.name);
+    const p = person(who); el.seed = who.seed; nameTag(el.tag, null, p.name);
     art.hero(el.im, p.look); pup.wear(el.fig, p.look, 0, rgb(ELEMENTS[p.cls?.el]?.color || '#fff3c4'));
   };
   /** A real player in one of the crowd's places. */
   function real_(el, p) {
-    show(el, true); el.seed = `u:${p.uid}`; text(el.tag, p.name); paintName(el.tag, p.paint); const gu = p.me?.guild, gk = gu ? gu.name + gu.color + gu.emblem : ''; if (el.gk !== gk) { el.gk = gk; el.gl?.remove(); el.gl = guildLine(gu); if (el.gl) el.append(el.gl); el.classList.toggle('guilded', !!gu); } const look = p.look || personLook(7, 3, { hat: 'hood', arm: 'sword', el: 'light', color: '#5d6b8c' });
+    show(el, true); el.seed = `u:${p.uid}`; nameTag(el.tag, p.uid, p.name, p.paint); const gu = p.me?.guild, gk = gu ? gu.name + gu.color + gu.emblem : ''; if (el.gk !== gk) { el.gk = gk; el.gl?.remove(); el.gl = guildLine(gu); if (el.gl) el.append(el.gl); el.classList.toggle('guilded', !!gu); } const look = p.look || personLook(7, 3, { hat: 'hood', arm: 'sword', el: 'light', color: '#5d6b8c' });
     try { const gt = gradeTier(p.gear || 0); art.hero(el.im, look, gt, Math.floor(p.gear || 0)); pup.wear(el.fig, look, gt, rgb(ELEMENTS[p.me?.cls?.el]?.color || '#fff3c4')); return true; } catch (e) { console.warn(e); show(el, false); return false; }
   }
   /** Another player brings a title, a mount and a pet along. */
@@ -162,10 +162,10 @@ export function createScene(g, root) {
   function people() {
     party.forEach((el, i) => wear(el, g.s.party[i]));
     const mine = new Set(g.s.party.map((m) => m.seed)), known = [...g.s.party.slice(party.length), ...[...(g.s.guild?.members || []), ...g.s.friends].filter((m) => !mine.has(m.seed))]; const friends = stage && !g.sim.raid && !g.s.place && root.ownerDocument === document ? (g.cloud?.squad?.online() || []).slice(0, 3) : [];           // mates from the online squad stand in front
-    fans.forEach((el, i) => { const p = friends[i]; toggle(el, 'real', !!p); el.onclick = p ? (e) => { e.stopPropagation(); meet(g, p); } : null; if (p) return real_(el, p); paintName(el.tag, null); wear(el, stage && !g.sim.raid && !g.s.place ? known[i - friends.length] : null); });
+    fans.forEach((el, i) => { const p = friends[i]; toggle(el, 'real', !!p); el.onclick = p ? (e) => { e.stopPropagation(); meet(g, p); } : null; if (p) return real_(el, p); wear(el, stage && !g.sim.raid && !g.s.place ? known[i - friends.length] : null); });
     const team = g.sim.raid ? g.sim.raid.crew : []; raidTeam.forEach((el, i) => wear(el, team[i] && g.s.guild.members.find((m) => m.seed === team[i].seed)));
     const here = g.sim.raid || g.s.place !== 'house' ? [] : crowd(g.s), real = g.sim.raid || root.ownerDocument !== document ? [] : (g.cloud?.talk?.around() || []).slice(0, 8);     // in town only players who are online now; people to recruit are on the Town page
-    locals.forEach((el, i) => { const p = real[i]; toggle(el, 'real', !!p); el.onclick = p ? (e) => { e.stopPropagation(); meet(g, p); } : null; if (!p) { paintName(el.tag, null); if (el.own) dressReal(el, null); return wear(el, here[i - real.length]); } if (real_(el, p)) dressReal(el, p); });
+    locals.forEach((el, i) => { const p = real[i]; toggle(el, 'real', !!p); el.onclick = p ? (e) => { e.stopPropagation(); meet(g, p); } : null; if (!p) { if (el.own) dressReal(el, null); return wear(el, here[i - real.length]); } if (real_(el, p)) dressReal(el, p); });
     locals.forEach((el, i) => { const m = real[i]?.me, x = m?.x; if (Number.isFinite(x) && stage) { const was = parseFloat(el.dataset.x || 'NaN'), sec = Number.isFinite(was) && !calm() ? Math.max(0.3, Math.abs(x - was) / 100 * root.clientWidth / (unit() * 34)) : 0; if (was !== x) { el.style.transition = sec ? `left ${sec}s linear, bottom ${sec}s linear` : 'none'; el.dataset.x = x; el.style.left = `calc(${x}% - ${el.offsetWidth / 2}px)`; el.style.translate = `0 ${-(m.y || 0) * unit()}px`; if (sec) { el.classList.toggle('faceleft', x < was); el.fig.rest ??= el.fig.base; el.fig.base = 'walk'; setTimeout(() => { el.fig.base = el.fig.rest; }, sec * 1000 + 200); } } } else if (el.dataset.x) { delete el.dataset.x; el.style.left = el.style.translate = el.style.transition = ''; el.classList.remove('faceleft'); } });
   }
   function bubble(seed, words) {
@@ -278,6 +278,7 @@ export function createScene(g, root) {
       if (g.sim.raid && Math.random() < Math.min(0.75, g.sim.raid.crew.length * 0.09)) return;      // a big team would bury the screen
       if (!calm()) { const at = spots(), u = unit(); const x = (el.offsetLeft + el.offsetWidth / 2) / u; if (x < at.fx) fx.play(c.skill.shape, c.el, { ...at, hx: x, hy: at.hy - 7 }, 0); else fx.play(c.skill.shape, c.el, { ...at, hx: at.fx, hy: at.fy, fx: x, fy: at.hy - 7 }, 0, null, true); }
     }),
+    g.bus.on('ranks', () => { if (live()) people(); }),
     g.bus.on('here', () => { if (live()) { const k = (g.cloud?.talk?.around() || []).map((p) => `${p.uid}${p.name}${p.at}`).join(); if (k !== folkKey) { folkKey = k; people(); } } }),
     g.bus.on('squad', () => { if (live()) { const k = (g.cloud?.squad?.online() || []).map((p) => `${p.uid}${p.name}${p.at}`).join(); if (k !== mateKey) { mateKey = k; people(); } } }),
     g.bus.on('say', ({ seed, text: t }) => { if (live()) bubble(seed, t); }),

@@ -57,6 +57,10 @@ service cloud.firestore {
 ```json
 {
   "rules": {
+    "ranks": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.uid === 'YOUR-PLAYER-ID'"
+    },
     ".read": false,
     ".write": false,
     "chat": {
@@ -760,13 +764,6 @@ service cloud.firestore {
         ".read": "auth != null && auth.uid === $uid",
         ".write": "auth != null && auth.uid === $uid && newData.isString() && newData.parent().parent().child('names').child(newData.val()).child('u').val() === auth.uid && (!data.exists() || data.val() === newData.val() || !newData.parent().parent().child('names').child(data.val()).exists())",
         ".validate": "newData.val().length >= 2 && newData.val().length <= 20"
-      }
-    },
-    "staff": {
-      ".read": "auth != null",
-      "$uid": {
-        ".write": "auth != null && auth.uid === 'YOUR-PLAYER-ID'",
-        ".validate": "newData.val() === 'mod' || newData.val() === 'support'"
       }
     }
   }

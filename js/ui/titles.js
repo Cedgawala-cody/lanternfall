@@ -1,4 +1,6 @@
 /* titles.js - the title plate above the hero, and the page where you choose one. */
+import { nameTag } from './rank.js';
+import { ranksTurn } from '../online/ranks.js';
 import { rename } from './rename.js';
 import { guildLine, badgeOf } from './crest.js';
 import { paintName } from './paint.js';
@@ -39,9 +41,9 @@ export function createSign(g, heroImg) {
     el.style.setProperty('--head', row / n);
   });
   return { el, update() {
-    const all = wornAll(g.s), gu = badgeOf(g), paint = (g.cloud?.owner && colours(g.s.settings.paint)) || tierPaint(tierOf(g.s)), key = `${all.slice(0, 3).map((t) => `${t.id}${t.n}${t.text}`).join()}|${g.s.title.name}|${JSON.stringify(paint)}|${gu ? gu.name + gu.color + gu.emblem : ''}`;
+    const all = wornAll(g.s), gu = badgeOf(g), paint = (g.cloud?.owner && colours(g.s.settings.paint)) || tierPaint(tierOf(g.s)), key = `${all.slice(0, 3).map((t) => `${t.id}${t.n}${t.text}`).join()}|${g.s.title.name}|${JSON.stringify(paint)}|${ranksTurn()}|${gu ? gu.name + gu.color + gu.emblem : ''}`;
     if (key === drawn) return;
-    drawn = key; slot.replaceChildren(...(all.length ? [plates(all)] : [])); text(name, g.s.title.name); paintName(name, paint); guild.replaceChildren(...[guildLine(gu)].filter(Boolean));
+    drawn = key; slot.replaceChildren(...(all.length ? [plates(all)] : [])); nameTag(name, g.cloud?.me?.uid, g.s.title.name, paint); guild.replaceChildren(...[guildLine(gu)].filter(Boolean));
   } };
 }
 

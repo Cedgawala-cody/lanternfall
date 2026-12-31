@@ -1,5 +1,6 @@
 /* admin.js - the owner's workshop. Nothing in the game mentions it.
    Open: press Insert, click the Lanternfall title seven times quickly, or type the word below. */
+import { ranksPage } from './rank.js';
 import { h, text, icon } from './dom.js';
 import { morePages, tend as tendRules } from './admin-more.js';
 import { consolePage } from './console.js';
@@ -232,9 +233,9 @@ function build(g) {
     keep: (why) => { checkpoint(g, why); drawPoints(); }, undo: () => { if (busy()) return; back(points[0]); }, wearAll: (rar) => { for (const k of SLOT_KEYS) g.sim.wear(forgeItem(s(), { slot: k, rar, floor: Math.max(100, s().bestFloor), perfect: true })); } });
   rules.prepend(...more.extra);
   const cons = consolePage(g, { btn, field, line, part, say, done, busy, jump, keep: (why) => { checkpoint(g, why); drawPoints(); }, undo: () => back(points[0]) });
-  const pages = [['console', 'Console', [cons.el]], ['orders', 'Orders', [ordersPage(g, { btn, field, line, part }).el]], ['quick', 'Quick', [more.quick]], ['hero', 'Hero', [hero]], ['items', 'Items', [items]], ['collect', 'Collect', [collect]], ['squad', 'Squad and more', [squadP]], ['build', 'Build', [more.build]], ['fights', 'Fights', [fights]], ['people', 'People', [people]], ['world', 'World', [more.world]], ['watch', 'Watch', [more.watch]], ['progress', 'Progress', [progress]], ['rules', 'Rules', [rules]], ['values', 'Values', [more.values]], ['saves', 'Saves', [saves]]];
+  const pages = [['console', 'Console', [cons.el]], ['orders', 'Orders', [ordersPage(g, { btn, field, line, part }).el]], ['quick', 'Quick', [more.quick]], ['hero', 'Hero', [hero]], ['items', 'Items', [items]], ['collect', 'Collect', [collect]], ['squad', 'Squad and more', [squadP]], ['build', 'Build', [more.build]], ['fights', 'Fights', [fights]], ['people', 'People', [people]], ['ranks', 'Ranks', [ranksPage(g)]], ['world', 'World', [more.world]], ['watch', 'Watch', [more.watch]], ['progress', 'Progress', [progress]], ['rules', 'Rules', [rules]], ['values', 'Values', [more.values]], ['saves', 'Saves', [saves]]];
   const start = page, parts = h('div.parts', {}, pages.map(([, , [el]]) => el)), nav = subnav(pages, (id) => { page = id; parts.scrollTop = 0; });
-  const PIC = { console: 'scroll', orders: 'shop', quick: 'bolt', hero: 'sword', items: 'bag', collect: 'bell', squad: 'shirt', build: 'hammer', fights: 'tower', people: 'party', world: 'flag', watch: 'window', progress: 'star', rules: 'gear', values: 'dust', saves: 'chest' }; for (const b of nav.el.children) b.prepend(icon(PIC[b.dataset.sub] || 'star', 22));
+  const PIC = { console: 'scroll', orders: 'shop', quick: 'bolt', hero: 'sword', items: 'bag', collect: 'bell', squad: 'shirt', build: 'hammer', fights: 'tower', people: 'party', ranks: 'crown', world: 'flag', watch: 'window', progress: 'star', rules: 'gear', values: 'dust', saves: 'chest' }; for (const b of nav.el.children) b.prepend(icon(PIC[b.dataset.sub] || 'star', 22));
   nav.pick(pages.some(([k]) => k === start) ? start : 'quick');
   /* Find: shows every part, from any page, whose words match. */
   const find = h('input.find', { type: 'search', placeholder: 'Find\u2026', 'aria-label': 'Find something in this panel', oninput: () => { const q = find.value.trim().toLowerCase(), on = !!q; parts.classList.toggle('finding', on); let n = 0; for (const x of parts.querySelectorAll('section')) { const hit = !on || x.textContent.toLowerCase().includes(q) || [...x.querySelectorAll('input[placeholder], select')].some((e) => (e.getAttribute('aria-label') || '').toLowerCase().includes(q)); x.hidden = !hit; n += hit; } nav.el.hidden = on; if (on) say(n ? `${n} part${n > 1 ? 's' : ''} with \u201c${find.value.trim()}\u201d` : 'Nothing like that here.', n > 0); else text(said, ''); } });

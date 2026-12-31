@@ -18,13 +18,11 @@ import { petInfo, petArt } from '../features/pets.js';
 import { invite } from './squadpage.js';
 import { askName } from './tabs/ranks.js';
 import { LONGEST } from '../online/talk.js';
-import { ROLES, roleOf, setRole } from '../online/staff.js';
+import { withRank, rankPicker } from './rank.js';
 
 const PLAIN = personLook(7, 3, { hat: 'hood', arm: 'sword', el: 'light', color: '#5d6b8c' }), HUES = ['#8fd3ff', '#ffb38a', '#a8e08a', '#e0a8ff', '#ffd880', '#8ff0dc', '#ff9db4', '#b8c0ff'];
 export function face(look, cls = '', gear = 0) { const im = h(`img${cls}`, { alt: '' }); try { art.hero(im, look || PLAIN, gradeTier(gear), Math.floor(gear)); } catch { try { art.hero(im, PLAIN); } catch { /* no picture */ } } return im; }
-export const nameOf = (p, tag = 'b') => { const el = h(`${tag}.who`, {}, p.name); if (p.paint) paintName(el, p.paint); else el.style.color = p.owner ? 'var(--gold)' : HUES[[...p.uid].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % HUES.length]; return el; };
-/** The sign of the people who look after the game. Nothing for everybody else. */
-export const badge = (uid) => { const r = roleOf(uid); return r ? h(`span.staff.${r}`, { title: ROLES[r][1] }, ROLES[r][0]) : null; };
+export const nameOf = (p, tag = 'b') => { const el = h(`${tag}.who`, {}, p.name); if (p.paint) paintName(el, p.paint); else el.style.color = p.owner ? 'var(--gold)' : HUES[[...p.uid].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % HUES.length]; return withRank(p.uid, el); };
 const clock = (at) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 /** Everything there is to see of a player. p needs name, uid, look; me is their public profile, when we have it. */
@@ -39,7 +37,7 @@ export function profile(p) {
     kv('Enemies defeated', n(m.deeds.kills)); kv('Bosses defeated', n(m.deeds.bosses)); kv('Mount', m.mount?.name); kv('Pet', m.pal && petInfo(m.pal).name); kv('Time played', m.deeds.hours && `${n(m.deeds.hours)} hours`);
   }
   const small = (title, items) => items.length > 0 && h('section', {}, h('h4', {}, title), h('div.pficons', {}, items)), F = m?.found;
-  return h('div.profile', {}, h('div.pfside', {}, badge(p.uid), m?.title && plates([m.title, ...(m.more || [])]), fig, nameOf(p, 'h3'), m?.guild && h('div.pfguild', {}, art.apply(h('img', { alt: '' }), 'crest', m.guild.emblem, { color: m.guild.color }), h('span', {}, m.guild.name, h('span.dim.small', {}, ` level ${n(m.guild.level)}`)))),
+  return h('div.profile', {}, h('div.pfside', {}, m?.title && plates([m.title, ...(m.more || [])]), fig, nameOf(p, 'h3'), m?.guild && h('div.pfguild', {}, art.apply(h('img', { alt: '' }), 'crest', m.guild.emblem, { color: m.guild.color }), h('span', {}, m.guild.name, h('span.dim.small', {}, ` level ${n(m.guild.level)}`)))),
     h('div.pfmain', {}, h('dl.kv', {}, rows),
       m && small('Squad', m.line.map((id) => { const d = heroInfo(id); return h('span', { title: `${d.name}, ${d.stars} stars` }, art.bust(h('img', { alt: d.name }), d)); })),
       m && small('Relics and companions', [...m.relics.map((id) => ['relics', id]), ...m.companions.map((id) => ['companions', id])].map(([b, id]) => { const d = info(b, id); return h('span', { title: d.name, style: { '--c': GACHA_TIERS[d.tier].color } }, art.own(h('img', { alt: d.name }), b, id)); })),
@@ -52,9 +50,7 @@ export function meet(g, p, message = null) {
   const talk = g.cloud.talk, own = p.uid === g.cloud.me.uid, boss = g.cloud.owner, here = talk?.here[p.uid], again = (t) => g.toast(t), fail = () => g.toast('That did not work. Check your internet.');
   const best = here || p, body = h('div', {}, profile(best)), where = h('p.dim', {}, here ? (here.place ? `Here now, at: ${PLACES[here.place].name}.` : here.me?.h ? 'Here now, inside a house.' : 'Here now, climbing the stairs.') : own ? 'This is you, as others see you.' : 'Not here right now.');
   if (!best.me) g.cloud.board?.one(p.uid).then((x) => { if (x && body.isConnected) body.replaceChildren(profile({ ...x, name: p.name, paint: p.paint || x.paint, owner: p.owner })); }).catch(() => {});
-  /* The owner gives and takes the signs right here. */
-  const signs = () => { const box = h('div.row.gap.giverole', {}, h('span', {}, 'Chat sign')), now = roleOf(p.uid); for (const [r, t] of [['', 'None'], ['mod', 'Moderator'], ['support', 'Support']]) box.append(h('button.btn.slim', { type: 'button', 'aria-pressed': String(now === r), onclick: () => { setRole(g.cloud.live, p.uid, r).then(() => { d.closeNow(); again(r ? `${p.name} has the ${t} sign now` : `${p.name} has no sign any more`); }, fail); } }, t)); return box; };
-  const d = dialog('', [h('div.meetcard', {}, message && h('p.says', {}, message.text), body, where, !own && boss && talk && signs())], [
+  const d = dialog('', [h('div.meetcard', {}, message && h('p.says', {}, message.text), body, where, boss && talk && rankPicker(g, p))], [
     { label: 'Close' }, !own && g.cloud.hub && { label: 'Visit house', run: () => { g.house.visit({ ...best, uid: p.uid, name: p.name }); } }, !own && here && { label: 'Wave', run: () => { talk.wave(p.name); again(`You waved at ${p.name}`); } },
     !own && here && g.cloud.squad && !g.cloud.squad.has(p.uid) && { label: 'Invite to squad', kind: 'go', run: () => { invite(g, best); } },
     message && (own || boss) && { label: 'Delete message', kind: 'danger', run: () => { talk.unsay(message.key).catch(fail); } },
@@ -70,7 +66,7 @@ export function setupChat(g, talk) {
   const panel = h('section.chatbox', { hidden: true, 'aria-label': 'Chat with everyone' }, h('header.row.spread', {}, h('div', {}, h('b', {}, 'Everyone '), count), h('button.btn.slim.quiet', { type: 'button', onclick: () => toggle(false) }, 'Close')), log, note, form);
   (document.querySelector('.topright') || document.body).prepend(btn); document.body.append(panel); let isOpen = false, unread = 0, timer = 0;
   const say = (t, ms = 5000) => { text(note, t); clearTimeout(timer); if (ms) timer = setTimeout(() => text(note, ''), ms); };
-  const row = (m) => { const b = h('button.chatname', { type: 'button', onclick: () => meet(g, m, m) }, nameOf(m)); return h(`div.chatrow${m.news ? '.isnews' : ''}`, {}, face(m.look, '.chatface', m.gear), h('div', {}, h('div.chattop', {}, badge(m.uid), b, h('span.dim', {}, clock(m.at))), h('p', {}, m.text))); };
+  const row = (m) => { const b = h('button.chatname', { type: 'button', onclick: () => meet(g, m, m) }, nameOf(m)); return h(`div.chatrow${m.news ? '.isnews' : ''}`, {}, face(m.look, '.chatface', m.gear), h('div', {}, h('div.chattop', {}, b, h('span.dim', {}, clock(m.at))), h('p', {}, m.text))); };
   function draw() {
     if (!isOpen) return; const low = log.scrollHeight - log.scrollTop - log.clientHeight < 60, list = talk.list.filter((m) => !talk.hides(m.uid));
     log.replaceChildren(...(list.length ? list.map(row) : [h('p.dim', {}, 'Nobody has said anything today. Be the first.')])); if (low) log.scrollTop = log.scrollHeight;

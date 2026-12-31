@@ -1,4 +1,5 @@
 /* ranks.js - the leaderboards page, and the question about which name to show there. */
+import { ranksTurn } from '../../online/ranks.js';
 import { h, icon } from '../dom.js';
 import { fmt } from '../../core/bignum.js';
 import { art } from '../../engine/art.js';
@@ -46,7 +47,7 @@ export default {
       if (me !== turn) return;
       const spot = mine.querySelector('.myplace'); if (spot && r.place) spot.textContent = `Place ${fmt(r.place)}`;
       const next = new Map(), row = (x, i) => {
-        const key = JSON.stringify([which, i, x]), el = rows.get(key) || h('button', { type: 'button', title: `Look at ${x.name}`, onclick: () => meet(g, x), class: `rankrow${x.uid === g.cloud.me.uid ? ' me' : ''}${i < 3 ? ` top${i + 1}` : ''}` }, h('b.no', {}, i < 3 ? icon('crown', 26) : '', String(i + 1)), face(x), h('div', {}, x.me?.title && plate(x.me.title), nameOf(x), h('span.dim.small', {}, `Level ${fmt(x.level)}`)), h('b.val', {}, show(x[which])));
+        const key = JSON.stringify([which, i, x, ranksTurn()]), el = rows.get(key) || h('button', { type: 'button', title: `Look at ${x.name}`, onclick: () => meet(g, x), class: `rankrow${x.uid === g.cloud.me.uid ? ' me' : ''}${i < 3 ? ` top${i + 1}` : ''}` }, h('b.no', {}, i < 3 ? icon('crown', 26) : '', String(i + 1)), face(x), h('div', {}, x.me?.title && plate(x.me.title), nameOf(x), h('span.dim.small', {}, `Level ${fmt(x.level)}`)), h('b.val', {}, show(x[which])));
         next.set(key, el); return el;
       };
       const els = r.list.map(row); rows = next;
