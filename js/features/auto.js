@@ -16,6 +16,7 @@ import { claimQuests } from '../engine/quests.js';
 import { CONSTELLATION } from '../config/balance.js';
 import { num } from './clean.js';
 import * as Mind from './mind.js';
+import * as Pilot from './pilot.js';
 
 /* Each job: name, what it does, on at first?, group. Off at first = spends something you may want to enjoy yourself. */
 export const GROUPS = { fight: 'Fighting', grow: 'Gear and squad', call: 'Summoning', world: 'Town and guild', modes: 'Fishing, mining, garden and online', far: 'The long climb' };
@@ -49,12 +50,12 @@ export const SWITCHES = {
   ascend: ['Ascend when stuck', 'When half an hour brings hardly any new floors. Also spends the Soul Shards.', false, 'far'],
   transcend: ['Transcend when stuck', 'The same, one step further: five ascensions and floor 200 become Embers.', false, 'far'],
 };
-export const fresh = () => ({ on: true, think: true, mind: Mind.fresh(), reserve: 5000, did: [], ...Object.fromEntries(Object.entries(SWITCHES).map(([k, v]) => [k, v[2]])) });
+export const fresh = () => ({ on: true, think: true, mind: Mind.fresh(), pilot: Pilot.fresh(), reserve: 5000, did: [], ...Object.fromEntries(Object.entries(SWITCHES).map(([k, v]) => [k, v[2]])) });
 export function clean(raw) {
   const d = fresh(); if (!raw) return d;
-  for (const k in d) if (k !== 'did' && k !== 'mind' && typeof raw[k] === typeof d[k]) d[k] = typeof d[k] === 'number' ? num(raw[k], d[k]) : raw[k];
+  for (const k in d) if (k !== 'did' && k !== 'mind' && k !== 'pilot' && typeof raw[k] === typeof d[k]) d[k] = typeof d[k] === 'number' ? num(raw[k], d[k]) : raw[k];
   if (raw.stable === undefined && raw.wish === true) d.stable = true;     // mounts used to be part of summoning heroes
-  d.mind = Mind.clean(raw.mind);
+  d.mind = Mind.clean(raw.mind); d.pilot = Pilot.clean(raw.pilot);
   d.did = (Array.isArray(raw.did) ? raw.did : []).filter((x) => x && typeof x.t === 'string').slice(0, KEEP).map((x) => ({ at: num(x.at, 0), t: x.t.slice(0, 160) }));
   return d;
 }
@@ -66,6 +67,7 @@ export function run(sim) {
   if (!a.on) return did;
   let dirty = false, collection = false;
   const smart = Mind.thinks(sim);                                  // Autopilot+
+  if (smart) Pilot.tick(sim, did);                                  // orders from the player come first
   if (smart) { Mind.think(sim); if (a.heroes || a.forge) Mind.spend(sim, a.heroes, a.forge); }
   else if (a.heroes) dirty = levelSquad(s, 0.5) > 0 || dirty;
   if (!smart && a.forge && sim.forgeAll(50)) dirty = false;                 // forging already works everything out again
@@ -118,8 +120,8 @@ function stuck(sim, did) {
   const slow = s.runBest < run_.best * 1.025 + 1; run_.best = s.runBest; run_.at = s.stats.playTime;
   if (slow) again(sim, did);
 }
-function again(sim, did) {
-  const s = sim.s;
+export function again(sim, did) {
+  const s = sim.s; if (Mind.thinks(sim)) Mind.reward(sim);
   if (s.auto.transcend && canTranscend(s) && emberGain(s) > 0) { did.push(`Transcended for ${transcend(s)} Embers`); Mind.newRun(s); sim.run = null; sim.afterAscend = true; return; }
   if (!s.auto.ascend || !canAscend(s)) return;
   const got = ascend(s); did.push(`Ascended for ${got.toString()} Soul Shards`);

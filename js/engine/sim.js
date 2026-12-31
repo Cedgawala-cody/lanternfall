@@ -24,6 +24,7 @@ import { tickShops, buy, canBuy } from './shops.js';
 import { claimQuests, fillBoard } from './quests.js';
 import { run as autopilot } from '../features/auto.js';
 import * as Mind from '../features/mind.js';
+import { home as pilotHome } from '../features/pilot.js';
 import { warm, addEgg, find as findPet, PETS } from '../features/pets.js';
 import { CARDS, findCard, trim as trimCards } from '../features/skills.js';
 import { gather } from '../features/craft.js';
@@ -272,6 +273,12 @@ export class Sim {
 
   /* ---------- Live simulation ---------- */
   advance(dt) {
+    const o = this.s.auto.pilot; if (!(o.left > 0) || this.s.paused) return this.go_(dt);
+    if (!this.s.place) { o.left = 0; return this.go_(dt); }                      // came back earlier
+    const use = Math.min(dt, o.left), first = this.go_(use); o.left -= use; if (o.left <= 0) pilotHome(this);        // the time it was given is over
+    return dt - use > 0.01 ? this.go_(dt - use) || first : first;
+  }
+  go_(dt) {
     if (!(dt > 0) || this.s.paused) return null;
     if (this.s.fishing.on || this.s.mining.on || this.s.farm.on) return this.work(dt);
     if (this.s.place && !this.duel && !this.raid && !this.trial) {              // on a break: rest instead of fighting

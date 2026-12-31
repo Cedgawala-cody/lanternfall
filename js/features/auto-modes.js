@@ -22,7 +22,7 @@ export function run(g) {
   if (a.maps && s.league.maps > 0 && every('maps', 60e3)) { const got = L.openTreasure(sim); did.push(`Treasure: ${got.join(', ')}`); }
   if (a.breed && every('breed', 60e3)) { const [x, y] = s.pets.own.filter((p) => Pets.levelOf(p) >= Pets.BREED.level).sort((p, q) => q.score - p.score); if (x && y && s.pets.treats >= Pets.breedPrice(s) * 2) { const r = Pets.breed(s, x, y); if (r) did.push(r.rare ? 'Bred a rare egg' : 'Bred an egg'); } }
   const free = !sim.trial && !sim.duel && !sim.raid && !s.paused && !s.place && g.together;
-  if (free && a.bosses && g.together.bossOn()) g.together.joinBoss();
+  if (free && (a.bosses || sim.want === 'worldboss') && g.together.bossOn()) { sim.want = null; g.together.joinBoss(); }
   else if (free && a.contest && every('contest', 10 * 60e3)) { const rooms = s.league.best[L.board('dung', s)]; if (!rooms || now - (s.league.dungAt || 0) > 12 * 36e5) g.together.dungeon(true); else if (L.duelsLeft(s, now) > 0) g.cloud?.hub && import('../ui/tabs/online.js').then((m) => m.opponents(g)).then((l) => { if (l.length && !sim.trial && !sim.duel && !sim.raid && !s.place) g.together.duel(l[Math.floor(Math.random() * l.length)], true); }).catch(() => {}); }
   if (did.length) a.did = [...did.map((t) => ({ at: Date.now(), t })), ...a.did].slice(0, 30); return did;
 }

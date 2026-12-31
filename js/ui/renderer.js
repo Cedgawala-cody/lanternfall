@@ -91,7 +91,7 @@ export class Renderer {
     this.menuDot = h('span.dot', { hidden: true }, '!');
     this.menuBtn = h('button.btn.slim.menubtn', { type: 'button', 'aria-haspopup': 'true', 'aria-expanded': 'false', onclick: () => this.menu(this.menuBox.hidden) }, 'Menu', this.menuDot);
     this.menuBox = h('div.menubox', { hidden: true }, sound(this.pause, 'moon'), sound(this.music, 'note'), (this.popItem = item('window', 'Pop out', () => this.g.taskbar.popOut(), '.desk')), item('moon', matchMedia('(pointer: coarse)').matches ? 'Black screen' : 'Black screen (B)', () => this.g.black.on()), item('strip', 'Taskbar mode', () => this.g.taskbar.setMini(true), '.desk'),
-      item('hat', 'Wardrobe', go('wardrobe')), item('crown', 'Titles', go('titles')), item('camera', 'Photo', go('photo')), item('auto', 'Autopilot chores', go('autopilot')), item('gear', 'Settings', go('settings')), item('gift', 'Codes', () => openCodes(this.g)), item('scroll', 'Wiki', 'wiki.html', '', 'a'), this.saveEl);
+      item('hat', 'Wardrobe', go('wardrobe')), item('crown', 'Titles', go('titles')), item('camera', 'Photo', go('photo')), item('auto', 'Talk to Autopilot', go('autopilot')), item('gear', 'Settings', go('settings')), item('gift', 'Codes', () => openCodes(this.g)), item('scroll', 'Wiki', 'wiki.html', '', 'a'), this.saveEl);
     this.addMenu = (...x) => this.saveEl.before(item(...x));
     document.getElementById('topbar').append(h('h1.brand', {}, 'Lanternfall'), purse, h('div.topright', {}, this.store, this.pilot, h('div.menuwrap', {}, this.menuBtn, this.menuBox)));
     document.addEventListener('pointerdown', (e) => { if (!this.menuBox.hidden && !e.target.closest('.menuwrap')) this.menu(false); });

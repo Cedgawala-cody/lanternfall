@@ -15,8 +15,8 @@ import { TREE, NODES, rankOf, nodeOpen, nodeCost as pointCost, pointsLeft, book,
 import { price, canWish } from './wish.js';
 import { num, int } from './clean.js';
 
-export const fresh = () => ({ bias: 0, seen: 0, right: 0, from: 0 });
-export const clean = (r) => (r && typeof r === 'object' ? { bias: num(r.bias, 0, -0.5, 0.5), seen: int(r.seen), right: int(r.right), from: num(r.from, 0) } : fresh());
+export const fresh = () => ({ bias: 0, seen: 0, right: 0, from: 0, arm: 1, runs: [[0, 0], [0, 0], [0, 0]] });
+export const clean = (r) => (r && typeof r === 'object' ? { bias: num(r.bias, 0, -0.5, 0.5), seen: int(r.seen), right: int(r.right), from: num(r.from, 0), arm: int(r.arm, 1, 0, 2), runs: [0, 1, 2].map((i) => [num(r.runs?.[i]?.[0], 0, 0, 1e6), num(r.runs?.[i]?.[1], 0, 0, 1e6)]) } : fresh());
 export const thinks = (sim) => !!sim.plus && sim.s.auto.on && sim.s.auto.think;
 
 /* ---------- Seeing a fight before it happens ---------- */
@@ -130,12 +130,14 @@ function pasture(sim, top) {
 const SURE = 0.02;
 function plan(sim) {
   const s = sim.s, m = sim.mind, a = s.auto, f = m.wall = wallOf(s), p = m.view = forecast(sim.st, f, isBoss(f));
-  m.margin = p.margin + a.mind.bias; m.lack = p.life < p.hurt ? 'life' : 'damage'; const ready = m.margin >= SURE;
-  if (sim.trial || sim.duel || sim.raid || s.place || !s.autoAdvance) return;
+  m.margin = p.margin + a.mind.bias; m.lack = p.life < p.hurt ? 'life' : 'damage'; const o = a.pilot, nerve = 0.06 * o.style, ready = m.margin + nerve >= SURE;
+  if (sim.trial || sim.duel || sim.raid || s.place) return;
+  if (o.farm && !o.hold) { const at = pasture(sim, f); if (Math.abs(at - s.floor) > 1 && sim.phase !== 'down') { const r = s.retry; sim.goTo(at); s.retry = r; } return; }      // told to farm
+  if (!s.autoAdvance) return;
   if (s.retry) {
     m.go = ready || s.stats.playTime >= m.dare;                             // now and then it tries anyway, to find out if it was too careful
     if (!m.go) { const at = pasture(sim, f); if (Math.abs(at - s.floor) > 1 && sim.phase !== 'down') { const r = s.retry; sim.goTo(at); s.retry = r; } }
-  } else if (isBoss(s.floor) && s.floor === f && m.margin < -0.08 && !sim.enemy?.boss && s.stats.playTime >= (m.skip || 0)) {   // no point in losing half a minute
+  } else if (isBoss(s.floor) && s.floor === f && m.margin + nerve < (o.style < 0 ? SURE - 0.06 : -0.08) && !sim.enemy?.boss && s.stats.playTime >= (m.skip || 0)) {   // no point in losing half a minute
     s.retry = { floor: f, at: s.stats.playTime + 60, fails: 1, power: sim.rating }; m.dare = s.stats.playTime + 240; m.go = false; m.saved = (m.saved || 0) + 1; const r = s.retry; sim.goTo(pasture(sim, f)); s.retry = r;
   }
 }
@@ -158,15 +160,18 @@ export function gain(s) {
   let g = 0; for (const k of ['wick', 'glass', 'oil', 'primer']) g += ((c.constellation[k] || 0) - (was[k] || 0)) * { wick: 0.097, glass: 0.05, oil: 0.03, primer: 0.02 }[k];
   return g + Math.log10((1 + ASCEND.perAscension * (s.stats.ascensions + 1)) / (1 + ASCEND.perAscension * s.stats.ascensions));
 }
+/* How soon to give up on a run is something it tries out: three habits, and the one that has brought the most strength per hour
+   is used most. Older runs count less and less, because what is best changes the deeper we get. */
+const HASTE = [0.75, 1, 1.3];
 export function ripe(sim) {
   const s = sim.s, k = s.auto.mind, now = s.stats.playTime, W = 300; if (now < k.from) k.from = now;
   const t = now - k.from, m = sim.mind; if (!m) return false;
-  if (!m.look || m.look.run !== k.from || now < m.look.at) { m.look = { run: k.from, at: now, best: s.runBest }; return false; }
-  if (now - m.look.at < W) return false;
-  const pace = (s.runBest - m.look.best) / s.runBest / ((now - m.look.at) / 600); m.look.at = now; m.look.best = s.runBest;
-  return t >= W && pace < 0.02 && gain(s) >= 0.3;
+  if (!m.look || m.look.run !== k.from || now < m.look.at) { m.look = { run: k.from, at: now, best: s.runBest }; m.slow = false; return false; }
+  if (now - m.look.at >= W) { const pace = (s.runBest - m.look.best) / s.runBest / ((now - m.look.at) / 600); m.look.at = now; m.look.best = s.runBest; m.slow = t >= W && pace < 0.02 * HASTE[k.arm]; }
+  return !!m.slow && gain(s) >= 0.3;
 }
-export const newRun = (s) => { s.auto.mind.from = s.stats.playTime;  };
+export function reward(sim) { const s = sim.s, k = s.auto.mind, h = (s.stats.playTime - k.from) / 3600; if (h < 0.05 || !canAscend(s)) return; for (const r of k.runs) { r[0] *= 0.85; r[1] *= 0.85; } k.runs[k.arm][0]++; k.runs[k.arm][1] += gain(s) / (h + 0.05); }
+export const newRun = (s) => { const k = s.auto.mind; k.from = s.stats.playTime; const n = k.runs.reduce((a, r) => a + r[0], 0), avg = k.runs.map((r) => (r[0] ? r[1] / r[0] : 0)), top = Math.max(...avg, 1e-9), worth_ = k.runs.map((r, i) => (r[0] < 0.2 ? (i === 1 ? 3 : 2) : avg[i] / top + 0.22 * Math.sqrt(Math.log(n + 1) / r[0]))); k.arm = worth_.indexOf(Math.max(...worth_)); };
 
 /* ---------- One round of thinking ---------- */
 export function think(sim) {                                                  // quick: every couple of seconds

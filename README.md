@@ -13,7 +13,7 @@ Settings > Download save now and then for a copy.
 **Keys:** 1-8 open the coloured tabs, M toggles taskbar mode, Shift-click Forge forges 10 times. Clicking the battle adds an
 extra strike.
 
-**Autopilot** looks after everything by itself. Each chore has a switch under Menu > Autopilot chores. Summoning,
+**Autopilot** looks after everything by itself. Each chore has a switch under Menu > Talk to Autopilot. Summoning,
 buying classes, sending weak ones home, ascending and transcending start switched off.
 
 **Squad and banners:** five heroes stand on the ledges and fight with you. Two weekly banners and one lasting banner bring
@@ -126,3 +126,8 @@ after and while being away. Time online and offline are counted apart (Battle > 
 Things that only the Store has are in `js/config/exclusive.js`. How many Lumens a player has, the price list and every purchase live in the
 database, not in the save, and its rules check each purchase (`js/online/till.js`, `ONLINE-SETUP.md`). An exclusive is never stronger than the
 best of its kind that can be found by playing.
+
+**The pilot you can talk to** (part of Autopilot+): `js/features/pilot.js` reads what a player types with a small neural network of its own
+(`js/config/brain.js`, trained on sentences written for this game in English and Taglish), picks out floors, amounts, times and currencies,
+and turns them into orders, goals and standing rules ("when we reach floor 500, ascend"). It runs on the player's device, needs no
+internet and costs nothing. When it is corrected it remembers the sentence. `js/ui/pilot.js` is the window.
