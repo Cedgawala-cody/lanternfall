@@ -2,7 +2,7 @@
 import { h, text, bar, disable, attr, show, icon, keyed } from '../dom.js';
 import { art } from '../../engine/art.js';
 import { BANNERS, GACHA, GACHA_TIERS, ELEMENTS } from '../../config/balance.js';
-import { TABLE, odds, pull, canPull, payment, TOKEN, slotKey, slotCount, toggleSlot, ranked, slotStrongest, weakOnes, release } from '../../engine/gacha.js';
+import { TABLE, odds, pull, canPull, payment, slotKey, slotCount, toggleSlot, ranked, slotStrongest, weakOnes, release } from '../../engine/gacha.js';
 import { CURRENCIES } from '../../config/shops.js';
 import { fmt } from '../../core/bignum.js';
 import { dialog } from '../overlay.js';

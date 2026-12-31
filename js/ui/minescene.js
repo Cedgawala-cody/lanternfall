@@ -14,8 +14,8 @@ let rock = null, rockId = '';
 function pick(c, x, y, a) { const dx = Math.sin(a), dy = -Math.cos(a), put = (px, py, w, col) => { c.fillStyle = col; c.fillRect(Math.round(px - w / 2), Math.round(py - w / 2), w, w); }; for (const [w, col] of [[4, '#17112b'], [2, '#a8703f']]) for (let i = -4; i < 20; i++) put(x + dx * i, y + dy * i, w, col); for (const [w, col] of [[5, '#17112b'], [3, '#c9d1de']]) for (let i = -10; i <= 10; i++) { const b = 19 - Math.abs(i) ** 1.7 * 0.14; put(x + dx * b - dy * i, y + dy * b + dx * i, w, i > 7 && w === 3 ? '#ffffff' : col); } }
 
 export const mining = {
-  key: 'mining', name: 'Mining mode', rules: M, coin: 'quartz', coinName: 'Quartz', weather: false, quiet: true, canvas: 'Your hero digging in the mine', pic: orePic, awayWords: 'The lamp stayed lit.',
-  words: { tackle: 'Tools', tackleText: 'Your hero digs by itself, also while you are away. Better tools break harder rock.', places: 'Layers', album: 'Album', shop: 'Quartz shop', verb: 'found', count: 'Finds' },
+  key: 'mining', name: 'Mining mode', rules: M, coin: 'curios', coinName: 'Curios', weather: false, quiet: true, canvas: 'Your hero digging in the mine', pic: orePic, awayWords: 'The lamp stayed lit.',
+  words: { tackle: 'Tools', tackleText: 'Your hero digs by itself, also while you are away. Better tools break harder rock.', places: 'Layers', album: 'Album', shop: 'Curio shop', verb: 'found', count: 'Finds' },
   title: (g) => `${fmt(g.s.mining.depth)} m`, under: (g) => WALLS[M.wall(g.s.mining.depth)] || now(g).name, nowPlace: (g) => M.layerAt(g.s.mining.depth), lastPlace: (g) => M.layerAt(g.s.mining.best), placeInfo: M.layer, canMove: () => false, stillKey: (g) => M.layerAt(g.s.mining.depth), room: (S) => Math.max(0, Math.min(4, Math.floor((lay(S).hx + 14) / 30))),
   placeStamp: (g) => JSON.stringify([M.layerAt(g.s.mining.depth), M.layerAt(g.s.mining.best)]),
   places(g, kit, { btn, redo, reset }) {

@@ -39,7 +39,7 @@ export function foresee(st, e, limit) {
   return { dps, kill, die, win: kill <= limit && kill <= die };
 }
 export function clearTower(s) {
-  const t = s.tower.best + 1, got = { gems: TOWER.gems + Math.floor(t / 10) * 2 + (t % 10 ? 0 : 60), comets: t % TOWER.cometEvery ? 0 : 1, egg: t % TOWER.eggEvery === 0 };
+  const t = s.tower.best + 1, got = { gems: TOWER.gems + Math.floor(t / 10) * 2 + (t % 10 ? 0 : 60), comets: t % TOWER.cometEvery ? 0 : 3, egg: t % TOWER.eggEvery === 0 };
   s.tower.best = t; s.gems += got.gems; s.wish.comets += got.comets; if (got.egg) addEgg(s, 3 + t / 25); got.shoe = mountReward(s, 'tower');
   return got;
 }
@@ -72,7 +72,7 @@ export function strike(s, share = 1) {
 }
 export function payWorld(s, slain = false) {
   s.world.paid = true; if (slain) s.world.slain++;
-  const got = { slain, gems: Math.round((WORLD.gems + s.world.hits * WORLD.perStrike) * (slain ? 1 : 0.5)), comets: slain ? 2 : 1, egg: slain };
+  const got = { slain, gems: Math.round((WORLD.gems + s.world.hits * WORLD.perStrike) * (slain ? 1 : 0.5)), comets: slain ? 6 : 3, egg: slain };
   s.gems += got.gems; s.wish.comets += got.comets; if (slain) addEgg(s, 4 + Math.log2(1 + s.bestFloor / 40));
   return got;
 }
@@ -96,7 +96,7 @@ export function arenaResult(s, foe, won) {
   if (!won) return { won, gems: 0 };
   const got = { won, gems: ARENA.gems + a.league * 2, from: a.rank };
   if (foe.rank <= 1 && a.rank <= 1 || foe.rank < a.rank) a.rank = foe.rank;
-  if (a.rank <= 1 && foe.rank <= 1) { got.league = ++a.league; a.rank = ARENA.top; a.salt = newSeed(); got.gems += ARENA.promo; got.comets = 2; s.wish.comets += 2; }
+  if (a.rank <= 1 && foe.rank <= 1) { got.league = ++a.league; a.rank = ARENA.top; a.salt = newSeed(); got.gems += ARENA.promo; got.comets = 6; s.wish.comets += 6; }
   s.gems += got.gems; got.rank = a.rank;
   return got;
 }

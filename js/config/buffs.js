@@ -30,10 +30,10 @@ export const BOOSTS = {
 export const LUCKY = {
   slots: 2, kinds: [['gear', 0.4], ['buff', 0.35], ['boost', 0.25]],
   gear: { ilvl: [8, 26], luck: 500, rarityUp: 1, price: 2.4 },        // price multiplies the shop's normal gear price
-  buff: { minutes: [15, 60], price: { cart: 260, guild: 7, bazaar: 2 } },
+  buff: { minutes: [15, 60], price: { cart: 260, guild: 35, bazaar: 120 } },
   boost: {
-    warp:   { n: [30, 60, 120], price: { cart: 1100, guild: 10, bazaar: 2 } },
-    levels: { n: [2, 3, 5],     price: { cart: 700, guild: 9, bazaar: 2 } },
-    forge:  { n: [2, 3, 5],     price: { cart: 900, guild: 10, bazaar: 2 } },
+    warp:   { n: [30, 60, 120], price: { cart: 1100, guild: 50, bazaar: 120 } },
+    levels: { n: [2, 3, 5],     price: { cart: 700, guild: 45, bazaar: 120 } },
+    forge:  { n: [2, 3, 5],     price: { cart: 900, guild: 50, bazaar: 120 } },
   },
 };

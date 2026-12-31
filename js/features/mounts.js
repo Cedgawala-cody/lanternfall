@@ -1,6 +1,6 @@
 /* mounts.js - exclusive mounts. They answer at the Sky Stable (under Summon). There are named breeds, foals (a breed
    in colours of its own) and wild ones, grown whole from a seed: head, body, wings, tail and all. There is no last one.
-   s.mounts = { own: { id: { n, xp } }, ride, bridles, pity, sure, pulls }. id: breed, breed~seed, or wild<tier>~seed. */
+   s.mounts = { own: { id: { n, xp } }, ride, pity, sure, pulls }. id: breed, breed~seed, or wild<tier>~seed. */
 import { ELEMENTS } from '../config/balance.js';
 import { STORE_MOUNTS } from '../config/exclusive.js';
 import { weeklyMount } from '../config/weekly.js';
@@ -40,7 +40,7 @@ export const MOUNTS = {
 };
 export const BREEDS = Object.keys(MOUNTS), STORE_BREEDS = Object.keys(STORE_MOUNTS);      // the Store's own never answer at the Sky Stable
 Object.assign(MOUNTS, STORE_MOUNTS);
-export const RULES = { gems: 1200, ten: 10800, rates: [0.62, 0.28, 0.088, 0.012], epic: 10, legend: 30, mythic: 100, fresh: 0.65, coin: 0.5, perCopy: 0.25, perLevel: 0.02, haste: 10, calamity: 1, calamityAgain: 0.2, tower: 25 };
+export const RULES = { tickets: 12, gems: 1200, ten: 10800, rates: [0.62, 0.28, 0.088, 0.012], epic: 10, legend: 30, mythic: 100, fresh: 0.65, coin: 0.5, perCopy: 0.25, perLevel: 0.02, haste: 10, calamity: 1, calamityAgain: 0.2, tower: 25 };
 const FIRST = ['Star', 'Ash', 'River', 'Dawn', 'Velvet', 'Thorn', 'Echo', 'Saffron', 'Midnight', 'Opal', 'Copper', 'Willow', 'Comet', 'Raven', 'Honey', 'Frost', 'Ruby', 'Cobalt'], LAST = ['runner', 'heart', 'mane', 'wing', 'song', 'step', 'whisper', 'crest', 'blaze', 'shade', 'dancer', 'fall', 'eye', 'wake'];
 const memo = new Map(), hsl = (h, a, l) => `hsl(${Math.round(((h % 360) + 360) % 360)} ${Math.round(a)}% ${Math.round(l)}%)`;
 export const breedOf = (id) => String(id).split('~')[0];
@@ -66,22 +66,22 @@ export function mountInfo(id) {
 /** Only what the painter needs, so equal looks share a picture. */
 export const mountArt = (d) => { const o = {}; for (const k of ['body', 'head', 'heads', 'legs', 'front', 'tail', 'mane', 'wings', 'horned', 'mark', 'chest', 'cloud', 'fire', 'bolts', 'armour', 'eye', 'saddle', 'hoof', 'horn', 'crest', 'beard', 'glow', 'span', 'low', 'c', 'c2', 'c3', 'turn']) if (d[k]) o[k] = d[k]; return o; };
 export const featured = (week = weekOf()) => { const { pick } = picker(hash(week, 505)), of = (t) => BREEDS.filter((k) => MOUNTS[k].tier === t), mythic = pick(of(3)), l = of(2), a = pick(l); return { mythic, legends: [a, pick(l.filter((k) => k !== a))] }; };
-export const fresh = () => ({ own: {}, ride: '', bridles: 1, pity: { epic: 0, legend: 0, mythic: 0 }, sure: false, pulls: 0, tower: 0 });
+export const fresh = () => ({ own: {}, ride: '', pity: { epic: 0, legend: 0, mythic: 0 }, sure: false, pulls: 0, tower: 0 });
 export function clean(raw) {
   const f = fresh(); if (!raw || typeof raw !== 'object') return f; const own = {};
   for (const [id, o] of Object.entries(raw.own || {}).slice(0, 1000)) if (/^[a-z]+[0-3]?(~\d+)?$/.test(id) && (MOUNTS[breedOf(id)] || /^wild[0-3]~\d+$/.test(id) || weeklyMount(id))) own[id] = { n: int(o?.n, 0), xp: num(o?.xp) };
-  return { own, ride: own[raw.ride] ? raw.ride : '', bridles: int(raw.bridles), pity: { epic: int(raw.pity?.epic), legend: int(raw.pity?.legend), mythic: int(raw.pity?.mythic) }, sure: !!raw.sure, pulls: int(raw.pulls), tower: int(raw.tower) };
+  return { own, ride: own[raw.ride] ? raw.ride : '', pity: { epic: int(raw.pity?.epic), legend: int(raw.pity?.legend), mythic: int(raw.pity?.mythic) }, sure: !!raw.sure, pulls: int(raw.pulls), tower: int(raw.tower) };
 }
 export const levelOf = (o) => 1 + Math.floor((o.xp / 12) ** (1 / 1.7)), xpAt = (lv) => 12 * (lv - 1) ** 1.7;
 export const powerOf = (o) => (1 + o.n * RULES.perCopy) * (1 + (levelOf(o) - 1) * RULES.perLevel);
 export const worth = (s, id) => { const d = mountInfo(id); return (4 ** d.tier) * (d.foal || d.wild ? 1.15 : 1) * powerOf(s.mounts.own[id]); };
 export const ranked = (s) => Object.keys(s.mounts.own).map((id) => [id, worth(s, id)]).sort((a, b) => b[1] - a[1]).map(([id]) => id);
-export const price = (s, n) => (s.mounts.bridles >= n ? { bridles: n } : { gems: n === 10 ? RULES.ten : RULES.gems * n });
-export const canCall = (s, n) => s.mounts.bridles >= n || s.gems >= price(s, n).gems;
+export const price = (s, n) => (s.wish.comets >= n * RULES.tickets ? { comets: n * RULES.tickets } : { gems: n === 10 ? RULES.ten : RULES.gems * n });
+export const canCall = (s, n) => s.wish.comets >= n * RULES.tickets || s.gems >= price(s, n).gems;
 /** Give one mount. Meeting the same one again makes it stronger. */
 export function give(s, id) { const o = s.mounts.own[id], isNew = !o; if (isNew) { s.mounts.own[id] = { n: 0, xp: 0 }; if (Object.keys(s.mounts.own).length > 900) for (const k of ranked(s).slice(800)) if (k !== s.mounts.ride && k !== id && !STORE_MOUNTS[k] && !weeklyMount(k)) delete s.mounts.own[k]; } else o.n++; if (!s.mounts.ride) s.mounts.ride = id; return { id, isNew, n: s.mounts.own[id].n }; }
 export function call(s, n, rng = Math.random, week = weekOf()) {
-  if (!canCall(s, n)) return null; const p = price(s, n), M = s.mounts, F = featured(week), out = []; if (p.bridles) M.bridles -= p.bridles; else s.gems -= p.gems;
+  if (!canCall(s, n)) return null; const p = price(s, n), M = s.mounts, F = featured(week), out = []; if (p.comets) s.wish.comets -= p.comets; else s.gems -= p.gems;
   for (let i = 0; i < n; i++) {
     M.pulls++; for (const k in M.pity) M.pity[k]++; const x = rng(), R = RULES.rates; let t = x < R[3] ? 3 : x < R[3] + R[2] ? 2 : x < R[3] + R[2] + R[1] ? 1 : 0;
     if (M.pity.mythic >= RULES.mythic) t = 3; else if (M.pity.legend >= RULES.legend) t = Math.max(t, 2); else if (M.pity.epic >= RULES.epic) t = Math.max(t, 1);
@@ -98,8 +98,8 @@ export const riding = (s) => (s.mounts.ride && s.mounts.own[s.mounts.ride] ? mou
 export function mountFx(s) {
   const d = riding(s), out = [], n = Object.keys(s.mounts.own).length; if (d) out.push([d.fx, powerOf(s.mounts.own[d.id])], [{ haste: RULES.haste }, 1]); if (n > 1) out.push([{ hpPct: 2, atkPct: 2 }, n - 1]); return out;
 }
-/** Bridles from the hardest fights. Returns how many. */
-export function reward(s, what, rng = Math.random) { let n = 0; if (what === 'calamity') n = 1; else if (what === 'calamityAgain') n = rng() < RULES.calamityAgain ? 1 : 0; else if (what === 'tower') { const t = Math.floor(s.tower.best / RULES.tower); n = Math.max(0, t - s.mounts.tower); s.mounts.tower = Math.max(t, s.mounts.tower); } s.mounts.bridles += n; return n; }
+/** Tickets for a mount from the hardest fights. Returns for how many mounts. */
+export function reward(s, what, rng = Math.random) { let n = 0; if (what === 'calamity') n = 1; else if (what === 'calamityAgain') n = rng() < RULES.calamityAgain ? 1 : 0; else if (what === 'tower') { const t = Math.floor(s.tower.best / RULES.tower); n = Math.max(0, t - s.mounts.tower); s.mounts.tower = Math.max(t, s.mounts.tower); } s.wish.comets += n * RULES.tickets; return n; }
 /** Send home everything but the strongest few. What they learned on the road goes to the one you ride. */
 export function sendHome(s, keep = 40) { const M = s.mounts, gone = ranked(s).slice(keep).filter((id) => id !== M.ride); let xp = 0; for (const id of gone) { xp += 60 * 3 ** mountInfo(id).tier + M.own[id].xp * 0.5; delete M.own[id]; } if (M.own[M.ride]) M.own[M.ride].xp += xp; return gone.length; }
 /** Autopilot: rides the best one, unless you are already on one. */

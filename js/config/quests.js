@@ -26,7 +26,7 @@ export const letter = (i) => (i < GRADES.length ? GRADES[i][0] : `ZZZ${i - GRADE
 /* ---------- Story. kind, goal, reward gems ---------- */
 export const STORY = [
   { title: 'A Light on the Stairs',   text: 'The old lamplighter left you the lantern, the coat, and no instructions. Something is moving below.', goal: ['best', 3], gems: 40 },
-  { title: 'Sharper Than It Looks',   text: 'The anvil at the first landing still works. It only wants gold and a little dust.',                   goal: ['forges', 5], gems: 40 },
+  { title: 'Sharper Than It Looks',   text: 'The anvil at the first landing still works. It only wants gold.',                   goal: ['forges', 5], gems: 40 },
   { title: 'Rootjaw\u2019s Doorway',  text: 'A slime the size of a cart sits on the way down. It is not going to move by itself.',                   goal: ['bosses', 1], gems: 60 },
   { title: 'Ring for Company',        text: 'There is a bell by the well. The Wayfarers say it is rude not to ring it.',                            goal: ['pulls', 1], gems: 120 },
   { title: 'Out of the Moss',         text: 'The trees thin out. You can hear water, and it does not sound like water.',                            goal: ['best', 11], gems: 80 },
@@ -73,7 +73,7 @@ export const CONTRACTS = [
 export const QUESTS = {
   board: 3, swapGems: 15,
   gems: (rank) => 35 + Math.min(200, rank * 3),
-  lootKills: 60,             // gold and dust are worth about this many kills at your current floor
+  lootKills: 60,             // gold is worth about this many kills at your current floor
   perRank: 0.02,             // permanent gold and experience per guild rank
   ranksPerLetter: 5,         // guild rank is shown with the same letters as gear: F-- ... XXX++ ... ZZZ2
   contractsPerRank: 3,

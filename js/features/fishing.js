@@ -1,5 +1,5 @@
 /* fishing.js - fishing mode: the water, the fish, the tackle and the Pearl shop. No drawing here, so it also runs in Node.
-   s.fishing = { on, water, open, xp, pearls, up: { rod, reel, lure, crate }, book: { 'water:slot': [caught, biggest cm] }, bought, n, gold }
+   s.fishing = { on, water, open, xp, up: { rod, reel, lure, crate }, book: { 'water:slot': [caught, biggest cm] }, bought, n, gold }
    Waters, fish and upgrades never end. Every water has twelve kinds of fish, always the same ones for everybody. */
 import { D, curve } from '../core/bignum.js';
 import { CURVE } from '../config/balance.js';
@@ -46,15 +46,15 @@ export const TACKLE = {
   rod:   { name: 'Rod',   icon: 'hook',  base: 14, text: (n) => `Holds fish up to strength ${(power(n)).toFixed(1)}. Weak rods lose big fish.` },
   reel:  { name: 'Reel',  icon: 'auto',  base: 18, text: (n) => `Fish bite ${speed(n).toFixed(2)} times as fast` },
   lure:  { name: 'Lure',  icon: 'star',  base: 22, text: (n) => `+${n * 6} luck: rare fish come more often` },
-  crate: { name: 'Crate', icon: 'chest', base: 26, text: (n) => `Fish are worth ${(1 + n * 0.12).toFixed(2)} times the Pearls` },
+  crate: { name: 'Crate', icon: 'chest', base: 26, text: (n) => `Fish are worth ${(1 + n * 0.12).toFixed(2)} times as much` },
 };
 export const TACKLE_KEYS = Object.keys(TACKLE);
 export const power = (n) => 1 + n * 0.22, speed = (n) => 1 + 2.2 * n / (n + 22);
 export const upCost = (s, k) => Math.min(BIG, Math.round(TACKLE[k].base * 1.38 ** s.fishing.up[k]));
-export function upgrade(s, k) { const c = upCost(s, k); if (s.fishing.pearls < c) return false; s.fishing.pearls -= c; s.fishing.up[k]++; return true; }
+export function upgrade(s, k) { const c = upCost(s, k); if (s.curios < c) return false; s.curios -= c; s.fishing.up[k]++; return true; }
 export const levelOf = (xp) => 1 + Math.floor(Math.sqrt(xp / 12)), xpAt = (lv) => 12 * (lv - 1) ** 2;
-export const canOpen = (s, i) => i === s.fishing.open + 1 && levelOf(s.fishing.xp) >= water(i).level && s.fishing.pearls >= water(i).price;
-export function openWater(s, i) { if (!canOpen(s, i)) return false; s.fishing.pearls -= water(i).price; s.fishing.open = i; s.fishing.water = i; return true; }
+export const canOpen = (s, i) => i === s.fishing.open + 1 && levelOf(s.fishing.xp) >= water(i).level && s.curios >= water(i).price;
+export function openWater(s, i) { if (!canOpen(s, i)) return false; s.curios -= water(i).price; s.fishing.open = i; s.fishing.water = i; return true; }
 
 /* ---------- One catch ---------- */
 const luckOf = (s, more = 0) => 1 + 0.38 * Math.log(1 + (s.fishing.up.lure * 6 + more) / 60);
@@ -71,12 +71,12 @@ export const slip = (s, f) => { const need = TIERS[f.tier].need * (1 + s.fishing
 export function land(sim, f, { perfect = false, gold = true } = {}) {
   const s = sim.s, F = s.fishing, T = TIERS[f.tier], size = f.size * (perfect ? 1.15 : 1), cm = Math.max(1, Math.round(f.cm * size * 10) / 10), old = F.book[f.key], fresh = !old, record = !!old && cm > old[1];
   const pearls = Math.min(BIG, Math.max(1, Math.round(2 * T.worth * water(f.w).worth * (0.5 + size * 0.6) * (1 + F.up.crate * 0.12) * (perfect ? 1.5 : 1) * (1 + levelOf(F.xp) * 0.01))));
-  F.book[f.key] = [(old?.[0] || 0) + 1, Math.max(cm, old?.[1] || 0)]; F.pearls = Math.min(BIG, F.pearls + pearls); F.xp += T.worth ** 0.6 + f.w * 0.3; F.n++; s.stats.fish++; s.craft.mat.fish += 1;
+  F.book[f.key] = [(old?.[0] || 0) + 1, Math.max(cm, old?.[1] || 0)]; s.curios = Math.min(BIG, s.curios + pearls); F.xp += T.worth ** 0.6 + f.w * 0.3; F.n++; s.stats.fish++; s.craft.mat.fish += 1;
   const got = { ...f, cm, pearls, fresh, record, perfect, gems: fresh ? T.first : f.tier === 5 ? 60 : f.tier === 4 ? 10 : 0, gold: null };
   s.gems += got.gems; if (gold) { const g0 = s.gold; sim.addGold(curve(CURVE.gold, Math.max(1, s.runBest) - 1).mul(T.kills)); got.gold = s.gold.sub(g0); }
   return got;
 }
-const JUNK = [['A bottle with gems in it', 'gems', 8], ['A barnacled key', 'keys', 1], ['A small brass bell', 'chimes', 1], ['A chest that was not locked', 'gems', 40], ['A comet, still warm', 'comets', 1]], ODDS = [0.5, 0.22, 0.16, 0.08, 0.04];
+const JUNK = [['A bottle with gems in it', 'gems', 8], ['A ticket in a bottle', 'comets', 1], ['Two tickets, a little wet', 'comets', 2], ['A chest that was not locked', 'gems', 40], ['A comet, still warm', 'comets', 5]], ODDS = [0.5, 0.22, 0.16, 0.08, 0.04];
 export function treasure(s, rng = Math.random) { let x = rng(), i = 0; while (i < 4 && x >= ODDS[i]) x -= ODDS[i++]; const [name, cur, n] = JUNK[i]; if (cur === 'comets') s.wish.comets += n; else s[cur] += n; return { name, cur, n, junk: true }; }
 
 /* ---------- Fishing goes on by itself: cast, wait, bite, reel, show ---------- */
@@ -109,29 +109,29 @@ export function tap(sim) {
 /** Hours away: roll up to 400 casts and scale the rest. */
 export function away(sim, sec, rng = Math.random) {
   const s = sim.s, F = s.fishing, sum = Math.min(sec, 12 * 3600), n = Math.floor(sum / (10 / speed(F.up.reel) + 6)), roll = Math.min(400, n), k = roll ? n / roll : 0, out = { seconds: sum, n: 0, pearls: 0, fresh: 0, best: null, gold: D(0) };
-  const p0 = F.pearls, g0 = s.gold, x0 = F.xp;
+  const p0 = s.curios, g0 = s.gold, x0 = F.xp;
   for (let i = 0; i < roll; i++) { const f = hook(s, rng); if (rng() < slip(s, f)) continue; const r = land(sim, f); out.n++; if (r.fresh) out.fresh++; if (!out.best || r.tier > out.best.tier || (r.tier === out.best.tier && r.pearls > out.best.pearls)) out.best = r; }
-  if (k > 1) { const more = Math.floor(out.n * (k - 1)); F.pearls = Math.min(BIG, F.pearls + Math.floor((F.pearls - p0) * (k - 1))); s.gold = s.gold.add(s.gold.sub(g0).mul(k - 1)); F.xp += (F.xp - x0) * (k - 1); F.n += more; s.stats.fish += more; s.craft.mat.fish += more; out.n += more; }
-  out.pearls = F.pearls - p0; out.gold = s.gold.sub(g0); sim.rod = bobber(); return out;
+  if (k > 1) { const more = Math.floor(out.n * (k - 1)); s.curios = Math.min(BIG, s.curios + Math.floor((s.curios - p0) * (k - 1))); s.gold = s.gold.add(s.gold.sub(g0).mul(k - 1)); F.xp += (F.xp - x0) * (k - 1); F.n += more; s.stats.fish += more; s.craft.mat.fish += more; out.n += more; }
+  out.pearls = s.curios - p0; out.gold = s.gold.sub(g0); sim.rod = bobber(); return out;
 }
 
 /* ---------- The Pearl shop. Everything costs more each time. ---------- */
 export const WARES = {
   gems:    { name: '50 gems', icon: 'gems', base: 120, up: 1.3, give: (sim) => { sim.s.gems += 50; } },
   treats:  { name: '5 Pet Treats', icon: 'treat', base: 90, up: 1.25, give: (sim) => { sim.s.pets.treats += 5; } },
-  comet:   { name: 'Comet Ticket', icon: 'comets', base: 400, up: 1.4, give: (sim) => { sim.s.wish.comets += 1; } },
-  bridle:  { name: 'Golden Horseshoe', icon: 'bridles', base: 600, up: 1.45, give: (sim) => { sim.s.mounts.bridles += 1; } },
+  comet:   { name: '3 Comet Tickets', icon: 'comets', base: 400, up: 1.4, give: (sim) => { sim.s.wish.comets += 3; } },
+  bridle:  { name: '12 Comet Tickets', icon: 'comets', base: 600, up: 1.45, give: (sim) => { sim.s.wish.comets += 12; } },
   egg:     { name: 'Barnacled Egg', icon: 'egg', base: 900, up: 1.5, give: (sim, n, rng) => (addEgg(sim.s, 4 + Math.min(5, n * 0.25) + rng() * 2, rng) ? '' : 'No room for the egg, so it came with treats instead') },
   card:    { name: 'Boss card', icon: 'card', base: 700, up: 1.5, give: (sim, n, rng) => { const c = findCard(sim.s, { ...bossFor(65 + Math.floor(rng() * 4000) * 5), boss: true }, rng); trim(sim.s); sim.recompute(); return `${c.name} Card`; } },
 };
 export const WARE_KEYS = Object.keys(WARES);
 export const wareCost = (s, k) => Math.min(BIG, Math.round(WARES[k].base * WARES[k].up ** (s.fishing.bought[k] || 0)));
-export function buy(sim, k, rng = Math.random) { const F = sim.s.fishing, c = wareCost(sim.s, k), n = F.bought[k] || 0; if (F.pearls < c) return null; F.pearls -= c; F.bought[k] = n + 1; return WARES[k].give(sim, n, rng) || WARES[k].name; }
+export function buy(sim, k, rng = Math.random) { const s = sim.s, F = s.fishing, c = wareCost(sim.s, k), n = F.bought[k] || 0; if (s.curios < c) return null; s.curios -= c; F.bought[k] = n + 1; return WARES[k].give(sim, n, rng) || WARES[k].name; }
 
 export const found = (s, w) => SLOTS.filter((_, j) => s.fishing.book[`${w}:${j}`]).length;
-export const fresh = () => ({ on: false, water: 0, open: 0, xp: 0, pearls: 0, up: { rod: 0, reel: 0, lure: 0, crate: 0 }, book: {}, bought: {}, n: 0 });
+export const fresh = () => ({ on: false, water: 0, open: 0, xp: 0, up: { rod: 0, reel: 0, lure: 0, crate: 0 }, book: {}, bought: {}, n: 0 });
 export function clean(raw) {
   const f = fresh(); if (!raw || typeof raw !== 'object') return f; const open = int(raw.open, 0, 0, 900);
-  return { on: !!raw.on, open, water: int(raw.water, 0, 0, open), xp: num(raw.xp), pearls: num(raw.pearls, 0, 0, BIG), up: Object.fromEntries(TACKLE_KEYS.map((k) => [k, int(raw.up?.[k], 0, 0, 1e5)])), n: int(raw.n),
+  return { on: !!raw.on, open, water: int(raw.water, 0, 0, open), xp: num(raw.xp), up: Object.fromEntries(TACKLE_KEYS.map((k) => [k, int(raw.up?.[k], 0, 0, 1e5)])), n: int(raw.n),
     book: map(raw.book, (k) => /^\d{1,3}:(\d|1[01])$/.test(k), (v) => (Array.isArray(v) ? [int(v[0], 1, 1), num(v[1], 1, 1, 1e6)] : null)), bought: map(raw.bought, (k) => Object.hasOwn(WARES, k), (v) => int(v, 0, 0, 1e4)) };
 }

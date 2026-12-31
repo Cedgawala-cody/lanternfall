@@ -38,7 +38,7 @@ export default {
     const roll = h('button.btn.go', { type: 'button', onclick: () => { if (rollAltar(g.s)) { g.chimes.play('summon'); drawn = ''; g.changed(true); view.update(); } } }, 'Roll three new classes', gem);
     const change = (msg) => { g.sim.recompute(); g.chimes.play('prestige'); g.toast(msg); drawn = ''; g.gear(true); view.update(); };
 
-    const altar = h('div', {}, h('section.altarhead', {}, icon('glimmer', 54), h('div', {}, h('h2', {}, 'The Altar'), free, h('p.small', {}, 'Every roll shows three classes nobody has seen before. The deeper you have been, the better they get.')), roll), offers, oddsLine);
+    const altar = h('div', {}, h('section.altarhead', {}, icon('star', 54), h('div', {}, h('h2', {}, 'The Altar'), free, h('p.small', {}, 'Every roll shows three classes nobody has seen before. The deeper you have been, the better they get.')), roll), offers, oddsLine);
     const kept = h('div', {}, h('p.small', { style: { margin: '10px 0' } }, 'Already yours, mastery included. Switching is free.'), none, roster), nav = subnav([['altar', 'Altar', [altar]], ['kept', 'Your classes', [kept]]]);
     root.append(mine, nav.el, altar, kept);
     let drawn = '';

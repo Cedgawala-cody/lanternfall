@@ -8,7 +8,7 @@ import { classFor } from '../config/classes.js';
 import { derive, rating, elementMult, mitigate, forgeCost } from '../engine/stats.js';
 import { mainStat } from '../engine/items.js';
 import { switchClass } from '../engine/kit.js';
-import { ranked, slotKey, slotCount, TOKEN } from '../engine/gacha.js';
+import { ranked, slotKey, slotCount } from '../engine/gacha.js';
 import { shardGain, canAscend, canBuyNode, nodeCost, buyNode } from '../engine/progress.js';
 import { HERO_RULES, levelCost, ranked as rankedHeroes, setLine } from './heroes.js';
 import { TREE, NODES, rankOf, nodeOpen, nodeCost as pointCost, pointsLeft, book, slots, skillsInUse } from './skills.js';
@@ -49,7 +49,7 @@ function paper(sim, change, undo) {
 /** How good a set-up is against the fight that stands in the way, with a little weight on being strong in general. */
 const worth = (st, f) => { const p = forecast(st, f, isBoss(f)); return p.margin + 0.15 * Math.min(2, Math.max(p.hurt, p.life) - p.margin) + 0.25 * rating(st); };
 
-/* ---------- Spending gold and dust ---------- */
+/* ---------- Spending gold ---------- */
 /** Buys whatever moves you most for its price: forging any one slot, or the squad member furthest behind. */
 export function spend(sim, heroes, forge, limit = 150) {
   const s = sim.s, frail = sim.mind?.lack === 'life', parts = { atk: D(HERO.atk), hp: D(HERO.hp), def: D(HERO.def) }, own = {}; let forged = 0, n = 0;
@@ -59,9 +59,9 @@ export function spend(sim, heroes, forge, limit = 150) {
     let best = null, top = 0;
     if (heroes && s.heroes.line.length) { const o = s.heroes.line.map((id) => s.heroes.own[id]).reduce((a, b) => (b.lv < a.lv ? b : a)), c = levelCost(o.lv); if (c.lte(s.gold)) { top = lift / c.div(s.gold).toNumber(); best = () => { s.gold = s.gold.sub(c); o.lv++; }; } }
     if (forge) for (const k of SLOT_KEYS) {
-      const c = forgeCost(s, k), stat = SLOTS[k].stat; if (c.gold.gt(s.gold) || c.dust.gt(s.dust)) continue;
-      const v = (step * own[k].div(parts[stat]).toNumber() * care[stat] + 0.0004) / (c.gold.div(s.gold).toNumber() + 0.35 * c.dust.div(s.dust).toNumber());
-      if (v > top) { top = v; best = () => { s.gold = s.gold.sub(c.gold); s.dust = s.dust.sub(c.dust); s.forge[k]++; s.stats.forges++; forged++; const was = own[k]; own[k] = was.mul(CURVE.forge.growth); parts[stat] = parts[stat].add(own[k].sub(was)); }; }
+      const c = forgeCost(s, k), stat = SLOTS[k].stat; if (c.gold.gt(s.gold)) continue;
+      const v = (step * own[k].div(parts[stat]).toNumber() * care[stat] + 0.0004) / c.gold.div(s.gold).toNumber();
+      if (v > top) { top = v; best = () => { s.gold = s.gold.sub(c.gold); s.forge[k]++; s.stats.forges++; forged++; const was = own[k]; own[k] = was.mul(CURVE.forge.growth); parts[stat] = parts[stat].add(own[k].sub(was)); }; }
     }
     if (!best) break; best();
   }
@@ -206,8 +206,7 @@ export function words(sim) {
 export function advice(sim) {
   const s = sim.s, a = s.auto, out = [];
   if (!a.wish && canWish(s, 10) && s.gems - price(s, 10).gems >= a.reserve) out.push(['wish', 'You can afford ten hero summons and still keep your gem reserve.']);
-  if (!a.pulls && (s[TOKEN.relics] >= 10 || s[TOKEN.companions] >= 10)) out.push(['pulls', `${s[TOKEN.relics]} Vault Keys and ${s[TOKEN.companions]} Bell Chimes are lying around.`]);
-  if (!a.stable && s.mounts.bridles >= 10) out.push(['stable', `${s.mounts.bridles} Golden Horseshoes would call new mounts.`]);
+  if (!a.pulls && !a.wish && !a.stable && s.wish.comets >= 10) out.push(['pulls', `${s.wish.comets} Comet Tickets are lying around.`]);
   if (!a.ascend && canAscend(s) && ripe(sim)) out.push(['ascend', 'This run has slowed down. Ascending now would pay more than staying.']);
   for (const [k, t] of [['heroes', 'Your squad is not being levelled.'], ['forge', 'Your gear is not being forged.'], ['slots', 'Your relics and companions are not being chosen for you.']]) if (!a[k]) out.push([k, t]);
   return out.slice(0, 3);

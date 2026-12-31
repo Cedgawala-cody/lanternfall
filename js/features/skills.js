@@ -66,7 +66,7 @@ export function findCard(s, e, rng = Math.random) {
 }
 export const onSlot = (s, slot) => s.cards.own.find((c) => c.id === s.cards.on[slot]);
 export const slotCard = (s, slot, id) => { for (const k in s.cards.on) if (s.cards.on[k] === id) delete s.cards.on[k]; if (id) s.cards.on[slot] = id; else delete s.cards.on[slot]; };
-/** Best eight go in, and anything past the limit turns to dust. Returns how many were ground up. */
+/** Best eight go in, and anything past the limit is sold for gold. Returns how many were ground up. */
 export function sortCards(s) {
   const best = [...s.cards.own].sort((a, b) => cardWorth(b) - cardWorth(a)); s.cards.on = {};
   SLOT_KEYS.forEach((slot, i) => { if (best[i]) s.cards.on[slot] = best[i].id; });

@@ -57,6 +57,29 @@ service cloud.firestore {
 ```json
 {
   "rules": {
+    "vigils": {
+      ".read": "auth != null && auth.uid === 'YOUR-PLAYER-ID'",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && (auth.uid === 'YOUR-PLAYER-ID' || (auth.uid === $uid && !root.child('banned').child(auth.uid).exists() && newData.exists() && ((newData.child('at').val() === now && root.child('here').child($uid).exists() && newData.child('n').val() === (data.exists() ? data.child('n').val() : 0) + 1 && (!data.exists() || data.child('at').val() <= now - 595000) && newData.child('d').val() % 1 === 0 && newData.child('d').val() * 86400000 <= now + 28800000 && (newData.child('d').val() + 1) * 86400000 > now + 28800000 && newData.child('t').val() === (data.child('d').val() === newData.child('d').val() ? data.child('t').val() + 1 : 1)) || (data.exists() && newData.child('at').val() === data.child('at').val() && newData.child('d').val() === data.child('d').val() && newData.child('t').val() === data.child('t').val() && newData.child('n').val() <= data.child('n').val() - 10))))",
+        ".validate": "newData.hasChildren(['n','at','d','t'])",
+        "n": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000"
+        },
+        "at": {
+          ".validate": "newData.isNumber()"
+        },
+        "d": {
+          ".validate": "newData.isNumber()"
+        },
+        "t": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 30"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
     "ranks": {
       ".read": "auth != null",
       ".write": "auth != null && auth.uid === 'YOUR-PLAYER-ID'"
@@ -667,7 +690,7 @@ service cloud.firestore {
       ".read": "auth != null && auth.uid === 'YOUR-PLAYER-ID'",
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && (auth.uid === 'YOUR-PLAYER-ID' || (auth.uid === $uid && data.child('n').isNumber() && newData.child('k').isString() && !root.child('buys').child($uid).child(newData.child('k').val()).exists() && newData.parent().parent().child('buys').child($uid).child(newData.child('k').val()).child('w').isString() && newData.child('n').val() === data.child('n').val() - root.child('wares').child(newData.parent().parent().child('buys').child($uid).child(newData.child('k').val()).child('w').val()).child('c').val()))",
+        ".write": "auth != null && (auth.uid === 'YOUR-PLAYER-ID' || (auth.uid === $uid && root.child('vigils').child($uid).exists() && newData.child('k').val() === data.child('k').val() && (root.child('vigils').child($uid).child('n').val() - newData.parent().parent().child('vigils').child($uid).child('n').val()) >= 10 && (root.child('vigils').child($uid).child('n').val() - newData.parent().parent().child('vigils').child($uid).child('n').val()) % 10 === 0 && newData.child('n').val() === (data.child('n').exists() ? data.child('n').val() : 0) + (root.child('vigils').child($uid).child('n').val() - newData.parent().parent().child('vigils').child($uid).child('n').val()) / 2) || (auth.uid === $uid && data.child('n').isNumber() && newData.child('k').isString() && !root.child('buys').child($uid).child(newData.child('k').val()).exists() && newData.parent().parent().child('buys').child($uid).child(newData.child('k').val()).child('w').isString() && newData.child('n').val() === data.child('n').val() - root.child('wares').child(newData.parent().parent().child('buys').child($uid).child(newData.child('k').val()).child('w').val()).child('c').val()))",
         ".validate": "newData.hasChildren(['n'])",
         "n": {
           ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000000"
@@ -764,6 +787,64 @@ service cloud.firestore {
         ".read": "auth != null && auth.uid === $uid",
         ".write": "auth != null && auth.uid === $uid && newData.isString() && newData.parent().parent().child('names').child(newData.val()).child('u').val() === auth.uid && (!data.exists() || data.val() === newData.val() || !newData.parent().parent().child('names').child(data.val()).exists())",
         ".validate": "newData.val().length >= 2 && newData.val().length <= 20"
+      }
+    },
+    "auction": {
+      ".read": "auth != null",
+      ".indexOn": [
+        "e",
+        "u"
+      ],
+      "$id": {
+        ".write": "auth != null && ((!data.exists() && newData.exists() && newData.child('u').val() === auth.uid && !newData.child('b').exists() && !newData.child('c').exists() && !root.child('banned').child(auth.uid).exists() && !root.child('muted').child(auth.uid).exists()) || (data.exists() && !newData.exists() && (auth.uid === 'YOUR-PLAYER-ID' || (data.child('u').val() === auth.uid && (!data.child('b').exists() || data.child('c').val() === true)))))",
+        ".validate": "newData.hasChildren(['u','n','k','i','s','e','at'])",
+        "u": {
+          ".validate": "data.exists() ? newData.val() === data.val() : newData.val() === auth.uid"
+        },
+        "n": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20"
+        },
+        "k": {
+          ".validate": "newData.val() === 'gear' || newData.val() === 'mat'"
+        },
+        "i": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 2000"
+        },
+        "s": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1000000"
+        },
+        "e": {
+          ".validate": "data.exists() ? newData.val() === data.val() : (newData.isNumber() && newData.val() > now + 3000000 && newData.val() < now + 90000000)"
+        },
+        "at": {
+          ".validate": "data.exists() ? newData.val() === data.val() : newData.val() === now"
+        },
+        "b": {
+          ".write": "auth != null && !root.child('banned').child(auth.uid).exists() && newData.exists() && data.parent().exists() && data.parent().child('u').val() !== auth.uid && now < data.parent().child('e').val() && newData.child('u').val() === auth.uid && newData.child('at').val() === now && (data.exists() ? (data.child('u').val() !== auth.uid && newData.child('g').val() > data.child('g').val() && newData.child('g').val() >= data.child('g').val() * 1.05) : newData.child('g').val() >= data.parent().child('s').val())",
+          ".validate": "newData.hasChildren(['u','n','g','at'])",
+          "u": {
+            ".validate": "newData.isString()"
+          },
+          "n": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20"
+          },
+          "g": {
+            ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() <= 1000000000"
+          },
+          "at": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "c": {
+          ".write": "auth != null && data.parent().child('b').child('u').val() === auth.uid && now >= data.parent().child('e').val() && newData.val() === true",
+          ".validate": "newData.val() === true"
+        },
+        "$other": {
+          ".validate": false
+        }
       }
     }
   }

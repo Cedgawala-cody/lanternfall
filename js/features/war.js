@@ -5,7 +5,7 @@ import { person } from '../config/people.js';
 import { might, guildLevel } from '../engine/guild.js';
 import { int, num, list, str, hash, weekOf, picker, prowess } from './clean.js';
 
-export const WAR = { rivals: 5, tick: 20 * 60e3, gems: [600, 420, 300, 220, 160, 120], comets: [5, 3, 2, 1, 1, 1], marks: [60, 40, 30, 20, 15, 10] };
+export const WAR = { rivals: 5, tick: 20 * 60e3, gems: [900, 620, 450, 320, 235, 170], comets: [15, 9, 6, 3, 3, 3] };
 /* Nineteen hexes: rows of 3, 4, 5, 4, 3. */
 export const LANDS = [[-2, 3], [-1, 4], [0, 5], [1, 4], [2, 3]].flatMap(([y, n]) => Array.from({ length: n }, (_, i) => ({ x: i - (n - 1) / 2, y })));
 export const NEAR = LANDS.map((a, i) => LANDS.map((b, j) => j).filter((j) => j !== i && Math.hypot(a.x - LANDS[j].x, (a.y - LANDS[j].y) * 0.87) < 1.1));
@@ -30,8 +30,8 @@ function begin(s, now) {
   s.war = { ...s.war, week, land, might: [0, ...Array.from({ length: WAR.rivals }, (_, i) => me * nerve * (0.7 + ((hash(week, i, 5) % 100) / 100) * 0.6))], at: now, goal: -1, news: [] };
 }
 export function endWeek(s) {
-  const p = place(s), i = Math.min(p, WAR.gems.length) - 1, got = { place: p, lands: held(s)[0], gems: WAR.gems[i], comets: WAR.comets[i], marks: WAR.marks[i] };
-  s.gems += got.gems; s.wish.comets += got.comets; s.marks += got.marks; s.war.seasons++; if (p === 1) s.war.titles++; s.war.last = got;
+  const p = place(s), i = Math.min(p, WAR.gems.length) - 1, got = { place: p, lands: held(s)[0], gems: WAR.gems[i], comets: WAR.comets[i] };
+  s.gems += got.gems; s.wish.comets += got.comets; s.war.seasons++; if (p === 1) s.war.titles++; s.war.last = got;
   return got;
 }
 /** Catch up on every battle since the last look. Returns the week's result if one ended. */
@@ -60,5 +60,5 @@ export function clean(raw) {
   if (!raw) return fresh();
   const ok = Array.isArray(raw.land) && raw.land.length === LANDS.length && Array.isArray(raw.might) && raw.might.length === WAR.rivals + 1;
   return { week: ok ? int(raw.week) : 0, land: ok ? raw.land.map((x) => int(x, -1, -1, WAR.rivals)) : [], might: ok ? raw.might.map((x) => num(x)) : [], at: num(raw.at), goal: int(raw.goal, -1, -1, LANDS.length - 1), seasons: int(raw.seasons), titles: int(raw.titles),
-    news: list(raw.news, (x) => x && { at: num(x.at), land: int(x.land, 0, 0, LANDS.length - 1), by: int(x.by, 0, 0, WAR.rivals), from: int(x.from, -1, -1, WAR.rivals) }, 12), last: raw.last ? { place: int(raw.last.place, 1), lands: int(raw.last.lands), gems: int(raw.last.gems), comets: int(raw.last.comets), marks: int(raw.last.marks) } : null };
+    news: list(raw.news, (x) => x && { at: num(x.at), land: int(x.land, 0, 0, LANDS.length - 1), by: int(x.by, 0, 0, WAR.rivals), from: int(x.from, -1, -1, WAR.rivals) }, 12), last: raw.last ? { place: int(raw.last.place, 1), lands: int(raw.last.lands), gems: int(raw.last.gems), comets: int(raw.last.comets) } : null };
 }

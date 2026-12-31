@@ -35,9 +35,8 @@ export function contract(s, q, st) {
   const def = CONTRACTS.find((c) => c.kind === q.kind), value = Math.max(0, COUNTERS[q.kind](s, q.arg) - q.from);
   return {
     ...q, title: def.names[q.name % def.names.length], text: def.text(q.goal, q.arg), value, ready: value >= q.goal, grade: gradeOf(q.rank / QUESTS.ranksPerLetter),
-    gems: QUESTS.gems(q.rank), marks: DROPS.marks(q.rank),
-    gold: curve(CURVE.gold, s.runBest - 1).mul(st ? st.gold : D(1)).mul(QUESTS.lootKills).ceil(),
-    dust: curve(CURVE.dust, s.runBest - 1).mul(QUESTS.lootKills / 4).ceil(),
+    gems: QUESTS.gems(q.rank) + DROPS.contract(q.rank),
+    gold: curve(CURVE.gold, s.runBest - 1).mul(st ? st.gold : D(1)).mul(QUESTS.lootKills * 1.2).ceil(),
   };
 }
 export function claimContract(s, id, st) {
@@ -45,7 +44,7 @@ export function claimContract(s, id, st) {
   if (!q) return null;
   const c = contract(s, q, st);
   if (!c.ready) return null;
-  s.gems += c.gems; s.marks += c.marks; s.gold = s.gold.add(c.gold); s.dust = s.dust.add(c.dust);
+  s.gems += c.gems; s.gold = s.gold.add(c.gold);
   s.quests.done++;
   s.quests.board = s.quests.board.filter((x) => x.id !== id);
   fillBoard(s);

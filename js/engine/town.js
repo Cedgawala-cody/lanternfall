@@ -71,8 +71,8 @@ export function invite(s, who, { force = false, rng = Math.random } = {}) {
 /** One more place in the party, for good. */
 export function buySeat(s) { const c = seatPrice(s); if (s.gems < c) return false; s.gems -= c; s.seats++; return true; }
 export function hire(s, who, rng = Math.random) {
-  if (s.marks < PARTY.hireMarks || s.party.length >= partySize(s)) return { ok: false, says: s.party.length >= partySize(s) ? 'Your party is full. Send someone home first.' : `The guild asks ${PARTY.hireMarks} Guild Marks.` };
-  s.marks -= PARTY.hireMarks;
+  if (s.gems < PARTY.hireGems || s.party.length >= partySize(s)) return { ok: false, says: s.party.length >= partySize(s) ? 'Your party is full. Send someone home first.' : `The guild asks ${PARTY.hireGems} gems.` };
+  s.gems -= PARTY.hireGems;
   return invite(s, who, { force: true, rng });
 }
 /** Leaving the party on good terms: they wait in your friends list, bond intact. */
@@ -114,8 +114,8 @@ export function fortune(s, now = Date.now(), rng = Math.random) {
 export function fish(s, rng = Math.random) {
   let x = rng() * CATCHES.reduce((n, c) => n + c[0], 0), c = CATCHES[0];
   for (const k of CATCHES) { c = k; x -= k[0]; if (x < 0) break; }
-  const [, name, cur, n] = c, amount = cur === 'gold' ? kills(s, n) : cur === 'dust' ? curve(CURVE.dust, s.runBest - 1).mul(n).ceil() : D(n);
-  if (typeof s[cur] === 'number') s[cur] += amount.toNumber(); else s[cur] = s[cur].add(amount);
+  const [, name, cur, n] = c, amount = cur === 'gold' ? kills(s, n) : D(n);
+  if (cur === 'comets') s.wish.comets += n; else if (typeof s[cur] === 'number') s[cur] += amount.toNumber(); else s[cur] = s[cur].add(amount);
   s.stats.fish++;
   return { name, cur, amount };
 }

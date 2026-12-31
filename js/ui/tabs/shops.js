@@ -2,7 +2,7 @@
 import { h, text, show, disable, toggle, icon, keyed } from '../dom.js';
 import { art } from '../../engine/art.js';
 import { D, fmt, duration } from '../../core/bignum.js';
-import { SHOPS, SHOP_KEYS, CURRENCIES } from '../../config/shops.js';
+import { SHOPS, SHOP_KEYS, CURRENCIES, nameOfCoin } from '../../config/shops.js';
 import { BUFFS, BOOSTS, buffName } from '../../config/buffs.js';
 import { dialog } from '../overlay.js';
 import { awaySummary } from '../idle.js';
@@ -15,8 +15,8 @@ import { buySeat } from '../../engine/town.js';
 import { gradeClass, rarityTier, luxClass } from '../fancy.js';
 
 const STAT = { atk: 'attack', hp: 'life', def: 'defense' };
-const USE = { dust: 'For forging gear.', keys: 'Opens the Relic Vault.', chimes: 'Rings the Wayfarer\u2019s Bell.', gems: 'For summoning and early rolls.', gold: 'For forging and the cart.', shards: 'For the constellation.' };
-const label = (type, n) => `${fmt(n)} ${n.eq(1) ? CURRENCIES[type].name.replace(/s$/, '') : CURRENCIES[type].name}`;
+const USE = { comets: 'For every kind of summon.', gems: 'For summoning and the shops.', gold: 'For forging and the cart.', shards: 'For the constellation.' };
+const label = (type, n) => `${fmt(n)} ${n.eq(1) ? nameOfCoin(type).replace(/s$/, '') : nameOfCoin(type)}`;
 
 export default {
   id: 'shops', label: 'Shops', icon: 'shop',
@@ -65,7 +65,7 @@ export default {
     const auto = h('input', { type: 'checkbox', onchange: () => { g.s.settings.autoBuy = auto.checked; g.changed(); } });
     const guide = h('dl.money', {}, Object.entries(CURRENCIES).flatMap(([k, c]) => [h('dt', {}, icon(k, 22), c.name), h('dd', {}, c.from)]));
     const autoRow = h('label.check', {}, auto, h('span', {}, 'Buy gear upgrades from the cart automatically', h('br'), h('span.dim.small', {}, 'Spends gold only when an item is better than what you wear.')));
-    const guideSect = h('details.fold', {}, h('summary', {}, 'Where currencies come from'), guide);
+    const guideSect = h('details.fold', {}, h('summary', {}, 'Where your money comes from'), guide);
     shops[0].append(autoRow);
     const nav = subnav([...SHOP_KEYS.map((id, i) => [id, SHOPS[id].name, [shops[i]]])]);
     /* Never rotates and never sells out. */

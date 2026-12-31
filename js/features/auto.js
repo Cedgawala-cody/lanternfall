@@ -9,7 +9,7 @@ import { RECIPES, RECIPE_KEYS, costOf, craft } from './craft.js';
 import { decorate } from './home.js';
 import { claimDaily, dailyReady } from './season.js';
 import { tale, claimTale, openTales, giveGift } from './bonds.js';
-import { wish, canWish, price, trade, WISH } from './wish.js';
+import { wish, canWish, price } from './wish.js';
 import { slotStrongest } from '../engine/gacha.js';
 import { claimAll, canAscend, ascend, canTranscend, transcend, emberGain, canBuyNode, nodeCost, buyNode } from '../engine/progress.js';
 import { claimQuests } from '../engine/quests.js';
@@ -24,28 +24,29 @@ export const GROUPS = { fight: 'Fighting', grow: 'Gear and squad', call: 'Summon
 export const SWITCHES = {
   trials: ['Fight trials', 'Tower floors you can win, daily boss strikes and arena duels.', true, 'fight'],
   raids:  ['Send out raids', 'Guild and dungeon raids with good odds, as soon as they are ready.', true, 'fight'],
-  forge:  ['Forge gear', 'Spends about half your gold and all your dust on the weakest slot.', true, 'grow'],
+  forge:  ['Forge gear', 'Spends about half your gold on the weakest slot.', true, 'grow'],
   enhance: ['Enhance weapon, class and gear', 'Spends spare materials on the enhancements that help most, never more than a fifth at once. Waits while your pilot collects for something.', true, 'grow'],
   heroes: ['Level the squad', 'Raises whoever is behind, and swaps in stronger heroes.', true, 'grow'],
   slots:  ['Slot relics and companions', 'Always the strongest you own.', true, 'grow'],
   pets:   ['Look after pets', 'Picks who walks and who carries, and hands out treats.', true, 'grow'],
   learn:  ['Learn skills and slot cards', 'Spends skill points evenly and puts in your best cards.', true, 'grow'],
-  shops:  ['Go shopping', 'Better gear, keys, chimes, buffs and festival goods from every shop.', true, 'grow'],
-  wish:   ['Summon heroes', 'Ten at a time on the first limited banner, keeping your gem reserve.', false, 'call'],
-  pulls:  ['Pull relics and companions', 'Ten at a time with Vault Keys and Bell Chimes. Never with gems.', false, 'call'],
-  stable: ['Call mounts', 'Ten at a time with Golden Horseshoes. Never with gems.', false, 'call'],
+  shops:  ['Go shopping', 'Better gear, tickets, buffs and festival goods for gold. Never with gems.', true, 'grow'],
+  gemshop: ['Shop with gems too', 'Better gear from the Quartermaster and the Bazaar, keeping your gem reserve.', false, 'grow'],
+  wish:   ['Summon heroes', 'Ten at a time on the first limited banner, with Comet Tickets and gems, keeping your gem reserve.', false, 'call'],
+  pulls:  ['Pull relics and companions', 'Ten at a time with Comet Tickets. Never with gems.', false, 'call'],
+  stable: ['Call mounts', 'Ten at a time with Comet Tickets. Never with gems.', false, 'call'],
   tidy:   ['Send weak ones home', 'When collections grow large, far weaker relics, companions, pets and mounts leave.', false, 'call'],
   party:  ['Find party members', 'Talks to people in town, buys drinks, and invites whoever is stronger.', true, 'world'],
   town:   ['Eat and draw fortunes', 'Buffs from street food and the shrine, without leaving the stairs.', true, 'world'],
   guild:  ['Run your guild', 'Interviews, events, meetings, rooms and the war map, once you have founded one.', true, 'world'],
   craft:  ['Run the workshop', 'Makes things whenever materials pile up, and decorates the house.', true, 'world'],
-  tools:  ['Better rods, picks and soil', 'Spends Pearls, Quartz and Clovers on tools, and opens new waters.', true, 'modes'],
+  tools:  ['Better rods, picks and soil', 'Spends Curios on tools, and opens new waters.', true, 'modes'],
   garden: ['Tend the garden', 'Buys beds and the best seeds, waters, plants and picks.', true, 'modes'],
   kitchen: ['Cook meals', 'Cooks whenever a boost has run out and the ingredients are there.', true, 'modes'],
   maps:   ['Follow treasure maps', 'Digs up what the maps lead to.', true, 'modes'],
   bosses: ['Join world bosses', 'Joins every world boss while you are on the stairs. It never pulls you out of fishing, mining or the garden.', true, 'modes'],
   contest: ['Duels and the weekly dungeon', 'Fights your daily duels and tries the dungeon twice a day.', false, 'modes'],
-  spend:  ['Spend Pearls, Quartz and Clovers', 'Buys from the three shops whatever costs less than a tenth of the purse.', false, 'modes'],
+  spend:  ['Spend Curios', 'Buys from the three shops whatever costs less than a tenth of your Curios.', false, 'modes'],
   breed:  ['Breed pets', 'Pairs your two best grown pets while treats are plenty.', false, 'modes'],
   dailies: ['Do dailies and weeklies', 'Fishes, digs and hunts for the daily and weekly quests of the earned classes. For Autopilot+.', false, 'far'],
   claim:  ['Collect rewards', 'Quests, dailies, weeklies, milestones, daily gifts and party stories.', true, 'far'],
@@ -83,13 +84,13 @@ export function run(sim) {
       claimAll(s); if (claimQuests(s, sim.st).count) dirty = true;
       openTales(s); for (const m of s.party) if (tale(s, m).ready) { claimTale(s, m); did.push('A party story moved on'); }
     }
-    if (a.wish) while (s.wish.glimmer >= WISH.ticket && trade(s));
-    if (a.wish) for (let i = 0; i < 5 && canWish(s, 10) && s.gems - price(s, 10).gems >= a.reserve; i++) { const r = wish(s, 'a', 10, sim.rng); collection = true; const five = r.filter((x) => x.stars === 5); if (five.length) did.push(`Summoned ${five.length} five-star hero${five.length > 1 ? 'es' : ''}`); }
+    if (a.wish || a.pulls || a.stable) collection = More.tickets(sim, did) || collection;
+    if (a.wish) for (let i = 0; i < 5 && s.gems - price(s, 10, true).gems >= a.reserve; i++) { const r = wish(s, 'a', 10, sim.rng, undefined, true); collection = true; const five = r.filter((x) => x.stars === 5); if (five.length) did.push(`Summoned ${five.length} five-star hero${five.length > 1 ? 'es' : ''}`); }
     if (a.heroes && !(smart && s.heroes.line.length)) dirty = bestLine(s) || dirty;
     if (a.slots && !(smart && s.relicSlots.length && s.companionSlots.length)) { const was = `${s.relicSlots}|${s.companionSlots}`; slotStrongest(s, 'relics'); slotStrongest(s, 'companions'); if (was !== `${s.relicSlots}|${s.companionSlots}`) dirty = true; }
     if (a.pets) { dirty = tend(s) || dirty; dirty = saddleUp(s) || dirty; }
-for (const k of ['pulls', 'stable', 'cls', 'tidy']) if (a[k]) dirty = More[k](sim, did) || dirty;
-    if (a.learn) { dirty = (smart ? false : learnAll(s) > 0) || dirty; const was = JSON.stringify(s.cards.on); const gone = sortCards(s); if (gone) sim.cardDust(gone); if (was !== JSON.stringify(s.cards.on)) dirty = true; }
+for (const k of ['cls', 'tidy']) if (a[k]) dirty = More[k](sim, did) || dirty;
+    if (a.learn) { dirty = (smart ? false : learnAll(s) > 0) || dirty; const was = JSON.stringify(s.cards.on); const gone = sortCards(s); if (gone) sim.cardGold(gone); if (was !== JSON.stringify(s.cards.on)) dirty = true; }
     if (dirty) sim.recompute();
     if (a.enhance && a.pilot.now?.i !== 'grind') { const n = Grind.enhanceAll(sim, 0.2, 6); if (n) did.push(`Enhanced ${n} time${n > 1 ? 's' : ''}`); }
     if (smart) Mind.ponder(sim, did);

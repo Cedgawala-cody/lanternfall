@@ -20,7 +20,7 @@ export class Taskbar {
     this.kit = createKitBar(g, true); 
     this.where = h('span'); this.foe = h('span.dim');
     this.hp = bar('var(--hp)', true); this.xp = bar('var(--xp)', false, 'xpb');
-    this.coins = Object.fromEntries(['gold', 'gems', 'dust', 'shards'].map((k) => [k, h('span')]));
+    this.coins = Object.fromEntries(['gold', 'gems', 'comets'].map((k) => [k, h('span')]));
     this.ticker = h('div.ticker', {}, 'Rare finds show up here');
     this.popBtn = h('button.btn.slim', { type: 'button', title: 'Put the battle in a small window on top of your other work', onclick: () => this.popOut() }, 'Pop out');
     this.dock.append(h('div.strip', {},

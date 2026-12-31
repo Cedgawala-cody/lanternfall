@@ -14,7 +14,7 @@ function line(c, x0, y0, x1, y1, sag, col) { const n = Math.max(12, Math.abs(x1 
 function rod(c, x, y, tx, ty) { line(c, x, y, tx, ty, -2, '#17112b'); line(c, x, y - 1, tx, ty - 1, -2, '#c98d52'); c.fillStyle = '#5d3f2a'; c.fillRect(x - 4, y, 6, 2); }
 
 export const fishing = {
-  key: 'fishing', name: 'Fishing mode', rules: F, coin: 'pearls', coinName: 'Pearls', weather: true, canvas: 'Your hero fishing from the dock', pic: fishPic, awayWords: 'The line stayed in the water.',
+  key: 'fishing', name: 'Fishing mode', rules: F, coin: 'curios', coinName: 'Curios', weather: true, canvas: 'Your hero fishing from the dock', pic: fishPic, awayWords: 'The line stayed in the water.',
   words: { tackle: 'Tackle', tackleText: 'Your hero fishes by itself, also while you are away. Better tackle makes every hour count for more.', places: 'Waters', album: 'Album', shop: 'Pearl shop', verb: 'caught', count: 'Fish caught' },
   title: (g) => now(g).name, under: (g) => `${F.found(g.s, now(g).i)} of ${F.KINDS} kinds found here`, nowPlace: (g) => g.s.fishing.water, lastPlace: (g) => g.s.fishing.open, placeInfo: F.water, canMove: (g) => F.canOpen(g.s, g.s.fishing.open + 1), stillKey: (g) => g.s.fishing.water, room: (S) => Math.max(0, Math.min(4, Math.floor((lay(S).hx + 14) / 27))),
   placeStamp: (g) => JSON.stringify([g.s.fishing.water, g.s.fishing.open, F.levelOf(g.s.fishing.xp)]),

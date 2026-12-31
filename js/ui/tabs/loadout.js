@@ -24,10 +24,10 @@ export default {
       const im = h('img.art', { alt: '' }), plus = h('span.pl'), lk = icon('lock'); lk.classList.add('lk');
       const tile = h('button.tile.sm', { type: 'button', 'aria-label': SLOTS[slot].name, onclick: () => { pick = { slot }; stale = true; view.update(); } }, im, plus, lk);
       const nm = h('div.nm'), gr = h('b.grade'), sub = h('span'), subRow = h('div.dim.small', {}, gr, ' ', sub);
-      const cg = h('span'), cd = h('span');
+      const cg = h('span');
       const btn = h('button.btn.slim', { type: 'button', onclick: (e) => { if (g.sim.forge(slot, e.shiftKey ? 10 : 1)) { g.chimes.play('forge'); g.changed(); } } }, 'Forge');
-      const row = h('div.gear-row', {}, tile, h('div', {}, nm, subRow), h('div.forge.no-forge', {}, btn, h('div.cost', {}, h('span', {}, icon('gold'), cg), h('span', {}, icon('dust'), cd))));
-      gear[slot] = { row, im, plus, lk, tile, nm, sub, gr, cg, cd, btn };
+      const row = h('div.gear-row', {}, tile, h('div', {}, nm, subRow), h('div.forge.no-forge', {}, btn, h('div.cost', {}, h('span', {}, icon('gold'), cg))));
+      gear[slot] = { row, im, plus, lk, tile, nm, sub, gr, cg, btn };
       gearBox.append(row);
     }
     const overall = h('span', { title: 'Average grade of all eight slots' });
@@ -73,7 +73,7 @@ export default {
         h('div.acts.fill', {},
           !worn && h('button.btn.go.slim', { type: 'button', onclick: () => { g.sim.wear(it); pick = { slot: it.slot }; g.gear(it.rar >= MYTHIC); } }, 'Equip'),
           h('button.btn.slim', { type: 'button', onclick: () => { it.lock = !it.lock; g.sim.dirty.inventory = true; g.changed(it.rar >= MYTHIC); view.update(); } }, it.lock ? 'Unlock' : 'Lock'),
-          !worn && !it.lock && h('button.btn.slim', { type: 'button', onclick: () => { g.sim.salvage(it.id); pick = null; g.changed(); view.update(); } }, [icon('dust', 16), `Salvage +${fmt(salvageValue(it, g.s.runBest).ceil())}`])),
+          !worn && !it.lock && h('button.btn.slim', { type: 'button', onclick: () => { g.sim.salvage(it.id); pick = null; g.changed(); view.update(); } }, [icon('gold', 16), `Salvage +${fmt(salvageValue(it, g.s.runBest).ceil())}`])),
         h('ul', {}, it.affixes.map((a) => h('li', {}, `+${a.v}% ${AFFIXES[a.k].name.toLowerCase()}`))),
         set && h('div.setbox', {}, h('b', { style: { color: set.color } }, `${set.name} set, ${have} worn`),
           h('div', { class: have >= 2 ? '' : 'off' }, `2 pieces: ${fxText(set.two)}`), h('div', { class: have >= 4 ? '' : 'off' }, `4 pieces: ${fxText(set.four)}`)),
@@ -103,7 +103,7 @@ export default {
         const { s, sim } = g;
         for (const slot of SLOT_KEYS) {                // costs change every tick, art only when gear does
           const v = gear[slot], c = forgeCost(s, slot);
-          text(v.cg, fmt(c.gold)); text(v.cd, fmt(c.dust)); toggle(v.cg, 'no', s.gold.lt(c.gold)); toggle(v.cd, 'no', s.dust.lt(c.dust)); disable(v.btn, !sim.canForge(slot));
+          text(v.cg, fmt(c.gold)); toggle(v.cg, 'no', s.gold.lt(c.gold)); disable(v.btn, !sim.canForge(slot));
         }
         disable(forgeAll, !SLOT_KEYS.some((k) => sim.canForge(k)));
         if (!sim.dirty.inventory && !stale) return;

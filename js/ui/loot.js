@@ -9,8 +9,8 @@ import { TIMES } from './overlay.js';
 import { CURRENCIES } from '../config/shops.js';
 
 const STAY_ = 4500, REST = 15e3, SOON = 6e3, TILES = 5;
-const PURSE = { gems: (s) => s.gems, comets: (s) => s.wish.comets, keys: (s) => s.keys, chimes: (s) => s.chimes, scales: (s) => s.scales, bridles: (s) => s.mounts.bridles };
-const NAME = (k) => CURRENCIES[k]?.name || 'Golden Horseshoes';
+const PURSE = { gems: (s) => s.gems, comets: (s) => s.wish.comets };
+const NAME = (k) => CURRENCIES[k].name;
 export function setupLoot(g) {
   let STAY = STAY_; let found = [], extra = [], from = null, state = null, card = null, off = 0, rest = 0, foe = null, wait = 0;
   const purse = () => Object.fromEntries(Object.entries(PURSE).map(([k, f]) => [k, f(g.s)])), mode = () => (g.s.settings.notices ? g.s.settings.lootPops : 'off');
@@ -25,7 +25,7 @@ export function setupLoot(g) {
     const list = [...found].sort((a, b) => worth(b) - worth(a)), top = list[0], more = Object.entries(got);
     if (!top && !extra.length && !foe) return forget();
     const r = top && rarity(top.item.rar), tiles = [...extra.map((x) => h('span.lt', { style: { '--c': x.color }, title: x.name }, x.pic())), ...list.map(({ item, fate }) => { const im = h('img', { alt: '' }); art.item(im, item); return h(`span.lt${fate === 'equipped' ? '.on' : ''}`, { style: { '--c': rarity(item.rar).color }, title: itemName(item) }, im, h('i', {}, grade(item).text)); })];
-    const name = extra[0]?.name || (top ? itemName(top.item) : `${foe} defeated`), under = extra[0] ? extra[0].text : top ? `${r.name}, grade ${grade(top.item).text}${top.fate === 'equipped' ? '. Now worn' : top.fate === 'salvaged' ? '. Turned to dust' : ''}` : 'Boss reward';
+    const name = extra[0]?.name || (top ? itemName(top.item) : `${foe} defeated`), under = extra[0] ? extra[0].text : top ? `${r.name}, grade ${grade(top.item).text}${top.fate === 'equipped' ? '. Now worn' : top.fate === 'salvaged' ? '. Sold for gold' : ''}` : 'Boss reward';
     const el = h('div.toast.lootcard', { style: { '--c': extra[0]?.color || r?.color || 'var(--gold)', '--ms': `${STAY}ms` }, role: 'status', onclick: () => { close(); if (top) g.renderer.open('loadout'); } },
       h('div.loothead', {}, h('b', {}, name), h('span', {}, under)), tiles.length > 0 && h('div.lts', {}, tiles.slice(0, TILES), tiles.length > TILES && h('span.ltmore', {}, `+${tiles.length - TILES}`)),
       more.length > 0 && h('div.ltgain', {}, more.map(([k, n]) => h('span', { title: NAME(k) }, icon(k, 20), `+${fmt(n)}`))));

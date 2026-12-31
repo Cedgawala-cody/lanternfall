@@ -1,5 +1,6 @@
 /* auto-more.js - the rest of Autopilot's jobs: pulls, shops, people, town, guild, raids, classes and tidying up.
    Each job gets (sim, did), changes the game, and adds a short line to did when something worth telling happened. */
+import { wish, turnOf, paid } from './wish.js';
 import { D } from '../core/bignum.js';
 import { GACHA_TIERS } from '../config/balance.js';
 import { SHOPS, SHOP_KEYS } from '../config/shops.js';
@@ -9,7 +10,7 @@ import { PARTY, partySize, person, bondLevel } from '../config/people.js';
 import { GUILD, EVENT_KEYS, LENGTHS, QUESTIONS, claimed, eventName, nameOf } from '../config/guild.js';
 import { ROOM_KEYS, ROOMS, RAIDS } from '../config/house.js';
 import { canBuy, price } from '../engine/shops.js';
-import { pull, slotStrongest, weakOnes, release, TOKEN } from '../engine/gacha.js';
+import { pull, slotStrongest, weakOnes, release } from '../engine/gacha.js';
 import { info } from '../config/collect.js';
 import { altarFree, rollAltar, takeClass } from '../engine/kit.js';
 import { restock, talk, drink, drinkPrice, willing, invite, sendHome, eat, foodPrice, fortune, fortuneReady } from '../engine/town.js';
@@ -27,7 +28,7 @@ const small = (s, cost, share) => D(cost).lte(s.gold.mul(share));
 /* ---------- Summoning ---------- */
 export function pulls(sim, did) {
   const s = sim.s; let any = false;
-  for (const b of ['relics', 'companions']) for (let i = 0; i < 5 && s[TOKEN[b]] >= 10; i++) {
+  for (const b of ['relics', 'companions']) for (let i = 0; i < 5 && s.wish.comets >= 10; i++) {
     const r = pull(s, b, 10, sim.rng), best = r.reduce((x, y) => (y.tier > x.tier ? y : x)); any = true;
     did.push(`Ten ${b} pulled, the best is ${info(b, best.id).name} (${GACHA_TIERS[best.tier].name})`); slotStrongest(s, b);
   }
@@ -35,9 +36,20 @@ export function pulls(sim, did) {
   return any;
 }
 export function stable(sim, did) {
-  const s = sim.s; if (s.mounts.bridles < 10) return false;
+  const s = sim.s; if (s.wish.comets < 120) return false;
   const d = mountInfo(call(s, 10, sim.rng).reduce((x, y) => (y.tier > x.tier ? y : x)).id);
   did.push(`Ten mounts answered, the best is ${d.name} (${GACHA_TIERS[d.tier].name})`); return true;
+}
+/** Shares the Comet Tickets out between everything that is switched on, ten summons at a time. */
+export function tickets(sim, did) {
+  const s = sim.s, best = {}, count = {}; let any = false;
+  for (let i = 0; i < 20; i++) {
+    const k = turnOf(s), n = { relics: 10, companions: 10, heroes: 30, mounts: 120 }[k]; if (!n || s.wish.comets < n) break; any = true; paid(s, k, n); count[k] = (count[k] || 0) + 10;
+    if (k === 'heroes') { const f = wish(s, 'a', 10, sim.rng).filter((x) => x.stars === 5).length; if (f) did.push(`Summoned ${many(f, 'five-star hero', 'five-star heroes')}`); }
+    else { const top = (k === 'mounts' ? call(s, 10, sim.rng) : pull(s, k, 10, sim.rng)).reduce((x, y) => (y.tier > x.tier ? y : x)); if (!best[k] || top.tier > best[k].tier) best[k] = top; }
+  }
+  for (const [k, x] of Object.entries(best)) { const d = k === 'mounts' ? mountInfo(x.id) : info(k, x.id); did.push(`${count[k]} ${k} summoned, the best is ${d.name} (${GACHA_TIERS[x.tier].name})`); if (k !== 'mounts' && s.auto.slots) slotStrongest(s, k); }
+  if (any) sim.dirty.collection = true; return any;
 }
 /** Only when things pile up: whoever is far weaker than what you use goes home, for gems or experience. */
 export function tidy(sim, did) {
@@ -53,10 +65,10 @@ export function tidy(sim, did) {
 export function shops(sim, did) {
   const s = sim.s, bought = [];
   for (const id of SHOP_KEYS) for (const o of [...s.shops[id].stock]) {
-    if (!canBuy(s, id, o)) continue;
-    const c = price(s, id, o).amount, gold = SHOPS[id].currency === 'gold', ok = (share) => !gold || small(s, c, share);
+    if (!canBuy(s, id, o) || (SHOPS[id].currency !== 'gold' && !s.auto.gemshop)) continue;
+    const c = price(s, id, o).amount, gold = SHOPS[id].currency === 'gold', ok = (share) => (gold ? small(s, c, share) : D(c).lte(Math.max(0, s.gems - s.auto.reserve) * share));
     // Warp potions stay on the shelf: they are more fun by hand, and must not run inside another leap in time.
-    const want = o.type === 'gear' ? ok(0.5) && sim.isUpgrade(o.item) : o.type === 'boost' ? o.k !== 'warp' && ok(0.3) : o.type === 'buff' ? ok(0.1) : o.type === 'dust' ? ok(0.05) : ok(0.25);
+    const want = o.type === 'gear' ? ok(0.5) && sim.isUpgrade(o.item) : o.type === 'boost' ? o.k !== 'warp' && ok(0.3) : o.type === 'buff' ? ok(0.1) : ok(0.25);
     if (!want) continue;
     const r = sim.buy(id, o.id, true); if (r) bought.push(r.type);
   }

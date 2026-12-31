@@ -21,7 +21,7 @@ export function moodOf(g) { const s = g.s; if (!s.auto.on || !s.auto.think) retu
 const AIMS = {
   climb: ['flag', 'Climb', 'Deeper before anything else, ascending whenever it pays.', { ascend: true, transcend: true, forge: true, heroes: true, enhance: true, slots: true, learn: true, cls: true, dailies: false, contest: false }],
   grow: ['star', 'Special classes', 'Dailies and weeklies first, then climbing.', { dailies: true, enhance: true, contest: true, craft: true, ascend: true, claim: true }],
-  rich: ['gems', 'Save up', 'Earns from everything and spends no gems, tickets or keys.', { wish: false, pulls: false, stable: false, cls: false, shops: false, trials: true, raids: true, contest: true, dailies: true, claim: true }, 1e15],
+  rich: ['gems', 'Save up', 'Earns from everything and spends no gems or tickets.', { wish: false, pulls: false, stable: false, cls: false, shops: false, gemshop: false, trials: true, raids: true, contest: true, dailies: true, claim: true }, 1e15],
   collect: ['shirt', 'Collect', 'Summons, relics, mounts, pets and party members as soon as we can afford them.', { wish: true, pulls: true, stable: true, breed: true, party: true, pets: true, tidy: true }, 0],
 };
 const fits = (a, [, , , set, keep]) => Object.entries(set).every(([k, v]) => a[k] === v) && (keep === undefined || a.reserve === keep);

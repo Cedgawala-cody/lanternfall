@@ -10,9 +10,9 @@ export const EVENTS = {
   aurora:    { name: 'Aurora',          icon: 'bag',    sky: 'snow',     tint: '#5ff0c8', colours: ['#8ff5e0', '#8fa8ff', '#e08aff'], share: 3, text: 'Twice the loot, and much better luck', gives: { loot: 2, luck: 100 } },
   parade:    { name: 'Pet Parade',      icon: 'egg',    sky: 'petals',   tint: '#ff9ad5', colours: ['#ffc2e0', '#ff8ad0'], share: 3, text: '6 times as many pet eggs and cards', gives: { egg: 6 } },
   crystal:   { name: 'Crystal Shower',  icon: 'glimmer', sky: 'crystals', tint: '#6fd3ff', colours: ['#dff6ff', '#6fd3ff', '#b08bff'], share: 2, text: 'Any enemy can drop gems', gives: { bits: 0.3 } },
-  frenzy:    { name: 'Fish Frenzy',     icon: 'fish',   sky: 'bubbles',  tint: '#5fd8ff', colours: ['#c8f6ff', '#5fd8ff', '#5fffc8'], share: 4, text: 'Fish bite 3 times as fast, and enemies can drop Pearls', gives: { bite: 3, pearl: 0.15 } },
-  motherlode: { name: 'Motherlode',     icon: 'ore',    sky: 'dust',     tint: '#ffb06b', colours: ['#ffe0b0', '#ffb06b', '#c98bff'], share: 4, text: 'Miners swing 3 times as fast, and enemies can drop Quartz', gives: { dig: 3, quartz: 0.15 } },
-  starfall:  { name: 'Starfall',        icon: 'comets', sky: 'starfall', tint: '#c98bff', colours: ['#fff3c4', '#e0a8ff', '#8fa8ff'], share: 1, text: 'Any enemy can drop a Comet Ticket', gives: { comet: 0.012, luck: 50 } },
+  frenzy:    { name: 'Fish Frenzy',     icon: 'fish',   sky: 'bubbles',  tint: '#5fd8ff', colours: ['#c8f6ff', '#5fd8ff', '#5fffc8'], share: 4, text: 'Fish bite 3 times as fast, and enemies can drop Curios', gives: { bite: 3, pearl: 0.15 } },
+  motherlode: { name: 'Motherlode',     icon: 'ore',    sky: 'dust',     tint: '#ffb06b', colours: ['#ffe0b0', '#ffb06b', '#c98bff'], share: 4, text: 'Miners swing 3 times as fast, and enemies can drop Curios', gives: { dig: 3, quartz: 0.15 } },
+  starfall:  { name: 'Starfall',        icon: 'comets', sky: 'starfall', tint: '#c98bff', colours: ['#fff3c4', '#e0a8ff', '#8fa8ff'], share: 1, text: 'Any enemy can drop Comet Tickets', gives: { comet: 0.012, luck: 50 } },
 };
 export const EVENT_KEYS = Object.keys(EVENTS);
 const BAG = EVENT_KEYS.flatMap((k) => Array(EVENTS[k].share).fill(k));

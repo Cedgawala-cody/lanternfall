@@ -10,7 +10,7 @@ export const canAscend = (s) => s.runBest >= ASCEND.minFloor;
 
 /** What every reset clears. Weapons are for good: the one you hold, how far it is forged, and those in the bag. Relics, companions, gems and milestones always stay. */
 function resetRun(s) {
-  s.level = 1; s.xp = D(0); s.gold = D(0); s.dust = D(0);
+  s.level = 1; s.xp = D(0); s.gold = D(0);
   s.floor = 1; s.kills = 0; s.runBest = 1; s.retry = null; s.autoAdvance = true;
   s.inventory = s.inventory.filter((it) => it.slot === 'weapon'); resetLevels(s);
   for (const k in s.shops) s.shops[k] = { at: 0, lv: 1, rolls: 0, stock: [] };   // shops restock for the new level

@@ -25,12 +25,12 @@ export default {
     const board = h('div.board');
     const make = (q) => {
       const v = { b: bar('#6a78d1', true) };
-      v.btn = h('button.btn.go.slim', { type: 'button', onclick: () => { const c = claimContract(g.s, q.id, g.sim.st); if (c) { g.toast(`${c.title} done. +${c.gems} gems, ${fmt(c.gold)} gold, ${fmt(c.dust)} dust`); done(); } } }, 'Claim');
+      v.btn = h('button.btn.go.slim', { type: 'button', onclick: () => { const c = claimContract(g.s, q.id, g.sim.st); if (c) { g.toast(`${c.title} done. +${c.gems} gems, ${fmt(c.gold)} gold`); done(); } } }, 'Claim');
       v.swap = h('button.btn.slim.quiet', { type: 'button', title: `Replace this contract for ${QUESTS.swapGems} gems`, onclick: () => { if (swapContract(g.s, q.id)) { g.changed(); view.update(); } } }, `Swap (${QUESTS.swapGems})`);
-      v.gold = h('span'); v.dust = h('span');
+      v.gold = h('span');
       const c = contract(g.s, q, g.sim.st);
       const el = h('article.contract', {}, h('div.row.spread', {}, h('h3', {}, c.title), h(`b.rank${gradeClass(q.rank / QUESTS.ranksPerLetter)}`, { style: { color: c.grade.color }, title: 'Contract rank' }, c.grade.text)),
-        h('p', {}, c.text), v.b, h('div.row.small', {}, h('span.coin', {}, icon('gems', 16), String(c.gems)), h('span.coin', { title: 'Guild Marks' }, icon('marks', 16), String(c.marks)), h('span.coin', {}, icon('gold', 16), v.gold), h('span.coin', {}, icon('dust', 16), v.dust)), h('div.acts.fill', {}, v.btn, v.swap));
+        h('p', {}, c.text), v.b, h('div.row.small', {}, h('span.coin', {}, icon('gems', 16), String(c.gems)), h('span.coin', {}, icon('gold', 16), v.gold)), h('div.acts.fill', {}, v.btn, v.swap));
       el.v = v;
       return el;
     };
@@ -67,7 +67,7 @@ export default {
         keyed(board, s.quests.board, (x) => x.id, make, (el, x) => {
           const c = contract(s, x, sim.st), v = el.v;
           v.b.set(Math.min(1, c.value / c.goal), `${fmt(Math.min(c.value, c.goal))} / ${fmt(c.goal)}`);
-          text(v.gold, fmt(c.gold)); text(v.dust, fmt(c.dust)); show(v.btn, c.ready); show(v.swap, !c.ready); disable(v.swap, s.gems < QUESTS.swapGems); toggle(el, 'ready', c.ready);
+          text(v.gold, fmt(c.gold)); show(v.btn, c.ready); show(v.swap, !c.ready); disable(v.swap, s.gems < QUESTS.swapGems); toggle(el, 'ready', c.ready);
         });
         const r = guildRank(s), gg = guildGrade(s), part = s.quests.done % QUESTS.contractsPerRank;
         text(rank, gg.text); rank.style.color = gg.color; attr(rank, 'class', 'guild-rank' + gradeClass(r / QUESTS.ranksPerLetter).replaceAll('.', ' '));

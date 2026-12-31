@@ -77,4 +77,4 @@ export const mainStat = (it, forge = 0) =>
   curve(CURVE.gear, it.ilvl - 1).mul(SLOTS[it.slot].base * it.q * rarity(it.rar).mult).mul(Decimal.pow(CURVE.forge.growth, forge));
 
 /** top: the deepest floor of this run. A weapon brought along from a deeper run melts down to no more than one found now. */
-export const salvageValue = (it, top = Infinity) => curve(CURVE.dust, Math.min(it.ilvl, top + 12) - 1).mul((1 + it.rar) * rarity(it.rar).mult);
+export const salvageValue = (it, top = Infinity) => curve(CURVE.salvage, Math.min(it.ilvl, top + 12) - 1).mul((1 + it.rar) * rarity(it.rar).mult);

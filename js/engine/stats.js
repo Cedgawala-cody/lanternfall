@@ -142,6 +142,6 @@ export const mitigate = (dmg, def) => (dmg.lte(0) ? D(0) : dmg.mul(dmg).div(dmg.
 
 export const forgeCost = (s, slot, n = s.forge[slot]) => {
   const cut = 0.92 ** rank(s, 'bellows') * (rank(s, 'anvil') ? 0.75 : 1);
-  return { gold: curve(CURVE.forgeGold, n).mul(cut).ceil(), dust: curve(CURVE.forgeDust, n).mul(cut).ceil() };
+  return { gold: curve(CURVE.forgeGold, n).mul(cut).ceil() };
 };
 export const xpNeed = (level) => curve(CURVE.xpNeed, level - 1).floor();

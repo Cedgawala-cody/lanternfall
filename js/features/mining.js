@@ -1,5 +1,5 @@
 /* mining.js - mining mode: one shaft that goes down for ever. No drawing here, so it also runs in Node.
-   s.mining = { on, depth, best, quartz, xp, up: { pick, arms, lamp, cart }, book: { 'layer:slot': [found, heaviest kg] }, bought, n, broken }
+   s.mining = { on, depth, best, xp, up: { pick, arms, lamp, cart }, book: { 'layer:slot': [found, heaviest kg] }, bought, n, broken }
    Every 40 metres is a new layer with twelve kinds of stone and gem, the same ones for everybody. */
 import { D, curve } from '../core/bignum.js';
 import { CURVE } from '../config/balance.js';
@@ -29,12 +29,12 @@ export const TACKLE = {
   pick: { name: 'Pickaxe', icon: 'pick',  base: 12, text: (n) => `Each blow breaks ${fmt1(force(n))} rock` },
   arms: { name: 'Arms',    icon: 'auto',  base: 18, text: (n) => `${speed(n).toFixed(2)} blows a second` },
   lamp: { name: 'Lamp',    icon: 'star',  base: 22, text: (n) => `+${n * 6} luck: gems turn up more often` },
-  cart: { name: 'Cart',    icon: 'chest', base: 26, text: (n) => `Finds are worth ${(1 + n * 0.12).toFixed(2)} times the Quartz` },
+  cart: { name: 'Cart',    icon: 'chest', base: 26, text: (n) => `Finds are worth ${(1 + n * 0.12).toFixed(2)} times as much` },
 };
 const fmt1 = (v) => (v < 1000 ? v.toFixed(v < 100 ? 1 : 0) : v.toExponential(1));
 export const TACKLE_KEYS = Object.keys(TACKLE), force = (n) => Math.min(BIG, 1.16 ** n * (1 + n * 0.08)), speed = (n) => 1 + 2 * n / (n + 25);
 export const upCost = (s, k) => Math.min(BIG, Math.round(TACKLE[k].base * 1.38 ** s.mining.up[k]));
-export function upgrade(s, k) { const c = upCost(s, k); if (s.mining.quartz < c) return false; s.mining.quartz -= c; s.mining.up[k]++; return true; }
+export function upgrade(s, k) { const c = upCost(s, k); if (s.curios < c) return false; s.curios -= c; s.mining.up[k]++; return true; }
 const luckOf = (s, more = 0) => 1 + 0.38 * Math.log(1 + (s.mining.up.lamp * 6 + more) / 60);
 export function chances(s, more = 0, rich = 0) { const L = luckOf(s, more) * (1 + rich), w = TIERS.map((t, i) => t.w * L ** (i * 1.15)), sum = w.reduce((a, b) => a + b, 0); return w.map((x) => x / sum); }
 
@@ -47,7 +47,7 @@ function dig(s, d, rng, more) { const w = layerAt(d); let x = rng(), tier = 0; f
 export function land(sim, f, gold = true) {
   const s = sim.s, M = s.mining, T = TIERS[f.tier], cm = Math.max(0.1, Math.round(f.cm * f.size * 10) / 10), old = M.book[f.key], fresh = !old, record = !!old && cm > old[1];
   const pearls = Math.min(BIG, Math.max(1, Math.round(1.2 * T.worth * layer(f.w).worth * (0.5 + f.size * 0.6) * (1 + M.up.cart * 0.12) * (1 + levelOf(M.xp) * 0.01))));
-  M.book[f.key] = [(old?.[0] || 0) + 1, Math.max(cm, old?.[1] || 0)]; M.quartz = Math.min(BIG, M.quartz + pearls); M.xp += T.worth ** 0.6 + f.w * 0.3; M.n++; s.craft.mat.ore += 1;
+  M.book[f.key] = [(old?.[0] || 0) + 1, Math.max(cm, old?.[1] || 0)]; s.curios = Math.min(BIG, s.curios + pearls); M.xp += T.worth ** 0.6 + f.w * 0.3; M.n++; s.craft.mat.ore += 1;
   const got = { ...f, cm, pearls, fresh, record, gems: fresh ? T.first : f.tier === 5 ? 40 : f.tier === 4 ? 6 : 0, gold: null }; s.gems += got.gems; if (gold) { const g0 = s.gold; sim.addGold(curve(CURVE.gold, Math.max(1, s.runBest) - 1).mul(T.kills * 0.6)); got.gold = s.gold.sub(g0); } return got;
 }
 function smash(sim, rng) {
@@ -67,28 +67,27 @@ export function tap(sim, onSpot = false, rng = Math.random) { const c = sim.rock
 /** Go back up to a layer you know, to complete a collection. */
 export function moveTo(sim, i) { const M = sim.s.mining; if (i < 0 || i > layerAt(M.best)) return false; M.depth = i === layerAt(M.best) ? M.best : i * DEEP + 1; sim.rock = face(M.depth); return true; }
 export function away(sim, sec, rng = Math.random) {
-  const s = sim.s, M = s.mining, sum = Math.min(sec, 12 * 3600), out = { seconds: sum, n: 0, pearls: 0, fresh: 0, best: null, gold: D(0), depth: 0 }, p0 = M.quartz, g0 = s.gold, d0 = M.depth, n0 = M.n, rate = force(M.up.pick) * speed(M.up.arms) * 0.6; let t = 0, i = 0;
+  const s = sim.s, M = s.mining, sum = Math.min(sec, 12 * 3600), out = { seconds: sum, n: 0, pearls: 0, fresh: 0, best: null, gold: D(0), depth: 0 }, p0 = s.curios, g0 = s.gold, d0 = M.depth, n0 = M.n, rate = force(M.up.pick) * speed(M.up.arms) * 0.6; let t = 0, i = 0;
   const off = sim.bus.on('mined', ({ best }) => { if (!best) return; if (best.fresh) out.fresh++; if (!out.best || best.tier > out.best.tier || (best.tier === out.best.tier && best.pearls > out.best.pearls)) out.best = best; }), quiet = sim.bus.quiet; sim.bus.quiet = false;
   while (t < sum && i < 1500) { const need = toughness(M.depth) / rate + 0.6; if (t + need > sum) break; t += need; i++; smash(sim, rng); }
   for (let left = Math.min(500, Math.floor(sum * speed(M.up.arms) / 30)); left > 0; left--) sim.bus.emit('mined', { best: land(sim, dig(s, M.depth, rng, 0)) });          // chips from a wall that will not break yet
-  off?.(); sim.bus.quiet = quiet; if (i === 1500 && t < sum) { const k = Math.min(20, (sum - t) / t); M.quartz = Math.min(BIG, M.quartz + (M.quartz - p0) * k); s.gold = s.gold.add(s.gold.sub(g0).mul(k)); M.n += Math.floor((M.n - n0) * k); }
-  out.n = M.n - n0; out.pearls = M.quartz - p0; out.gold = s.gold.sub(g0); out.depth = M.depth - d0; sim.rock = face(M.depth); return out;
+  off?.(); sim.bus.quiet = quiet; if (i === 1500 && t < sum) { const k = Math.min(20, (sum - t) / t); s.curios = Math.min(BIG, s.curios + (s.curios - p0) * k); s.gold = s.gold.add(s.gold.sub(g0).mul(k)); M.n += Math.floor((M.n - n0) * k); }
+  out.n = M.n - n0; out.pearls = s.curios - p0; out.gold = s.gold.sub(g0); out.depth = M.depth - d0; sim.rock = face(M.depth); return out;
 }
 export const WARES = {
   gems:   { name: '50 gems', icon: 'gems', base: 120, up: 1.3, give: (sim) => { sim.s.gems += 50; } },
-  dust:   { name: 'A sack of dust', icon: 'dust', base: 100, up: 1.25, give: (sim) => { sim.s.dust = sim.s.dust.add(curve(CURVE.dust, sim.s.runBest - 1).mul(120).ceil()); } },
+  dust:   { name: 'A sack of gold', icon: 'gold', base: 100, up: 1.25, give: (sim) => { sim.s.gold = sim.s.gold.add(curve(CURVE.gold, sim.s.runBest - 1).mul(300).ceil()); } },
   gear:   { name: 'Forged gear, Epic or better', icon: 'sword', base: 350, up: 1.35, give: (sim, n) => sim.giveGear(sim.s.bestFloor + 2 + n, 3) },
-  comet:  { name: 'Comet Ticket', icon: 'comets', base: 400, up: 1.4, give: (sim) => { sim.s.wish.comets += 1; } },
-  key:    { name: 'Vault Key', icon: 'keys', base: 500, up: 1.4, give: (sim) => { sim.s.keys += 1; } },
+  comet:  { name: '3 Comet Tickets', icon: 'comets', base: 400, up: 1.4, give: (sim) => { sim.s.wish.comets += 3; } },
   statue: { name: 'Something carved for the house', icon: 'home', base: 800, up: 1.5, give: (sim, n, rng) => newFurniture(sim.s, 4 + Math.min(5, n * 0.25) + rng() * 2, rng).name },
 };
 export const WARE_KEYS = Object.keys(WARES);
 export const wareCost = (s, k) => Math.min(BIG, Math.round(WARES[k].base * WARES[k].up ** (s.mining.bought[k] || 0)));
-export function buy(sim, k, rng = Math.random) { const M = sim.s.mining, c = wareCost(sim.s, k), n = M.bought[k] || 0; if (M.quartz < c) return null; M.quartz -= c; M.bought[k] = n + 1; return WARES[k].give(sim, n, rng) || WARES[k].name; }
+export function buy(sim, k, rng = Math.random) { const s = sim.s, M = s.mining, c = wareCost(sim.s, k), n = M.bought[k] || 0; if (s.curios < c) return null; s.curios -= c; M.bought[k] = n + 1; return WARES[k].give(sim, n, rng) || WARES[k].name; }
 export const found = (s, w) => SLOTS.filter((_, j) => s.mining.book[`${w}:${j}`]).length;
-export const fresh = () => ({ on: false, depth: 1, best: 1, quartz: 0, xp: 0, up: { pick: 0, arms: 0, lamp: 0, cart: 0 }, book: {}, bought: {}, n: 0, broken: 0 });
+export const fresh = () => ({ on: false, depth: 1, best: 1, xp: 0, up: { pick: 0, arms: 0, lamp: 0, cart: 0 }, book: {}, bought: {}, n: 0, broken: 0 });
 export function clean(raw) {
   const f = fresh(); if (!raw || typeof raw !== 'object') return f; const best = int(raw.best, 1, 1, 39000);
-  return { on: !!raw.on, best, depth: int(raw.depth, 1, 1, best), quartz: num(raw.quartz, 0, 0, BIG), xp: num(raw.xp), up: Object.fromEntries(TACKLE_KEYS.map((k) => [k, int(raw.up?.[k], 0, 0, 1e5)])), n: int(raw.n), broken: int(raw.broken),
+  return { on: !!raw.on, best, depth: int(raw.depth, 1, 1, best), xp: num(raw.xp), up: Object.fromEntries(TACKLE_KEYS.map((k) => [k, int(raw.up?.[k], 0, 0, 1e5)])), n: int(raw.n), broken: int(raw.broken),
     book: map(raw.book, (k) => /^\d{1,3}:(\d|1[01])$/.test(k), (v) => (Array.isArray(v) ? [int(v[0], 1, 1), num(v[1], 1, 0.1, 1e6)] : null)), bought: map(raw.bought, (k) => Object.hasOwn(WARES, k), (v) => int(v, 0, 0, 1e4)) };
 }

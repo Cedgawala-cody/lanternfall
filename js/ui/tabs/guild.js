@@ -6,7 +6,7 @@ import { AFFIXES } from '../../config/balance.js';
 import { PARTY, partySize, ROLES, person, line, bondLevel } from '../../config/people.js';
 import { GUILD, TRAITS, QUESTIONS, EVENTS, EVENT_KEYS, LENGTHS, answer, claimed, eventName, guildName } from '../../config/guild.js';
 import { BUFFS } from '../../config/buffs.js';
-import { CURRENCIES } from '../../config/shops.js';
+import { nameOfCoin } from '../../config/shops.js';
 import * as G from '../../engine/guild.js';
 import { invite } from '../../engine/town.js';
 import { gradeOf } from '../../engine/items.js';
@@ -108,7 +108,7 @@ export default {
         evNow.replaceChildren(...[...live, ...gu.events.filter((e) => e.result)].map((e) => {
           const b = bar(e.result ? (e.result.ok ? '#6fd38a' : '#ff8b8b') : '#6a78d1', true); b.set(e.result ? 1 : (now - e.start) / (e.end - e.start), e.result ? (e.result.ok ? 'Success' : 'It went badly') : `${duration((e.end - now) / 1000)} left`);
           return h('article.contract', {}, h('h3', {}, e.name), h('p.dim.small', {}, `${EVENTS[e.kind].name}${e.repeat ? ', repeating' : ''}: ${gu.members.filter((m) => e.team.includes(m.seed)).map((m) => person(m).name).join(', ')}`), b, e.result && h('p.small', {}, e.result.text),
-            e.result && h('div.row.small', {}, e.result.got.map(([c, v]) => (c === 'buff' ? h('span', {}, BUFFS[v].name) : h('span.coin', { title: CURRENCIES[c].name }, icon(c, 16), fmt(D(v)))))), !e.result && e.repeat && btn('Stop repeating', () => { e.repeat = false; save(); }));
+            e.result && h('div.row.small', {}, e.result.got.map(([c, v]) => (c === 'buff' ? h('span', {}, BUFFS[v].name) : h('span.coin', { title: nameOfCoin(c) }, icon(c, 16), fmt(D(v)))))), !e.result && e.repeat && btn('Stop repeating', () => { e.repeat = false; save(); }));
         }));
         log.replaceChildren(...gu.log.slice(0, 14).map((l) => h('li', {}, h('time', {}, new Date(l.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })), h('span', {}, l.t))));
       },

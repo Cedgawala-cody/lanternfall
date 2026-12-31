@@ -32,13 +32,13 @@ export const VOICES = {
 };
 
 /* Small decisions. a is whoever speaks, b someone else at the table.
-   Effects: bond and train for everyone, xp guild experience, kills gold (can be negative), marks, plan, buff. */
+   Effects: bond and train for everyone, xp guild experience, kills gold (can be negative), gems, plan, buff. */
 export const MATTERS = [
   { text: '{a} found a stray dragon egg and wants to keep it by the hearth.', pick: [['Keep it warm', 'It hatched into something small and rude. Everyone adores it.', { bond: 1, xp: 12 }], ['Sell it', 'The buyer paid well and left very quickly.', { kills: 150 }]] },
   { text: '{a} and {b} both want the bed by the window.', pick: [['Settle it in the yard', 'They sparred until neither could remember who won.', { train: 2 }], ['Take turns', 'They drew up a schedule. It has diagrams.', { bond: 1.4 }]] },
-  { text: '{a} says the town wants guards for the harvest road.', pick: [['Do it for free', 'The town sent bread, and then a letter, and then more bread.', { xp: 26 }], ['Name a price', 'The town grumbled and paid.', { kills: 90, marks: 4 }]] },
+  { text: '{a} says the town wants guards for the harvest road.', pick: [['Do it for free', 'The town sent bread, and then a letter, and then more bread.', { xp: 26 }], ['Name a price', 'The town grumbled and paid.', { kills: 90, gems: 20 }]] },
   { text: '{a} broke the good table. {b} says it was already broken.', pick: [['Forgive them', 'They built a new one. It has five legs, to be safe.', { bond: 1.2, xp: 8 }], ['Make them fix it before dawn', 'It is the strongest table in the province now.', { train: 1, xp: 8 }]] },
-  { text: '{a} has a map with half of it burnt off.', pick: [['Follow the half we have', 'The other half turned out to be mostly sea.', { marks: 6 }], ['Study it all week', 'Now everyone knows how that dungeon breathes.', { plan: 1, xp: 6 }]] },
+  { text: '{a} has a map with half of it burnt off.', pick: [['Follow the half we have', 'The other half turned out to be mostly sea.', { gems: 30 }], ['Study it all week', 'Now everyone knows how that dungeon breathes.', { plan: 1, xp: 6 }]] },
   { text: '{a} wants to teach everyone a song. {b} has heard the song.', pick: [['Sing it', 'It has forty verses. By the last, you were all singing.', { bond: 1.8 }], ['Hum it while training', 'Surprisingly good for footwork.', { train: 1, bond: 0.6 }]] },
   { text: 'A rival guild left a rude note. {a} has drafted a reply.', pick: [['Send flowers instead', 'They have no idea what to do about the flowers.', { xp: 20 }], ['Send the reply', 'It rhymed. People are quoting it in the tavern.', { xp: 10, buff: 1 }]] },
   { text: '{a} admits to being homesick.', pick: [['Pay for a visit home', 'They came back with six jars of jam and a cousin\u2019s regards.', { kills: -60, bond: 2.4 }], ['Cook their favourite dish', 'It was burnt, and it was perfect.', { bond: 1.3 }]] },
@@ -48,7 +48,7 @@ export const MATTERS = [
 
 /* ---------- Raids. Tiers never end; tier t is as hard as the floor below. ---------- */
 export const RAIDS = {
-  guild:   { name: 'Guild raid',   blurb: 'One enormous boss. Everyone hits it at once.', floor: (t) => 10 + (t - 1) * 8, rooms: 1, limit: 90,  cool: 15, bossHp: 46, pays: 'Legendary gear, keys and chimes, gems, Guild Marks' },
-  dungeon: { name: 'Dungeon raid', blurb: 'Four rooms of guardians, then the boss at the bottom.', floor: (t) => 8 + (t - 1) * 7, rooms: 5, limit: 150, cool: 10, roomHp: 9, bossHp: 34, pays: 'Three pieces of Epic or better gear, gold, forge dust' },
+  guild:   { name: 'Guild raid',   blurb: 'One enormous boss. Everyone hits it at once.', floor: (t) => 10 + (t - 1) * 8, rooms: 1, limit: 90,  cool: 15, bossHp: 46, pays: 'Legendary gear, Comet Tickets, gems' },
+  dungeon: { name: 'Dungeon raid', blurb: 'Four rooms of guardians, then the boss at the bottom.', floor: (t) => 8 + (t - 1) * 7, rooms: 5, limit: 150, cool: 10, roomHp: 9, bossHp: 34, pays: 'Three pieces of Epic or better gear, gold, gems' },
 };
-export const RAID = { rate: 0.6, share: 0.3, enrageCap: 0.015, firstGems: 60, gold: { guild: 450, dungeon: 550 }, shown: 10 };
+export const RAID = { rate: 0.6, share: 0.3, enrageCap: 0.015, firstGems: 60, gold: { guild: 450, dungeon: 800 }, shown: 10 };

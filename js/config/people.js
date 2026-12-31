@@ -10,7 +10,7 @@ export const PARTY = {
   bondSeconds: 300, bondBonus: 0.04,                // bond n needs 300 * n^2 seconds together; +4% each
   meetChance: 0.07, meetMinutes: 10, friends: 60,
   refreshMinutes: 20, tavern: 4, square: 3,
-  drinkKills: 25, hireMarks: 15,
+  drinkKills: 25, hireGems: 100,
 };
 export const REST = { per: 3, spring: 6, cap: 120, bonus: 1.5 };   // minutes of "rested" per minute in town; gold and experience x1.5
 
@@ -45,8 +45,8 @@ export const FORTUNES = [
   [0.4, 'Blessing', 'What you carry is lighter than it was.', 1], [0.19, 'Great blessing', 'Walk first. The road will hurry to catch up.', 2], [0.06, 'Impossible blessing', 'The bell rang before anyone touched it.', 5],
 ];
 export const CATCHES = [
-  [30, 'a silver minnow', 'gold', 15], [22, 'a fat river perch', 'gold', 40], [14, 'an old boot full of dust', 'dust', 20], [10, 'a bottle with gems in it', 'gems', 6], [8, 'a very offended crab', 'gold', 60],
-  [7, 'a barnacled key', 'keys', 1], [5, 'a small brass bell', 'chimes', 1], [3, 'a chest that was not locked', 'gems', 60], [1, 'the moon\u2019s reflection. You put it back, and it paid you', 'gems', 250],
+  [30, 'a silver minnow', 'gold', 15], [22, 'a fat river perch', 'gold', 40], [14, 'an old boot full of coins', 'gold', 25], [10, 'a bottle with gems in it', 'gems', 6], [8, 'a very offended crab', 'gold', 60],
+  [12, 'a comet, still warm', 'comets', 1], [3, 'a chest that was not locked', 'gems', 60], [1, 'the moon\u2019s reflection. You put it back, and it paid you', 'gems', 250],
 ];
 
 /* ---------- People ---------- */

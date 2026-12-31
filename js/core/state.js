@@ -1,11 +1,12 @@
 /* state.js - the shape of a save, and how raw JSON is turned back into live state. */
+import * as Exchange from '../features/exchange.js';
 import { inkOf } from '../config/exclusive.js';
 import { D, Decimal } from './bignum.js';
 import { SLOT_KEYS, SLOTS, AFFIXES, SETS, ELEMENTS, CONSTELLATION, MILESTONES } from '../config/balance.js';
 import { CALAMITIES } from '../config/bosses.js';
 import { PACKS } from '../config/library.js';
 import { BUFFS, BOOSTS } from '../config/buffs.js';
-import { SHOPS, SHOP_KEYS } from '../config/shops.js';
+import { OLD_MONEY, SHOPS, SHOP_KEYS } from '../config/shops.js';
 import { known } from '../config/collect.js';
 import { PARTY, partySize, PLACES, FOODS } from '../config/people.js';
 import { PART_KEYS } from '../config/cosmetics.js';
@@ -37,15 +38,14 @@ import * as Presets from '../features/presets.js';
 import * as Auto from '../features/auto.js';
 
 const MONSTERS = new Set(PACKS.flatMap((p) => p.monsters.map(([file]) => `mon/${file}`)));
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 export const LOG_CAP = 40;
 
 export function newState(now = Date.now()) {
   return {
     createdAt: now, lastSeen: now,
     level: 1, xp: D(0),
-    gold: D(0), dust: D(0), gems: 300,
-    keys: 0, chimes: 0, marks: 0, scales: 0,
+    gold: D(0), gems: 300, curios: 40,   // curios: points from fishing, mining and the garden
     shards: D(0), embers: 0, emberTotal: 0, tierUnlock: 0,
     floor: 1, kills: 0, runBest: 1, bestFloor: 1, bestBoss: 0, bestCalamity: 0,
     trophies: {},                      // calamity id -> times beaten for the first time at a new depth
@@ -60,7 +60,7 @@ export function newState(now = Date.now()) {
     title: { name: 'Lamplighter', pick: 'auto', more: [], places: 0, seen: {}, found: [], bosses: 0 },   // see config/titles.js; seen = ranks already earned
     guild: null,                       // your own guild, see engine/guild.js
     heroes: Heroes.fresh(), wish: Wish.fresh(), pets: Pets.fresh(), mounts: Mounts.fresh(), skills: Skills.fresh(), cards: Skills.freshCards(), ...Trials.fresh(),
-    story: { intro: 0, seen: [], told: [] }, tour: 0, beta: 0, war: War.fresh(), craft: Craft.fresh(), grind: Grind.fresh(), home: Home.fresh(), fishing: Fishing.fresh(), mining: Mining.fresh(), farm: Farm.fresh(), league: League.fresh(), fest: Season.freshFest(), daily: Season.freshDaily(), pass: { left: 0, day: 0 }, guide: 0,
+    swaps: Exchange.fresh(), story: { intro: 0, seen: [], told: [] }, tour: 0, beta: 0, war: War.fresh(), craft: Craft.fresh(), grind: Grind.fresh(), home: Home.fresh(), fishing: Fishing.fresh(), mining: Mining.fresh(), farm: Farm.fresh(), league: League.fresh(), fest: Season.freshFest(), daily: Season.freshDaily(), pass: { left: 0, day: 0 }, guide: 0,
     squad: '',                         // the online squad I am in
     names: { own: [], on: '' },        // name colours from the Store, and the one that is worn
     post: [],                          // presents already opened, by their number in the online box
@@ -96,7 +96,7 @@ export function newState(now = Date.now()) {
   };
 }
 
-const DECIMAL_KEYS = ['xp', 'gold', 'dust', 'shards'];
+const DECIMAL_KEYS = ['xp', 'gold', 'shards'];
 const DECIMAL_STATS = ['goldEarned', 'bestHit'];
 const num = (v, def, min = 0, max = Number.MAX_SAFE_INTEGER) => {
   const n = Number(v);
@@ -117,6 +117,7 @@ export function hydrate(raw) {
     else if (typeof s[k] === 'number') s[k] = num(raw[k], s[k]);
     else if (typeof s[k] === 'boolean') s[k] = !!raw[k];
   }
+  s.curios = num(raw.curios, 40, 0, 1e300); s.swaps = Exchange.clean(raw.swaps);
   s.level = int(s.level, 1, 1); s.floor = int(s.floor, 1, 1); s.kills = int(s.kills, 0);
   s.runBest = Math.max(int(s.runBest, 1, 1), s.floor);
   s.bestFloor = Math.max(int(s.bestFloor, 1, 1), s.runBest);
@@ -204,7 +205,7 @@ export function hydrate(raw) {
       applicants: list(gd.applicants).filter(who).slice(0, 20).map((a) => ({ seed: who(a).seed, score: who(a).score, bond: num(a.bond, 0), from: String(a.from || 'town').slice(0, 40), asked: asked(a.asked), tested: a.tested === 'won' || a.tested === 'lost' ? a.tested : null })),
       members: list(gd.members).filter(who).map((m) => ({ seed: who(m).seed, score: who(m).score, bond: num(m.bond, 0), train: int(m.train, 0), wins: int(m.wins, 0), asked: asked(m.asked), sparAt: time(m.sparAt) })),
       events: list(gd.events).filter((e) => e && EVENTS[e.kind] && Array.isArray(e.team)).slice(0, 200).map((e) => ({ id: int(e.id, 1, 1), kind: e.kind, name: String(e.name || EVENTS[e.kind].name).slice(0, 48), minutes: num(e.minutes, 10, 1, 1440), team: e.team.filter(Number.isFinite), repeat: !!e.repeat, start: time(e.start), end: time(e.end),
-        result: e.result ? { ok: !!e.result.ok, text: String(e.result.text || '').slice(0, 200), got: list(e.result.got).filter((x) => Array.isArray(x) && (x[0] === 'buff' ? BUFFS[x[1]] : ['gold', 'dust', 'gems', 'marks', 'keys', 'chimes'].includes(x[0]))) } : null })),
+        result: e.result ? { ok: !!e.result.ok, text: String(e.result.text || '').slice(0, 200), got: list(e.result.got).filter((x) => Array.isArray(x) && (x[0] === 'buff' ? BUFFS[x[1]] : ['gold', 'gems', 'comets'].includes(x[0]))) } : null })),
       house: (() => {
         const o = gd.house || {}, n = newHouse(), mt = o.meeting;
         for (const k of ROOM_KEYS) if (o.rooms?.[k]) n.rooms[k] = int(o.rooms[k], 0);
@@ -276,6 +277,14 @@ export const MIGRATIONS = {
   // v7 added the squad, banners, pets, cards, trials, wars, crafting and the house. Every
   // feature fills in its own fresh start, so nothing older has to change.
   6: (raw) => raw,
+  // v8 went from eighteen kinds of money to five. Everything somebody had is worth the same as before; see OLD_MONEY.
+  7: (raw) => {
+    const n = (v) => Math.max(0, Number(v) || 0), w = raw.wish ||= {}, to = { comets: n(w.comets) * 3, gems: n(raw.gems), curios: 0 };
+    const had = { keys: raw.keys, chimes: raw.chimes, bridles: raw.mounts?.bridles, glimmer: w.glimmer, marks: raw.marks, scales: raw.scales, pearls: raw.fishing?.pearls, quartz: raw.mining?.quartz, clover: raw.farm?.clover };
+    for (const [k, [into, each]] of Object.entries(OLD_MONEY)) to[into] += n(had[k]) * each;
+    w.comets = Math.ceil(to.comets); raw.gems = Math.ceil(to.gems); raw.curios = Math.min(1e300, to.curios);
+    raw.oldMoney = Object.fromEntries(Object.entries({ ...had, comets: w.comets }).filter(([, v]) => n(v) > 0)); delete raw.shops; return raw;
+  },
 };
 
 export function migrate(raw, version) {

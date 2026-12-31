@@ -14,9 +14,8 @@ export const CURVE = {
   xpNeed:    { base: 30,  growth: 1.180 },
   gear:      { growth: 1.118 },          // item main stat per item level
   forge:     { growth: 1.035 },          // main stat per +N on a slot
-  forgeGold: { base: 40,  growth: 1.23 },
-  forgeDust: { base: 3,   growth: 1.17 },
-  dust:      { base: 1,   growth: 1.115 }, // salvage value per item level
+  forgeGold: { base: 40,  growth: 1.27 },
+  salvage:   { base: 1,   growth: 1.16 },  // gold for a salvaged item, by item level: a quarter of what an enemy there pays
   heroLevel: { growth: 1.022 },          // attack / life per hero level
 };
 

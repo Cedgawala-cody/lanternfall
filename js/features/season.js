@@ -26,7 +26,7 @@ export function nextFestival(now = Date.now()) { for (let i = 1; i < 366; i++) {
 export function daysLeft(now = Date.now()) { const id = festivalAt(now)?.id; for (let i = 1; i < 60; i++) if (festivalAt(now + i * 864e5)?.id !== id) return i; return 60; }
 /** Festival clothes: a fixed shape, in colours that belong to that year. */
 export const festLook = (f, i) => ({ s: hash(f.year, i, f.id.charCodeAt(1)), r: 6, f: 0, x: f.looks[i][1] });
-export const GOODS = [{ id: 'comet', price: 260, n: 1, name: 'Comet Ticket', icon: 'comets', max: 10 }, { id: 'egg', price: 420, name: 'Festival Egg', icon: 'egg', max: 3 }, { id: 'home', price: 320, name: 'Festival Furniture', icon: 'home', max: 5 }, { id: 'gems', price: 200, name: '100 gems', icon: 'gems', max: 10 }];
+export const GOODS = [{ id: 'comet', price: 260, n: 3, name: '3 Comet Tickets', icon: 'comets', max: 10 }, { id: 'egg', price: 420, name: 'Festival Egg', icon: 'egg', max: 3 }, { id: 'home', price: 320, name: 'Festival Furniture', icon: 'home', max: 5 }, { id: 'gems', price: 200, name: '100 gems', icon: 'gems', max: 10 }];
 export const LOOK_PRICE = [600, 900, 700];
 export const festKey = (f) => `${f.id}${f.year}`;
 export function sync(s, now = Date.now()) { const f = festivalAt(now), key = f ? festKey(f) : ''; if (key && s.fest.key !== key) s.fest = { key, tokens: 0, got: {} }; return f; }
@@ -39,14 +39,14 @@ export function buyFest(s, id, now = Date.now()) {
   }
   const g = GOODS.find((x) => x.id === id); if (!g || n >= g.max || s.fest.tokens < g.price) return null;
   s.fest.tokens -= g.price; s.fest.got[id] = n + 1;
-  if (id === 'comet') s.wish.comets++; if (id === 'gems') s.gems += 100; if (id === 'egg') addEgg(s, 6 + Math.log2(1 + s.bestFloor / 50)); if (id === 'home') newFurniture(s, 7 + Math.log2(1 + s.bestFloor / 50));
+  if (id === 'comet') s.wish.comets += 3; if (id === 'gems') s.gems += 100; if (id === 'egg') addEgg(s, 6 + Math.log2(1 + s.bestFloor / 50)); if (id === 'home') newFurniture(s, 7 + Math.log2(1 + s.bestFloor / 50));
   return { good: g };
 }
 
 /* ---------- Every day ---------- */
 export const DAILY = [
-  { text: '100 gems', icon: 'gems', give: (s, w) => { s.gems += 100 + w * 10; } }, { text: '2 Comet Tickets', icon: 'comets', give: (s) => { s.wish.comets += 2; } }, { text: '10 Pet Treats', icon: 'treat', give: (s, w) => { s.pets.treats += 10 + w; } },
-  { text: '200 gems', icon: 'gems', give: (s, w) => { s.gems += 200 + w * 20; } }, { text: 'A pet egg', icon: 'egg', give: (s, w) => { addEgg(s, 4 + w * 0.2); } }, { text: '3 Wrapped Gifts', icon: 'gift', give: (s) => { s.gifts += 3; } }, { text: '10 Comet Tickets', icon: 'comets', give: (s) => { s.wish.comets += 10; } },
+  { text: '100 gems', icon: 'gems', give: (s, w) => { s.gems += 100 + w * 10; } }, { text: '6 Comet Tickets', icon: 'comets', give: (s) => { s.wish.comets += 6; } }, { text: '10 Pet Treats', icon: 'treat', give: (s, w) => { s.pets.treats += 10 + w; } },
+  { text: '200 gems', icon: 'gems', give: (s, w) => { s.gems += 200 + w * 20; } }, { text: 'A pet egg', icon: 'egg', give: (s, w) => { addEgg(s, 4 + w * 0.2); } }, { text: '3 Wrapped Gifts', icon: 'gift', give: (s) => { s.gifts += 3; } }, { text: '30 Comet Tickets', icon: 'comets', give: (s) => { s.wish.comets += 30; } },
 ];
 export const dailyReady = (s, now = Date.now()) => s.daily.day !== dayOf(now);
 export function claimDaily(s, now = Date.now()) {

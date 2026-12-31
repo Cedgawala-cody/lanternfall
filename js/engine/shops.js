@@ -63,7 +63,6 @@ export function price(s, id, o) {
 /** What a non-gear offer hands over. */
 export function contents(s, id, o) {
   const good = SHOPS[id].goods[o.good], lv = s.shops[id].lv;
-  if (o.type === 'dust') return curve(CURVE.dust, lv - 1).mul(id === 'cart' ? 40 : 120).ceil();
   if (o.type === 'gold') return curve(CURVE.gold, lv - 1).mul(250).ceil();
   if (o.type === 'shards') return D(ASCEND.shards(Math.max(ASCEND.minFloor, s.bestFloor))).mul(0.25).ceil();
   return D(good.n);
@@ -74,7 +73,7 @@ export function buy(s, id, offerId) {
   const o = s.shops[id].stock.find((x) => x.id === offerId);
   if (!o || !canBuy(s, id, o)) return null;
   const p = price(s, id, o), amount = ['gear', 'buff', 'boost'].includes(o.type) ? null : contents(s, id, o);
-  const change = (k, d) => { s[k] = typeof s[k] === 'number' ? s[k] + d.toNumber() : s[k].add(d); };
+  const change = (k, d) => { if (k === 'comets') { s.wish.comets += d.toNumber(); return; } s[k] = typeof s[k] === 'number' ? s[k] + d.toNumber() : s[k].add(d); };
   change(p.currency, p.amount.neg());
   o.sold = true;
   if (o.type === 'gear') return { type: 'gear', item: { ...o.item, affixes: o.item.affixes.map((a) => ({ ...a })) } };

@@ -2,7 +2,7 @@
 import { h, icon } from '../dom.js';
 import { art } from '../../engine/art.js';
 import { D, fmt, duration } from '../../core/bignum.js';
-import { CURRENCIES } from '../../config/shops.js';
+import { nameOfCoin } from '../../config/shops.js';
 import { person } from '../../config/people.js';
 import { nameOf } from '../../config/guild.js';
 import { ROOMS, ROOM_KEYS, TOPICS, MATTERS, RAIDS } from '../../config/house.js';
@@ -12,7 +12,7 @@ import { dialog } from '../overlay.js';
 
 /** Raid results, shown when everyone is back. */
 export function raidReport(g, r) {
-  const coin = ([c, v]) => (c === 'xp' ? h('span', {}, `+${v} guild experience`) : h('span.coin', { title: CURRENCIES[c].name }, icon(c, 18), fmt(D(v))));
+  const coin = ([c, v]) => (c === 'xp' ? h('span', {}, `+${v} guild experience`) : h('span.coin', { title: nameOfCoin(c) }, icon(c, 18), fmt(D(v))));
   dialog(r.won ? (r.first ? `Tier ${r.tier} beaten for the first time` : `${RAIDS[r.kind].name} won`) : 'The raid fell short', [
     h('p', { style: { 'margin-bottom': '12px' } }, r.won ? `${r.boss} is down.${r.first ? ` Tier ${r.tier + 1} is open.` : ''}` : `${r.boss} held out. Bring more members, train them, or plan the raid in a meeting first.`),
     h('div.row.gap', {}, r.got.map(coin)), r.title && h('p', { style: { 'margin-top': '12px' } }, 'Title: ', h('b', { style: { color: r.title.color } }, r.title.text)), r.gear?.length && h('p', { style: { 'margin-top': '12px' } }, `Gear: ${r.gear.join(', ')}`)].filter(Boolean), [{ label: 'Good work, everyone', kind: 'go' }]);

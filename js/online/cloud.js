@@ -3,6 +3,8 @@
    Each online save has a number. A device may only write on top of the number it last saw, so two devices
    can never quietly overwrite each other. */
 import { createTill } from './till.js';
+import { createVigils } from './vigils.js';
+import { createAuctions } from './auctions.js';
 import { ONLINE, OWNERS } from '../config/online.js';
 import { unpack, toBase64, fromBase64, KEY, useSeal } from '../core/storage.js';
 import { shield } from './armour.js';
@@ -101,7 +103,7 @@ export function follow(g, link) {
   })().finally(() => { busy = null; });
   setInterval(() => link.push(), EVERY); setInterval(() => { if (!g.stopped) link.board.send(); }, 30e3);
   link.names = createNames(g, link);
-  link.api.live?.().then((live) => { if (!live) return; live = shield(live, ['now', 'time', 'key', 'add']); link.live = live; watchRanks(g, live); link.talk = createTalk(g, link, live); setupChat(g, link.talk); watchInvites(g); link.hub = createHub(g, link, live); link.till = createTill(g, link, live); if (!link.owner) live.on(`plus/${link.me.uid}`, (v) => { const was = link.plus; link.plus = g.sim.plus = !!v; if (v && !was) g.bus.emit('plus'); }); g.bus.emit('hub'); }).catch((e) => console.warn('No chat', e)); setTimeout(() => link.push(), 20e3);
+  link.api.live?.().then((live) => { if (!live) return; live = shield(live, ['now', 'time', 'key', 'add']); link.live = live; watchRanks(g, live); link.talk = createTalk(g, link, live); setupChat(g, link.talk); watchInvites(g); link.hub = createHub(g, link, live); link.auctions = createAuctions(g, link, live, link.hub); link.till = createTill(g, link, live); link.vigils = createVigils(g, link, live); if (!link.owner) live.on(`plus/${link.me.uid}`, (v) => { const was = link.plus; link.plus = g.sim.plus = !!v; if (v && !was) g.bus.emit('plus'); }); g.bus.emit('hub'); }).catch((e) => console.warn('No chat', e)); setTimeout(() => link.push(), 20e3);
   if (!cleanName(g.s.title.name) || g.s.title.name === 'Lamplighter') newPlayer(g); watchName(g);            // the account needs a name before anything else
   /* Ask once about the leaderboards, when nothing else is open and there is something to show. */
   const ask = setInterval(() => { if (g.s.settings.boardAsked || link.owner) return clearInterval(ask); if (g.dark || document.hidden || g.s.bestFloor < 5 || document.querySelector('dialog[open], .cinema, .gate, #admin')) return; clearInterval(ask); askName(g); }, 3000);

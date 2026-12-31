@@ -210,8 +210,8 @@ export class Sim {
     const crit = this.rng() * 100 < this.st.crit; this.damage((crit ? this.critHit : this.hit).mul(this.st.tap), crit, 'tap');
     return true;
   }
-  /** Cards past the limit are ground into forge dust. */
-  cardDust(n) { this.s.dust = this.s.dust.add(curve(CURVE.dust, Math.max(1, this.s.runBest) - 1).mul(4 * n).ceil()); }
+  /** Cards past the limit are sold for gold. */
+  cardGold(n) { this.s.gold = this.s.gold.add(curve(CURVE.salvage, Math.max(1, this.s.runBest) - 1).mul(4 * n).ceil()); }
 
   /* ---------- Guild and dungeon raids ---------- */
   startRaid(kind, tier, team) {
@@ -426,9 +426,9 @@ export class Sim {
       if (first) s.bestBoss = f;
       s.gems += gems;
       let extra = '';
-      if (this.rng() < (e.guardian ? DROPS.guardianToken : DROPS.bossToken)) { const k = this.rng() < 0.5 ? 'keys' : 'chimes'; s[k]++; extra = k === 'keys' ? ', 1 Vault Key' : ', 1 Bell Chime'; }
-      if (e.calamity) { const n = first ? DROPS.scalesFirst : DROPS.scalesRepeat; s.scales += n; extra += `, ${n} Calamity Scales`; }
-      if (e.calamity && mountReward(s, f > s.bestCalamity ? 'calamity' : 'calamityAgain', this.rng)) extra += ', 1 Golden Horseshoe';
+      if (this.rng() < (e.guardian ? DROPS.guardianToken : DROPS.bossToken)) { s.wish.comets++; extra = ', 1 Comet Ticket'; }
+      if (e.calamity) { const n = first ? DROPS.calamityFirst : DROPS.calamityRepeat; s.gems += n; extra += `, ${n} more for the Calamity`; }
+      if (e.calamity && mountReward(s, f > s.bestCalamity ? 'calamity' : 'calamityAgain', this.rng)) extra += ', 12 Comet Tickets';
       this.log(`${e.name} falls on floor ${f}. +${gems} gems${extra}`, '#8fd8ff');
       if (e.calamity && f > s.bestCalamity) {
         s.bestCalamity = f; s.trophies[e.calamity] = (s.trophies[e.calamity] || 0) + 1;
@@ -444,14 +444,14 @@ export class Sim {
   /** Small extras from every enemy: pet experience, cards, eggs and festival tokens. */
   keepsakes(e) {
     const s = this.s, more = (this.cheat.loot ? 40 : 1) * (this.event?.egg || 1), E = this.event;
-    if (E?.pearl && this.rng() < E.pearl) s.fishing.pearls += Math.max(1, Math.round(Fishing.water(s.fishing.open).worth));
-    if (E?.quartz && this.rng() < E.quartz) s.mining.quartz += Math.max(1, Math.round(Mining.layer(Mining.layerAt(s.mining.best)).worth));
+    if (E?.pearl && this.rng() < E.pearl) s.curios += Math.max(1, Math.round(Fishing.water(s.fishing.open).worth));
+    if (E?.quartz && this.rng() < E.quartz) s.curios += Math.max(1, Math.round(Mining.layer(Mining.layerAt(s.mining.best)).worth));
     if (E?.bits && this.rng() < E.bits) s.gems += 3;
-    if (E?.comet && this.rng() < E.comet) { s.wish.comets++; this.log('A Comet Ticket fell from the sky', '#e0a8ff'); }
+    if (E?.comet && this.rng() < E.comet) { s.wish.comets += 2; this.log('Two Comet Tickets fell from the sky', '#e0a8ff'); }
     for (const id of new Set([s.pets.pal, s.pets.ride])) { const p = id && findPet(s, id); if (p) p.xp += e.boss ? 6 : e.elite ? 3 : 1; }
     { const m = s.mounts.own[s.mounts.ride]; if (m) m.xp += e.boss ? 6 : e.elite ? 3 : 1; }
     if (this.rng() < (e.boss ? CARDS.boss : CARDS.drop) * Math.min(2.5, 1 + this.st.luck / 300) * more) {
-      const c = findCard(s, e, this.rng), gone = trimCards(s); if (gone) this.cardDust(gone);
+      const c = findCard(s, e, this.rng), gone = trimCards(s); if (gone) this.cardGold(gone);
       this.log(`${c.name} Card found`, '#ffe9a3'); this.bus.emit('card', c);
     }
     if ((e.boss || e.elite) && this.rng() < (e.boss ? PETS.bossEgg : PETS.eliteEgg) * more) {
@@ -571,7 +571,7 @@ export class Sim {
     return !it.lock && (it.rar < o.salvageBelow || gradeScore(it) < o.salvageGrade) && !(o.keepSets && it.set);
   }
   salvageItem(it) {
-    this.s.dust = this.s.dust.add(salvageValue(it, this.s.runBest).ceil());
+    this.s.gold = this.s.gold.add(salvageValue(it, this.s.runBest).ceil());
     this.s.stats.salvaged++;
   }
   trimInventory() {
@@ -632,12 +632,12 @@ export class Sim {
     this.dirty.inventory = true;
     return gone.length;
   }
-  canForge(slot) { const c = forgeCost(this.s, slot); return this.s.gold.gte(c.gold) && this.s.dust.gte(c.dust); }
+  canForge(slot) { const c = forgeCost(this.s, slot); return this.s.gold.gte(c.gold); }
   forge(slot, times = 1) {
     let n = 0;
     while (n < times && this.canForge(slot)) {
       const c = forgeCost(this.s, slot);
-      this.s.gold = this.s.gold.sub(c.gold); this.s.dust = this.s.dust.sub(c.dust);
+      this.s.gold = this.s.gold.sub(c.gold);
       this.s.forge[slot]++; this.s.stats.forges++; n++;
     }
     if (n) { this.recompute(); this.dirty.inventory = true; this.bus.emit('forge', slot); }
@@ -651,7 +651,7 @@ export class Sim {
       const slot = SLOT_KEYS.reduce((a, b) => (s.forge[b] < s.forge[a] ? b : a));
       if (!this.canForge(slot)) break;
       const c = forgeCost(s, slot);
-      s.gold = s.gold.sub(c.gold); s.dust = s.dust.sub(c.dust);
+      s.gold = s.gold.sub(c.gold);
       s.forge[slot]++; s.stats.forges++; n++;
     }
     if (n) { this.recompute(); this.dirty.inventory = true; this.bus.emit('forge'); }
@@ -693,7 +693,7 @@ export class Sim {
     if (this.event && seconds > 300) { const e = this.event; this.event = null; this.recompute(); try { return this.fastForward(seconds); } finally { this.event = e; this.recompute(); } }      // hours away do not count as event time
     if (this.trial) { this.trial = null; this.enemy = null; this.bus.emit('trialEnd', null); }
     if (this.duel || this.raid) { this.duel = this.raid = null; this.enemy = null; this.bus.emit('raidEnd', null); }   // slept through it: no result, no cooldown
-    if (this.s.fishing.on || this.s.mining.on || this.s.farm.on) { this.work(seconds); return { seconds: 0, floors: 0, floor: this.s.floor, levels: 0, gold: ZERO, kills: 0, bosses: 0, items: 0, legendaries: 0, gems: 0, dust: ZERO }; }
+    if (this.s.fishing.on || this.s.mining.on || this.s.farm.on) { this.work(seconds); return { seconds: 0, floors: 0, floor: this.s.floor, levels: 0, gold: ZERO, kills: 0, bosses: 0, items: 0, legendaries: 0, gems: 0 }; }
     if (this.s.place) {                            // offline in town: rest up, then walk back and fight
       seconds -= relax(this.s, seconds);
       if (!this.s.place) { this.recompute(); this.heroHp = this.st.hp; } else seconds = 0;
@@ -715,7 +715,6 @@ export class Sim {
     if (t < total) {                              // very long gap: extend at the average rate
       const left = total - t, k = left / t, now = this.snapshot();
       this.addGold(now.gold.sub(before.gold).mul(k));
-      s.dust = s.dust.add(Decimal.max(0, s.dust.sub(before.dust)).mul(k).floor());
       this.addXp(curve(CURVE.xp, s.floor - 1).mul(this.st.xp).mul(now.kills - before.kills).mul(k));
       s.stats.kills += Math.floor((now.kills - before.kills) * k);
       s.stats.playTime += left; s.cls.kills += Math.floor((now.kills - before.kills) * k);
@@ -732,14 +731,14 @@ export class Sim {
       seconds: total, floors: after.best - before.best, floor: s.floor, levels: s.level - before.level, fromLevel: first, level: s.level, best: after.best, haul: this.takeHaul(),
       gold: after.gold.sub(before.gold), kills: after.kills - before.kills, bosses: after.bosses - before.bosses,
       items: after.items - before.items, legendaries: after.legendaries - before.legendaries,
-      gems: s.gems - before.gems, dust: Decimal.max(0, s.dust.sub(before.dust)),
+      gems: s.gems - before.gems,
     };
   }
   /** The finest things found since the last time somebody asked. */
   takeHaul(n = 6) { const H = (this.haul || []).sort((a, b) => b.item.rar - a.item.rar || gradeScore(b.item) - gradeScore(a.item)).slice(0, n); this.haul = []; return H; }
   snapshot() {
     const s = this.s;
-    return { gold: s.stats.goldEarned, dust: s.dust, kills: s.stats.kills, bosses: s.stats.bosses, items: s.stats.items, legendaries: s.stats.legendaries, gems: s.gems, level: s.level, best: s.runBest };
+    return { gold: s.stats.goldEarned, kills: s.stats.kills, bosses: s.stats.bosses, items: s.stats.items, legendaries: s.stats.legendaries, gems: s.gems, level: s.level, best: s.runBest };
   }
 
   /** Resolve the current enemy in one go. Returns seconds spent. */

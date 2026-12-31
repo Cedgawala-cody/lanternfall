@@ -4,7 +4,7 @@
 import { FIRST, shopWeek, weekShelf, weekStart, weekStop, weeklyMount, weeklyOutfit, weeklyInk, weeklyTitle, weeklyClass } from './weekly.js';
 import { classFor } from './classes.js';
 const g = (n) => ['coin', 'gems', n], c = (n) => ['coin', 'comets', n];
-export const PASS = { gems: 2000, comets: 2 };
+export const PASS = { gems: 2000, comets: 6 };
 export const WARES = {
   m_lantern: { name: 'Lantern Dragon', part: 'mount', c: 1800, one: true, has: [['mount', 'lanterndragon', 1]] },
   m_sun:     { name: 'Sun Lion', part: 'mount', c: 1800, one: true, has: [['mount', 'sunlion', 1]] },
@@ -25,21 +25,18 @@ export const WARES = {
   t_storm:   { name: 'Stormborn Sovereign', part: 'flair', c: 500, one: true, has: [['honour', 'storm', 1]] },
   t_moon:    { name: 'Child of the Moon', part: 'flair', c: 500, one: true, has: [['honour', 'moon', 1]] },
   rename:    { name: 'New name', part: 'flair', c: 300, pic: 'crown', note: 'Change your name. Every name belongs to one player only.', has: [] },
-  starter:   { name: 'Starter Bundle', part: 'bundle', c: 500, one: true, pic: 'gift', note: 'The best start for a new player. Once per player.', has: [g(10000), c(25), ['coin', 'keys', 15], ['coin', 'chimes', 15]] },
+  starter:   { name: 'Starter Bundle', part: 'bundle', c: 500, one: true, pic: 'gift', note: 'The best start for a new player. Once per player.', has: [g(10000), c(110)] },
   pass:      { name: 'Lantern Pass', part: 'bundle', c: 1000, pic: 'lantern', note: 'A present on every day you play. Days you miss are not lost.', has: [['pass', '', 30]] },
   plus:      { name: 'Autopilot+', part: 'bundle', c: 1500, one: true, pic: 'auto', note: 'Autopilot that thinks: it plans fights, spending and the right moment to ascend. Yours for good.', has: [] },
   gems1:     { name: '4,000 Gems', part: 'supply', c: 200, has: [g(4000)] },
   gems2:     { name: '11,000 Gems', part: 'supply', c: 500, has: [g(11000)] },
   gems3:     { name: '24,000 Gems', part: 'supply', c: 1000, has: [g(24000)] },
   gems4:     { name: '65,000 Gems', part: 'supply', c: 2500, has: [g(65000)] },
-  star1:     { name: '20 Comet Tickets', part: 'supply', c: 500, has: [c(20)] },
-  star2:     { name: '45 Comet Tickets', part: 'supply', c: 1000, has: [c(45)] },
-  star3:     { name: '120 Comet Tickets', part: 'supply', c: 2500, has: [c(120)] },
-  vault:     { name: '60 Keys and 60 Chimes', part: 'supply', c: 500, has: [['coin', 'keys', 60], ['coin', 'chimes', 60]] },
-  shoes:     { name: '15 Golden Horseshoes', part: 'supply', c: 500, has: [['stock', 'bridles', 15]] },
-  shoes2:    { name: '35 Golden Horseshoes', part: 'supply', c: 1000, has: [['stock', 'bridles', 35]] },
+  star1:     { name: '150 Comet Tickets', part: 'supply', c: 500, has: [c(150)] },
+  star2:     { name: '330 Comet Tickets', part: 'supply', c: 1000, has: [c(330)] },
+  star3:     { name: '900 Comet Tickets', part: 'supply', c: 2500, has: [c(900)] },
 };
-export const PARTS = { special: 'New in the Store', mount: 'Mounts', class: 'Classes', outfit: 'Outfits', flair: 'Name colours and titles', bundle: 'Bundles', supply: 'Gems, tickets and keys' };
+export const PARTS = { special: 'New in the Store', mount: 'Mounts', class: 'Classes', outfit: 'Outfits', flair: 'Name colours and titles', bundle: 'Bundles', supply: 'Gems and tickets' };
 const KIND_PART = { mount: 'mount', class: 'class', outfit: 'outfit', names: 'flair', honour: 'flair' };
 const line = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e]/g, '').trim().slice(0, n) : '');
 /* The older exclusives take turns: three of them come back every week. */

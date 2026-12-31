@@ -4,7 +4,7 @@ import { h, icon, text, show } from './dom.js';
 
 const PAY = 100;
 const STEPS = [
-  ['comets', 'Summon ten heroes', (s) => s.wish.pulls >= 10, (g) => g.renderer.open('summon'), 'You start with ten Comet Tickets'],
+  ['comets', 'Summon ten heroes', (s) => s.wish.pulls >= 10, (g) => g.renderer.open('summon'), 'You start with 30 Comet Tickets'],
   ['shirt', 'Fill your squad', (s) => s.heroes.line.length >= Math.min(5, Object.keys(s.heroes.own).length) && s.heroes.line.length > 2, (g) => g.renderer.open('squad'), 'Press Best five'],
   ['flag', 'Reach floor 10', (s) => s.bestFloor >= 10, (g) => g.renderer.open('arena'), 'It climbs by itself. Tap the enemy to help'],
   ['scroll', 'Look at your quests', null, (g) => g.renderer.open('quests'), 'Finished ones pay gems'],

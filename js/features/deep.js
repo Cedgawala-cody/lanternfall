@@ -15,7 +15,7 @@ import { called, answer, cond, itemIn, order, phrase, tidy, inWords } from './pi
 
 /* The words the model uses for orders, and the pilot's own. */
 const ACTS = { climb: 'push', farm: 'farm', stay: 'hold', go_to_floor: 'goto', play_normally: 'resume', ascend: 'ascend', never_ascend: 'noascend', may_ascend: 'yesascend', transcend: 'transcend', save: 'save', may_spend: 'spendfree', summon_heroes: 'summon', stop_summoning: 'nosummon', pull_relics: 'relics', call_mounts: 'mounts', fish: 'fish', mine: 'mine', garden: 'garden', tavern: 'town', rest: 'rest', back_to_stairs: 'stairs', world_boss: 'worldboss', weekly_dungeon: 'dungeon', dailies: 'dailies', make: 'grind', enhance: 'enhance', tower_and_arena: 'trials', raid: 'raids', forge: 'forge', best_setup: 'gear', best_weapon: 'wield', level_squad: 'squad', better_class: 'class', job_on: 'jobon', job_off: 'joboff', brave: 'brave', careful: 'careful', balanced: 'balanced', cancel_all: 'cancel' };
-const THINGS = ['gold', 'gems', 'dust', 'xp', 'comets', 'keys', 'chimes', 'bridles', 'shards', 'embers', 'marks', 'scales', 'pearls', 'quartz', 'clover', 'treats'];
+const THINGS = ['gold', 'gems', 'xp', 'comets', 'shards', 'embers', 'curios', 'treats'];
 const WHENS = ['floor', 'level', 'have', 'stuck', 'time_of_day', 'every_minutes', 'in_minutes'], LOOK = ['none', 'status', 'helps', 'road', 'plan', 'weapon', 'best', 'boss', 'stuck', 'have', 'rate', 'eta', 'did', 'rules', 'worth', 'strong'];
 const when = { type: 'object', properties: { if: { type: 'string', enum: WHENS }, number: { type: 'number' }, thing: { type: 'string' }, daily: { type: 'boolean' } }, required: ['if'], additionalProperties: false };
 const step = { type: 'object', properties: { act: { type: 'string', enum: Object.keys(ACTS) }, floor: { type: 'integer' }, amount: { type: 'number' }, minutes: { type: 'number' }, thing: { type: 'string' }, until: when }, required: ['act'], additionalProperties: false };
@@ -42,8 +42,8 @@ Player: pag di na tayo makausad mag farm ka muna ng gold mga 20 mins tapos subuk
 {"say":"Sige! Kapag na-stuck tayo, magfa-farm ako ng gold ng 20 minutes, tapos aakyat ulit.","look":"none","do":[],"rules":[{"when":{"if":"stuck"},"do":[{"act":"farm","thing":"gold","minutes":20},{"act":"climb"}]}]}
 Player: honestly I have no idea what I should spend my time on, everything feels weak
 {"say":"Let me show you what I worked out. The top line helps us most right now.","look":"helps","do":[],"rules":[]}
-Player: get 300 pearls but stop at 9 at night no matter what, and once we have 40 keys open the vault
-{"say":"I fish until we have 300 Pearls, and I am back on the stairs at 9 pm at the latest.","look":"none","do":[{"act":"fish","until":{"if":"have","thing":"pearls","number":300}}],"rules":[{"when":{"if":"time_of_day","number":1260},"do":[{"act":"back_to_stairs"}]},{"when":{"if":"have","thing":"keys","number":40},"do":[{"act":"pull_relics"}]}]}`;
+Player: get 300 curios but stop at 9 at night no matter what, and once we have 40 tickets open the vault
+{"say":"I fish until we have 300 Curios, and I am back on the stairs at 9 pm at the latest.","look":"none","do":[{"act":"fish","until":{"if":"have","thing":"curios","number":300}}],"rules":[{"when":{"if":"time_of_day","number":1260},"do":[{"act":"back_to_stairs"}]},{"when":{"if":"have","thing":"comets","number":40},"do":[{"act":"pull_relics"}]}]}`;
 
 const short = (t, n) => (t.length > n ? `${t.slice(0, n).replace(/\s+\S*$/, '')}\u2026` : t), flat = (o) => (typeof o === 'string' ? o : o?.t || '').replace(/\s*\n\s*/g, ' ');
 /** How things stand, and what the wiki knows about what was asked. */
@@ -63,7 +63,7 @@ export function messages(sim, text) {
 
 /* ---------- Reading the reply ---------- */
 const parse = (t) => { if (t && typeof t === 'object') return t; const x = String(t).replace(/<think>[\s\S]*?<\/think>/g, ''), a = x.indexOf('{'), b = x.lastIndexOf('}'); if (a < 0 || b <= a) return null; try { return JSON.parse(x.slice(a, b + 1)); } catch { return null; } };
-const thingOf = (t) => { const k = tidy(t || ''); return THINGS.find((x) => x === k) || THINGS.find((x) => k.includes(x.replace(/s$/, ''))) || ({ clovers: 'clover', 'vault keys': 'keys', tickets: 'comets', 'comet tickets': 'comets', horseshoes: 'bridles', experience: 'xp', diamonds: 'gems' })[k]; };
+const thingOf = (t) => { const k = tidy(t || ''); return THINGS.find((x) => x === k) || THINGS.find((x) => k.includes(x.replace(/s$/, ''))) || ({ clovers: 'curios', pearls: 'curios', quartz: 'curios', keys: 'comets', chimes: 'comets', 'vault keys': 'comets', tickets: 'comets', 'comet tickets': 'comets', horseshoes: 'comets', dust: 'gold', experience: 'xp', diamonds: 'gems' })[k]; };
 const pos = (n) => (Number.isFinite(Number(n)) && Number(n) > 0 ? Number(n) : 0);
 function when_(w) {
   if (!w || typeof w !== 'object') return null; const n = pos(w.number);

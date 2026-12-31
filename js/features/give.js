@@ -1,7 +1,7 @@
 /* give.js - presents by name: turns "mythic weapon" into something that can be handed over, and hands it over.
    Knows nothing about players or the internet. A present is plain data: { kind, id, n, text? }. */
 import { D, fmt } from '../core/bignum.js';
-import { CURRENCIES } from '../config/shops.js';
+import { CURRENCIES, POINTS, OLD_MONEY } from '../config/shops.js';
 import { SLOTS, SLOT_KEYS, GACHA_TIERS, RELICS, COMPANIONS, RARITIES, LOOT } from '../config/balance.js';
 import { BUFFS, BUFF_KEYS } from '../config/buffs.js';
 import { makeId, info } from '../config/collect.js';
@@ -29,8 +29,8 @@ function add(kind, id, name, max, ...more) {
   const x = { kind, id: String(id), name, max }; GOODS.push(x); byKey.set(`${kind}|${id}`, x);
   for (const w of [name, ...more].map(plain)) for (const v of [w, w.replace(/s$/, '')]) if (v && !byName.has(v)) byName.set(v, x);
 }
-for (const [k, c] of Object.entries(CURRENCIES)) add('coin', k, c.name, ['gold', 'dust', 'shards'].includes(k) ? HUGE : k === 'embers' ? 1e5 : SAFE, k, ...({ gems: ['diamonds'], comets: ['tickets'] }[k] || []));
-for (const [k, n, ...more] of [['bridles', 'Golden Horseshoes', 'horseshoes'], ['treats', 'Pet treats', 'treats'], ['glimmer', 'Glimmer'], ['gifts', 'Friendship gifts', 'gifts'], ['pearls', 'Pearls'], ['quartz', 'Quartz'], ['clover', 'Clovers'], ...JOB_KEYS.map((k) => [k, k[0].toUpperCase() + k.slice(1)])]) add('stock', k, n, 1e12, ...more);
+for (const [k, c] of Object.entries({ ...CURRENCIES, ...POINTS })) add('coin', k, c.name, ['gold', 'shards'].includes(k) ? HUGE : k === 'embers' ? 1e5 : SAFE, k, ...({ gems: ['diamonds'], comets: ['tickets', 'ticket'] }[k] || []));
+for (const [k, n, ...more] of [['treats', 'Pet treats', 'treats'], ['gifts', 'Friendship gifts', 'gifts'], ...JOB_KEYS.map((k) => [k, k[0].toUpperCase() + k.slice(1)])]) add('stock', k, n, 1e12, ...more);
 add('levels', '', 'Levels', 1e6); add('seats', '', 'Party places', 100, 'seats');
 RARITIES.map((r, i) => [r, i]).sort((a, b) => (b[1] === 5) - (a[1] === 5) || b[1] - a[1]).forEach(([r, i]) => {
   const first = i === 5;                                                                       // no rarity named: Mythic
@@ -71,6 +71,7 @@ export function parse(text) {
 }
 /** A present is only data from outside: null unless it is something real, and never more than allowed. */
 export function check(p) {
+  if ((p?.kind === 'coin' || p?.kind === 'stock') && Object.hasOwn(OLD_MONEY, p.id)) { const [id, each] = OLD_MONEY[p.id]; p = { ...p, kind: 'coin', id, n: Math.max(1, Math.round(Number(p.n) * each)) }; } else if (p?.kind === 'coin' && p.id === 'dust') p = { ...p, id: 'gold' };
   const good = byKey.get(`${p?.kind}|${p?.id}`) || weekly(p?.kind, p?.id), n = Math.floor(Number(p?.n)); if (!good || !Number.isFinite(n) || n < 1) return null;
   if (good.kind === 'title') { const text = String(p.text || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f]/g, '').trim().slice(0, 32); const fx = typeof p.b === 'string' ? cleanFx(Object.fromEntries(p.b.slice(0, 400).split(',').map((x) => x.split(':')))) : null; return text ? { good, n: 1, text, ...(fx ? { fx } : {}) } : null; }
   return { good, n: Math.min(good.max, n) };
@@ -90,7 +91,7 @@ export function hand(sim, present, rng = Math.random) {
   const item = (slot, rar) => { const it = makeItem(s.nextId++, { floor: Math.max(1, s.bestFloor), rar, slot, rng }); if (s.settings.autoEquip && sim.isUpgrade(it)) sim.equip(it); else { while (s.inventory.length >= LOOT.inventoryCap && s.inventory.some((x) => !x.lock)) { it.lock = true; s.inventory.push(it); sim.trimInventory(); it.lock = false; return; } s.inventory.push(it); } };
   let name = '';
   if (kind === 'coin') { if (id === 'comets') s.wish.comets = Math.min(SAFE, s.wish.comets + n); else if (typeof s[id] === 'number') { s[id] = Math.min(SAFE, s[id] + n); if (id === 'embers') s.emberTotal += n; } else s[id] = s[id].add(n); }
-  else if (kind === 'stock') { const at = id === 'bridles' ? s.mounts : id === 'treats' ? s.pets : id === 'glimmer' ? s.wish : id === 'gifts' ? s : id === 'pearls' ? s.fishing : id === 'quartz' ? s.mining : id === 'clover' ? s.farm : s.craft.mat; at[id] = Math.min(SAFE, at[id] + n); }
+  else if (kind === 'stock') { const at = id === 'treats' ? s.pets : id === 'gifts' ? s : s.craft.mat; at[id] = Math.min(SAFE, at[id] + n); }
   else if (kind === 'pass') s.pass.left = Math.min(3650, s.pass.left + n);
   else if (kind === 'levels') s.level += n;
   else if (kind === 'seats') s.seats = Math.min(1000, s.seats + n);

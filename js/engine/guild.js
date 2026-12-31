@@ -83,12 +83,10 @@ function finish(s, e, rng) {
   if (!crew.length) { e.result = { ok: false, text: 'Nobody was left to hold it.', got: [] }; return; }
   // Longer events pay a little less per minute than several short ones, but need no attention.
   const size = (e.minutes ** 0.9) * crew.reduce((n, m) => n + might(m), 0) ** 0.7 * (ok ? 1 : 0.3), got = [];
-  const give = (cur, v) => { if (typeof s[cur] === 'number') { v = Math.max(1, Math.round(v)); s[cur] += v; got.push([cur, v]); } else { v = D(v).ceil(); s[cur] = s[cur].add(v); got.push([cur, v.toString()]); } };
+  const give = (cur, v) => { if (cur === 'comets' || typeof s[cur] === 'number') { v = Math.max(1, Math.round(v)); if (cur === 'comets') s.wish.comets += v; else s[cur] += v; got.push([cur, v]); } else { v = D(v).ceil(); s[cur] = s[cur].add(v); got.push([cur, v.toString()]); } };
   if (pays.gold) give('gold', kills(s, pays.gold * size));
-  if (pays.dust) give('dust', curve(CURVE.dust, s.runBest - 1).mul(pays.dust * size * 0.4));
-  if (pays.marks) give('marks', pays.marks * size * 0.08);
   if (pays.gems) give('gems', pays.gems * size * 0.25);
-  if (pays.token && ok) give(rng() < 0.5 ? 'keys' : 'chimes', 1 + size * 0.03);
+  if (pays.token && ok) give('comets', 1 + size * 0.03);
   if (pays.train) for (const m of crew) m.train += ok ? Math.max(1, Math.round(e.minutes / 30)) : 1;
   if (pays.bond) for (const m of crew) m.bond += e.minutes * 30;
   if (pays.buff && ok) { const b = randomBuff(rng, 1); addBuff(s, b.k, b.p, Math.min(120, 10 + e.minutes / 4)); got.push(['buff', b.k]); }

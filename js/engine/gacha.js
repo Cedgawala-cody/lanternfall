@@ -32,15 +32,14 @@ export function odds(pity) {
 
 const KEEP = 1200;
 export const cost = (n) => (n === 10 ? GACHA.cost10 : GACHA.cost1 * n);
-export const TOKEN = { relics: 'keys', companions: 'chimes' };
-/** How the next summon is paid for: tokens first when there are enough, otherwise gems. */
-export const payment = (s, banner, n) => (s[TOKEN[banner]] >= n ? { currency: TOKEN[banner], amount: n } : { currency: 'gems', amount: cost(n) });
-export const canPull = (s, banner, n) => { const p = payment(s, banner, n); return s[p.currency] >= p.amount; };
+/** How the next summon is paid for: Comet Tickets first when there are enough, otherwise gems. */
+export const payment = (s, banner, n) => (s.wish.comets >= n ? { currency: 'comets', amount: n } : { currency: 'gems', amount: cost(n) });
+export const canPull = (s, banner, n) => { const p = payment(s, banner, n); return p.currency === 'comets' || s.gems >= p.amount; };
 
 export function pull(s, banner, n, rng = Math.random) {
   if (!canPull(s, banner, n)) return null;
   const pay = payment(s, banner, n);
-  s[pay.currency] -= pay.amount;
+  if (pay.currency === 'comets') s.wish.comets -= pay.amount; else s.gems -= pay.amount;
   const pity = s.pity[banner], results = [];
   for (let i = 0; i < n; i++) {
     const o = odds(pity);

@@ -17,8 +17,8 @@ import { cleanText } from './talk.js';
 import { SCORE, SEAT, TOP_PRICE, most } from '../config/fair.js';
 
 const num = (v, max = 1e15) => (Number.isFinite(v) ? Math.max(0, Math.min(max, v)) : 0), parse = parseSafe;
-export const MATS = { ...Object.fromEntries(Object.entries(JOBS).map(([k, v]) => [k, v.mat])), pantry: 'Fresh crops' }, MARKET = { mine: 8, fee: 0.05 }, CLAN = { max: 30, price: 500, chat: 50 };
-const matOf = (s, k) => (k === 'pantry' ? s.farm.pantry : s.craft.mat[k] || 0), addMat = (s, k, n) => { if (k === 'pantry') s.farm.pantry += n; else s.craft.mat[k] += n; };
+export const MATS = { ...Object.fromEntries(Object.entries(JOBS).map(([k, v]) => [k, v.mat])), pantry: 'Fresh crops', comets: 'Comet Tickets' }, MARKET = { mine: 8, fee: 0.05 }, CLAN = { max: 30, price: 500, chat: 50 };
+const matOf = (s, k) => (k === 'comets' ? s.wish.comets : k === 'pantry' ? s.farm.pantry : s.craft.mat[k] || 0), addMat = (s, k, n) => { if (k === 'comets') s.wish.comets += n; else if (k === 'pantry') s.farm.pantry += n; else s.craft.mat[k] += n; };
 export function createHub(g, link, live) {
   const uid = link.me.uid, s_ = () => g.s, now = () => live.time(), me = () => link.talk.named() || 'Traveller', up = () => link.talk.online, seen = {}, sent = {}; let stopClan = null, clanId = null, homeSent = '', homeAt = 0, listAt = 0, markAt = 0;
   const need = () => { if (link.banned) throw new Error('Online play is closed for this account.'); if (!up()) throw new Error('No connection right now. Try again in a moment.'); if (!link.talk.named()) throw new Error('Choose a name first, under Battle, Rankings.'); };
@@ -37,9 +37,14 @@ export function createHub(g, link, live) {
     async market() { return (await live.list('market', 'at', 150)).map(hub.read).filter((x) => x && !x.sold); },
     async mine() { return (await live.list('market', 'u', 40, uid)).map(hub.read).filter(Boolean); },
     canUse: (o) => !o.item || o.item.ilvl <= s_().bestFloor * 1.5 + 15,
+    /** Take a thing out of the bag to sell it. back() puts it in again. */
+    takeOut(what) {
+      const s = s_(); let k, i, back; if (what.item) { const it = s.inventory.find((x) => x.id === what.item); if (!it) throw new Error('That item is not in your bag any more.'); s.inventory = s.inventory.filter((x) => x !== it); g.sim.dirty.inventory = true; k = 'gear'; i = JSON.stringify({ ...it, lock: false }); back = () => s.inventory.push(it); } else { const n = Math.floor(num(what.n, 1e6)); if (n < 1 || matOf(s, what.mat) < n) throw new Error(`You do not have that many ${MATS[what.mat]}.`); addMat(s, what.mat, -n); k = 'mat'; i = JSON.stringify({ m: what.mat, n }); back = () => addMat(s, what.mat, n); }
+      return { k, i, back };
+    },
     async sell(what, price) {
       need(); const s = s_(); price = Math.floor(num(price, TOP_PRICE)); if (price < 1) throw new Error('Set a price in gems.'); if ((await hub.mine()).filter((x) => !x.sold).length >= MARKET.mine) throw new Error(`You can have ${MARKET.mine} offers at a time.`);
-      let k, i, back; if (what.item) { const it = s.inventory.find((x) => x.id === what.item); if (!it) throw new Error('That item is not in your bag any more.'); s.inventory = s.inventory.filter((x) => x !== it); g.sim.dirty.inventory = true; k = 'gear'; i = JSON.stringify({ ...it, lock: false }); back = () => s.inventory.push(it); } else { const n = Math.floor(num(what.n, 1e6)); if (n < 1 || matOf(s, what.mat) < n) throw new Error(`You do not have that many ${MATS[what.mat]}.`); addMat(s, what.mat, -n); k = 'mat'; i = JSON.stringify({ m: what.mat, n }); back = () => addMat(s, what.mat, n); }
+      const { k, i, back } = hub.takeOut(what);
       try { await live.patch({ [`market/${live.key('market')}`]: { u: uid, n: me(), k, i, g: price, at: live.now() } }); } catch (e) { back(); throw new Error('The offer was not accepted. You keep it.', { cause: e }); } g.changed(true); g.bus.emit('gear');
     },
     deliver(o) { const s = s_(); if (s.league.trades.includes(o.key)) return false; s.league.trades.unshift(o.key); s.league.trades.length = Math.min(200, s.league.trades.length); if (o.mat) addMat(s, o.mat, o.n); else { const it = { ...o.item, id: s.nextId++, lock: true }; while (s.inventory.length >= LOOT.inventoryCap && s.inventory.some((x) => !x.lock)) { s.inventory.push(it); g.sim.trimInventory(); s.inventory = s.inventory.filter((x) => x !== it); } s.inventory.push(it); } g.sim.dirty.inventory = true; g.changed(true); g.bus.emit('gear'); return true; },

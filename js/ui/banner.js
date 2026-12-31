@@ -9,12 +9,12 @@ import { questsReady } from '../engine/quests.js';
 const n = (v) => fmt(D(v));
 /* page: [scenery, one line, facts] */
 const PAGES = {
-  quests: ['tavern', 'Work for hire. Every finished contract pays.', (g) => [['scroll', `${n(questsReady(g.s))} ready`], ['marks', n(g.s.marks)]]],
+  quests: ['tavern', 'Work for hire. Every finished contract pays.', (g) => [['scroll', `${n(questsReady(g.s))} ready`]]],
   trials: ['shrine', 'Climb the tower, face the daily boss, duel in the arena.', (g) => [['tower', `Floor ${n((g.s.tower || g.s.trials.tower).best)}`]]],
   ascension: ['shrine', 'Begin again, and be stronger for good.', (g) => [['shards', n(g.s.shards)], ['star', `${n(g.s.stats.ascensions)}\u00d7`]]],
   ranks: ['square', 'Who has climbed the deepest?', (g) => [['flag', `Floor ${n(g.s.bestFloor)}`]]],
   squad: ['spring', 'Five heroes fight beside you.', (g) => [['shirt', `${n(Object.keys(g.s.heroes.own).length)} heroes`], ['gold', n(g.s.gold)]]],
-  loadout: ['market', 'What you wear is what everybody sees.', (g) => [['bag', `${n(g.s.inventory.length)} in the bag`], ['dust', n(g.s.dust)]]],
+  loadout: ['market', 'What you wear is what everybody sees.', (g) => [['bag', `${n(g.s.inventory.length)} in the bag`], ['gold', n(g.s.gold)]]],
   class: ['shrine', 'Your class decides how you fight.', (g) => [['hat', `${n(g.s.roster.length + 1)} owned`], ['gems', n(g.s.gems)]]],
   skills: ['farm', 'Grow your own way of fighting.', (g) => [['tree', `${n(pointsLeft(g.s))} ${pointsLeft(g.s) === 1 ? "point" : "points"}`], ['card', `${n(g.s.cards.own.length)} cards`]]],
   pets: ['farm', 'They hatch, grow, and carry you.', (g) => [['paw', `${n(g.s.pets.own.length)} pets`], ['treat', n(g.s.pets.treats)]]],

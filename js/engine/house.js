@@ -76,7 +76,7 @@ export function holdMeeting(s, topic, choice = 0, now = Date.now(), rng = Math.r
     if (fx.kills < 0 && s.gold.lt(kills(s, -fx.kills))) return null;
     if (fx.bond) bond(fx.bond); if (fx.train) train(fx.train); if (fx.xp) xp(fx.xp);
     if (fx.kills > 0) { s.gold = s.gold.add(kills(s, fx.kills)); gained.push('gold'); } else if (fx.kills) s.gold = s.gold.sub(kills(s, -fx.kills));
-    if (fx.marks) { s.marks += fx.marks; gained.push(`${fx.marks} Guild Marks`); }
+    if (fx.gems) { s.gems += fx.gems; gained.push(`${fx.gems} gems`); }
     if (fx.plan) { hs.plan = true; gained.push('a plan for the next raid'); }
     if (fx.buff) { const b = randomBuff(rng, 1); addBuff(s, b.k, b.p, 30); gained.push('a buff'); }
     result = text;
@@ -130,9 +130,8 @@ export function raidPay(s, st, raid, won, now = Date.now(), rng = Math.random) {
   for (const m of crew) { m.bond += won ? 600 : 200; m.train += whole((won ? 1 : 0.4) * roomBoost(s, 'yard'), rng); }
   if (won) {
     const gold = curve(CURVE.gold, f - 1).mul(st.gold).mul(RAID.gold[kind]).ceil(); s.gold = s.gold.add(gold); s.stats.goldEarned = s.stats.goldEarned.add(gold); got.push(['gold', gold.toString()]);
-    if (kind === 'dungeon') { const dust = curve(CURVE.dust, f - 1).mul(90).ceil(); s.dust = s.dust.add(dust); got.push(['dust', dust.toString()]); }
-    const gems = 15 + (first ? RAID.firstGems + tier * 4 : 0), marks = 4 + Math.floor(tier / 2); s.gems += gems; s.marks += marks; got.push(['gems', gems], ['marks', marks]);
-    if (kind === 'guild') { s.keys += 1; s.chimes += 1; got.push(['keys', 1], ['chimes', 1]); }
+    const gems = 35 + Math.floor(tier / 2) * 5 + (first ? RAID.firstGems + tier * 4 : 0); s.gems += gems; got.push(['gems', gems]);
+    if (kind === 'guild') { s.wish.comets += 2; got.push(['comets', 2]); }
     if (first) hs.best[kind] = tier;
   }
   const star = crew.length ? pick(crew, rng) : null;

@@ -66,8 +66,8 @@ featured one half of the time, and if it is not the next one is certain (`featur
 
 **Companions and relics** are endless too: 60% of summons bring one that never existed before. See `js/config/collect.js`.
 
-**Shops:** the Cart (gold) restocks every 10 minutes, the Quartermaster (Guild Marks) every 30, the Bazaar (Calamity
-Scales) every 2 hours. Gear is made for your current level. Tune it all in `js/config/shops.js`.
+**Shops:** the Cart (gold) restocks every 10 minutes, the Quartermaster (gems) every 30, the Bazaar
+(gems) every 2 hours. Gear is made for your current level. Tune it all in `js/config/shops.js`.
 
 **Extra art:** while you play, the game downloads small public-domain (CC0) monster pictures from the
 Dungeon Crawl Stone Soup tile set on GitHub, restyles them to match and keeps them for offline play. Turn it off under

@@ -43,15 +43,15 @@ export function setupModes(g) {
   function back() { const r = g.sim.worked; if (!r || !view || g.dark || document.hidden) return; g.sim.worked = null; if (r.seconds >= 60) view.welcome(r); }
   let beat = 0, gone = { seconds: 0, n: 0, pearls: 0, fresh: 0, best: null, gold: D(0) };                  // the garden grows whatever you do
   function garden() {
-    if (g.stopped || g.s.paused || Date.now() - beat < 1000) return; beat = Date.now(); const now = clockOf(g), c0 = g.s.farm.clover, r = Farm.tick(g.sim, now, eventAt(now, g.eventByHand)?.id); if (!r.got.length && !r.changed.length) return; g.changed();
-    if (r.gap) { gone.n += r.got.length; gone.pearls += g.s.farm.clover - c0; for (const x of r.got) { if (x.fresh) gone.fresh++; if (!gone.best || x.pearls > gone.best.pearls) gone.best = x; } r.got = []; }
+    if (g.stopped || g.s.paused || Date.now() - beat < 1000) return; beat = Date.now(); const now = clockOf(g), c0 = g.s.curios, r = Farm.tick(g.sim, now, eventAt(now, g.eventByHand)?.id); if (!r.got.length && !r.changed.length) return; g.changed();
+    if (r.gap) { gone.n += r.got.length; gone.pearls += g.s.curios - c0; for (const x of r.got) { if (x.fresh) gone.fresh++; if (!gone.best || x.pearls > gone.best.pearls) gone.best = x; } r.got = []; }
     g.bus.emit('farm', r);
   }
-  setInterval(() => { garden(); sync(); if (view && gone.n) { if (gone.n > 5) g.toast(`Picked while you were away: ${gone.n} crops, +${big(gone.pearls)} Clovers`, { kind: 'progress', color: 'var(--gold)', ms: 7000 }); gone = { n: 0, pearls: 0, fresh: 0, best: null }; } back(); if (view && !view.chat.firstChild && chat()) view.chat.append(chat()); }, 400); sync(); back();
+  setInterval(() => { garden(); sync(); if (view && gone.n) { if (gone.n > 5) g.toast(`Picked while you were away: ${gone.n} crops, +${big(gone.pearls)} Curios`, { kind: 'progress', color: 'var(--gold)', ms: 7000 }); gone = { n: 0, pearls: 0, fresh: 0, best: null }; } back(); if (view && !view.chat.firstChild && chat()) view.chat.append(chat()); }, 400); sync(); back();
 }
 
 function createMode(g, spec) {
-  const M = spec.rules, st = () => g.s[spec.key], coinOf = () => st()[spec.coin];
+  const M = spec.rules, st = () => g.s[spec.key], coinOf = () => g.s.curios;
   const cv = h('canvas.fmcv', { 'aria-label': spec.canvas, role: 'img' }), c = cv.getContext('2d'), still = document.createElement('canvas');
   const place = h('b'), under = h('span.small'), xp = bar('#8f9cff', true), purse = h('b'), gems = h('b'), chatSpot = h('span.fmchat'), card = h('div.fmcard', { hidden: true, 'aria-live': 'polite' }), hint = h('p.fmhint'), recent = h('ol.fmrecent', { 'aria-label': 'Latest finds' }), tags = h('div.fmtags'), pop = h('div.fmpop');
   const sheet = h('section.fmsheet', { hidden: true }), nav = h('nav.fmnav', { 'aria-label': spec.name });

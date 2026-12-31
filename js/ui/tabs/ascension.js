@@ -6,7 +6,7 @@ import { shardGain, canAscend, ascend, nodeCost, nodeOpen, nodeMaxed, canBuyNode
 import { rank } from '../../engine/stats.js';
 import { dialog } from '../overlay.js';
 
-const STAR_PIC = { wick: 'sword', glass: 'heart', oil: 'gold', stride: 'flag', anvil: 'hammer', primer: 'scroll', leash: 'paw', keyring: 'keys', moth: 'moon', clover: 'clover', flicker: 'bolt', bellows: 'dust', flare: 'embers', tally: 'shards' };
+const STAR_PIC = { wick: 'sword', glass: 'heart', oil: 'gold', stride: 'flag', anvil: 'hammer', primer: 'scroll', leash: 'paw', keyring: 'keys', moth: 'moon', clover: 'clover', flicker: 'bolt', bellows: 'gold', flare: 'embers', tally: 'shards' };
 
 export default {
   id: 'ascension', label: 'Ascension', icon: 'star',
@@ -36,7 +36,7 @@ export default {
 
     function askAscend() {
       dialog('Ascend?', [h('p', {}, `You will gain ${fmt(shardGain(g.s))} Soul Shards and a permanent +${ASCEND.perAscension * 100}% attack, life and defense.`),
-        h('p', { style: { 'margin-top': '10px' } }, 'This run ends: floor, level, gold, dust, armour and its forge levels start over, including locked pieces. Your weapons stay, with their forge level, and so do those in the bag. Relics, companions, gems and milestones stay.')],
+        h('p', { style: { 'margin-top': '10px' } }, 'This run ends: floor, level, gold, armour and its forge levels start over, including locked pieces. Your weapons stay, with their forge level, and so do those in the bag. Relics, companions, gems and milestones stay.')],
       [{ label: 'Keep going' }, { label: 'Ascend', kind: 'go', run: () => { const n = ascend(g.s); g.sim.restart(); g.chimes.play('prestige'); g.toast(`Ascended with ${fmt(n)} Soul Shards. Spend them in the constellation.`); g.gear(true); } }]);
     }
     function askTranscend() {
