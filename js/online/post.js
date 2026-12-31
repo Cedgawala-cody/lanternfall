@@ -8,23 +8,23 @@ import { cleanName } from './board.js';
 const PEOPLE = 200;
 export function createPost(g, link) {
   const { api, me } = link; let busy = false, again = null, folk = null, folkAt = 0;
-  const show = (got) => {
-    const words = got.length > 1 ? `${got.length} presents arrived` : `A present arrived: ${got[0]}`;
+  const show = (got, bought) => {
+    const words = bought ? `Yours now: ${got.join(', ')}` : got.length > 1 ? `${got.length} presents arrived` : `A present arrived: ${got[0]}`;
     if (g.dark || document.hidden || document.querySelector('dialog[open], .cinema, #admin')) { g.toast(words, { color: 'var(--gold)', ms: 12000 }); return; }
-    dialog(got.length > 1 ? 'Presents for you' : 'A present for you', h('div.presents', {}, got.map((t) => h('p', {}, t))), [{ label: 'Thank you', kind: 'go' }]);
+    dialog(bought ? 'Yours now' : got.length > 1 ? 'Presents for you' : 'A present for you', h('div.presents', {}, got.map((t) => h('p', {}, t))), [{ label: 'Thank you', kind: 'go' }]);
   };
   return {
     /** The box changed: open what is new. */
     async open(box) {
-      if (busy) { again = box; return; } if (!box.length || g.stopped || link.asking) return; busy = true;
+      if (busy) { again = [...(again || []), ...box]; return; } if (!box.length || g.stopped || link.asking) return; busy = true;
       try {
         const s = g.s, got = [];
         for (const p of box) { if (s.post.includes(p.key)) continue; const t = hand(g.sim, p); s.post.unshift(p.key); if (t) got.push(t); }
         s.post.length = Math.min(200, s.post.length);
-        if (got.length) { g.bus.emit('gear'); g.chimes.play('legendary'); g.changed(true); g.renderer.open(g.renderer.current, true); show(got); }
+        if (got.length) { g.bus.emit('gear'); g.chimes.play('legendary'); g.changed(true); g.renderer.open(g.renderer.current, true); show(got, box.every((p) => p.buy)); }
         g.save.touch(); g.save.save(true); const rev = g.save.rev;
         for (let i = 0; i < 3 && !(link.sentRev() >= rev); i++) if (!(await link.push(true))) return;      // not online yet: they stay in the box, and are known here already
-        await Promise.all(box.map((p) => link.live.taken(me.uid, p.key)));
+        for (const k of new Set(box.map((p) => p.buy).filter(Boolean))) await link.live.patch({ [`buys/${me.uid}/${k}/g`]: true }); await Promise.all(box.filter((p) => !p.buy).map((p) => link.live.taken(me.uid, p.key)));
       } catch (e) { console.warn('Presents could not be opened', e); } finally { busy = false; if (again) { const b = again; again = null; this.open(b); } }
     },
     /** Owners only. */

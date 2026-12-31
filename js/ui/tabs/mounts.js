@@ -11,7 +11,7 @@ import { cinema } from '../cinema.js';
 import { fxLine } from './squad.js';
 
 const SHOE = 'Golden Horseshoe', pic = (id, cls = 'steedpic') => art.mount(h(`img.${cls}`, { alt: '' }), id), tierOf = (d) => GACHA_TIERS[d.tier];
-const kindOf = (d) => (d.kind === 'First of its kind' ? `${tierOf(d).name}, first of its kind` : `${tierOf(d).name} ${d.kind}`);
+const kindOf = (d) => (d.kind === 'Only in the Store' ? `${tierOf(d).name}, only in the Store` : d.kind === 'First of its kind' ? `${tierOf(d).name}, first of its kind` : `${tierOf(d).name} ${d.kind}`);
 const about = (d) => `${ELEMENTS[d.el].name}. ${fxLine(d.fx)}, +${M.RULES.haste}% attack speed.`;
 /** Flaps its wings while it is on the page. */
 function alive(im, id) { const reel = art.mountReel(id); if (!reel) return im; let n = 0; const beat = () => { if (!im.isConnected && n > 3) return; if (!document.hidden && !document.body.classList.contains('calm')) im.src = reel[n % 4]; n++; setTimeout(beat, 170); }; beat(); return im; }

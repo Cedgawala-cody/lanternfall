@@ -2,6 +2,7 @@
    in colours of its own) and wild ones, grown whole from a seed: head, body, wings, tail and all. There is no last one.
    s.mounts = { own: { id: { n, xp } }, ride, bridles, pity, sure, pulls }. id: breed, breed~seed, or wild<tier>~seed. */
 import { ELEMENTS } from '../config/balance.js';
+import { STORE_MOUNTS } from '../config/exclusive.js';
 import { int, num, hash, newSeed, picker, weekOf } from './clean.js';
 
 /* tier: 0 Rare, 1 Epic, 2 Legendary, 3 Mythic. pic: a public-domain picture in assets/mounts. */
@@ -36,7 +37,8 @@ export const MOUNTS = {
   worldturtle: { name: 'World Turtle', tier: 3, el: 'light', fx: { hpPct: 110, defPct: 50 }, body: 'island', c: '#7fa85a', c2: '#8a6a45', glow: '#d8f0b0' },
   goldendragon: { name: 'Golden Dragon', tier: 3, el: 'light', fx: { gold: 200, atkPct: 50 }, pic: 'golden_dragon', sit: 38, glow: 1 },
 };
-export const BREEDS = Object.keys(MOUNTS);
+export const BREEDS = Object.keys(MOUNTS), STORE_BREEDS = Object.keys(STORE_MOUNTS);      // the Store's own never answer at the Sky Stable
+Object.assign(MOUNTS, STORE_MOUNTS);
 export const RULES = { gems: 1200, ten: 10800, rates: [0.62, 0.28, 0.088, 0.012], epic: 10, legend: 30, mythic: 100, fresh: 0.65, coin: 0.5, perCopy: 0.25, perLevel: 0.02, haste: 10, calamity: 1, calamityAgain: 0.2, tower: 25 };
 const FIRST = ['Star', 'Ash', 'River', 'Dawn', 'Velvet', 'Thorn', 'Echo', 'Saffron', 'Midnight', 'Opal', 'Copper', 'Willow', 'Comet', 'Raven', 'Honey', 'Frost', 'Ruby', 'Cobalt'], LAST = ['runner', 'heart', 'mane', 'wing', 'song', 'step', 'whisper', 'crest', 'blaze', 'shade', 'dancer', 'fall', 'eye', 'wake'];
 const memo = new Map(), hsl = (h, a, l) => `hsl(${Math.round(((h % 360) + 360) % 360)} ${Math.round(a)}% ${Math.round(l)}%)`;
@@ -58,7 +60,7 @@ function grow(tier, seed) {
 export function mountInfo(id) {
   if (memo.has(id)) return memo.get(id); const [breed, sd] = String(id).split('~'), w = /^wild([0-3])$/.exec(breed), b = MOUNTS[breed]; if (!b && !(w && sd)) return null; let d = b ? { ...b, id, breed } : { ...grow(+w[1], +sd), id, breed };
   if (b && sd) { const { r, pick } = picker(hash(+sd, 91)), up = 1.05 + r() * 0.35; d = { ...d, name: pick(FIRST) + pick(LAST), kind: b.name, turn: 25 + Math.floor(r() * 310), el: pick(Object.keys(ELEMENTS)), foal: true, fx: Object.fromEntries(Object.entries(b.fx).map(([k, v]) => [k, Math.round(v * up * 10) / 10])) }; }
-  else if (b) d.kind = 'First of its kind'; if (memo.size > 1500) memo.clear(); memo.set(id, d); return d;
+  else if (b) d.kind = STORE_MOUNTS[id] ? 'Only in the Store' : 'First of its kind'; if (memo.size > 1500) memo.clear(); memo.set(id, d); return d;
 }
 /** Only what the painter needs, so equal looks share a picture. */
 export const mountArt = (d) => { const o = {}; for (const k of ['body', 'head', 'heads', 'legs', 'front', 'tail', 'mane', 'wings', 'horned', 'mark', 'chest', 'cloud', 'fire', 'bolts', 'armour', 'eye', 'saddle', 'hoof', 'horn', 'crest', 'beard', 'glow', 'span', 'low', 'c', 'c2', 'c3', 'turn']) if (d[k]) o[k] = d[k]; return o; };

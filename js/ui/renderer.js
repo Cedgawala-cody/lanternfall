@@ -75,7 +75,7 @@ export class Renderer {
   buildTop() {
     this.coins = {};
     const names = Object.fromEntries(Object.entries(CURRENCIES).map(([k, c]) => [k, `${c.name}. ${c.from}`]));
-    const purse = h('div.purse', {}, Object.keys(names).map((k) => {
+    names.lumens = 'Lumens. For exclusive things in the Store'; const purse = h('div.purse', {}, ['gold', 'gems', 'lumens', ...Object.keys(names).filter((k) => !['gold', 'gems', 'lumens'].includes(k))].map((k) => {
       const v = h('span'), box = h('button.coin', { type: 'button', title: names[k], style: { '--c': MONEY[k][0] }, onclick: () => openWallet(this.g, k) }, icon(k), v);
       this.coins[k] = { v, box };
       return box;
@@ -176,7 +176,7 @@ export class Renderer {
       this.lastTab = now;
       text(this.popItem.lastChild, this.g.taskbar.popped ? 'Bring battle back' : 'Pop out'); text(this.pause.words, s.paused ? 'Resume' : 'Pause'); this.pause.classList.toggle('go', s.paused);
       text(this.lv, `Level ${s.level}`); text(this.dpsB.v, fmt(sim.st.dps)); text(this.atkB.v, fmt(sim.st.atk)); { const st = sim.st, m = st.companions.reduce((n, c) => n + (c.hero ? c.hit / c.every : 0), 0) + st.bursts.reduce((n, b) => n + b.hit / b.cd, 0); text(this.teamB.v, fmt(st.atk.mul(m * st.elem))); } text(this.pow, fmt(sim.power));
-      for (const k in this.coins) { const c = this.coins[k], v = fmt(k === 'comets' ? s.wish.comets : s[k]); if (c.was !== undefined && c.was !== v && k !== 'gold' && k !== 'dust' && Number(s[k] ?? s.wish.comets) > c.num) { c.box.classList.remove('got'); void c.box.offsetWidth; c.box.classList.add('got'); } c.was = v; c.num = Number(s[k] ?? s.wish.comets); text(c.v, v); }
+      const till = this.g.cloud?.till; show(this.coins.lumens.box, !!till); for (const k in this.coins) { const c = this.coins[k], have = k === 'comets' ? s.wish.comets : k === 'lumens' ? till?.lumens || 0 : s[k], v = k === 'lumens' ? have.toLocaleString('en-US') : fmt(have); if (c.was !== undefined && c.was !== v && k !== 'gold' && k !== 'dust' && Number(have) > c.num) { c.box.classList.remove('got'); void c.box.offsetWidth; c.box.classList.add('got'); } c.was = v; c.num = Number(have); text(c.v, v); }
       this.pilot.classList.toggle('go', s.auto.on); this.music.classList.toggle('go', s.settings.music); text(this.music.words, s.settings.music ? 'Music is on' : 'Music is off'); for (const k of ['forge', 'heroes', 'pets']) document.body.classList.toggle(`auto-${k}`, !!(s.auto.on && s.auto[k])); text(this.sky, `${timeName()}, ${WEATHER_NAMES[weatherNow(biomeOf(s.floor))].toLowerCase()}`);
       for (const k of ['keys', 'chimes', 'marks', 'scales']) show(this.coins[k].box, s[k] > 0);
       show(this.coins.shards.box, s.stats.ascensions > 0); show(this.coins.embers.box, s.transcensions > 0);

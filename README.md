@@ -121,3 +121,8 @@ One-of-a-kind titles are grown from a seed: words and drop chances are in the sa
 
 **The look:** `css/polish.css` holds the finish on top of everything. `js/ui/banner.js` draws the scenic strip on each page, `js/ui/wallet.js` the purse, `js/ui/idle.js` and `js/ui/black.js` what you see
 after and while being away. Time online and offline are counted apart (Battle > Arena > So far).
+
+**The Store and Lumens:** real money buys only Lumens (`js/config/packs.js`), and Lumens buy everything on the shelves (`js/config/wares.js`).
+Things that only the Store has are in `js/config/exclusive.js`. How many Lumens a player has, the price list and every purchase live in the
+database, not in the save, and its rules check each purchase (`js/online/till.js`, `ONLINE-SETUP.md`). An exclusive is never stronger than the
+best of its kind that can be found by playing.

@@ -1,4 +1,5 @@
 /* state.js - the shape of a save, and how raw JSON is turned back into live state. */
+import { NAMES } from '../config/exclusive.js';
 import { D, Decimal } from './bignum.js';
 import { SLOT_KEYS, SLOTS, AFFIXES, SETS, ELEMENTS, CONSTELLATION, MILESTONES } from '../config/balance.js';
 import { CALAMITIES } from '../config/bosses.js';
@@ -58,6 +59,7 @@ export function newState(now = Date.now()) {
     heroes: Heroes.fresh(), wish: Wish.fresh(), pets: Pets.fresh(), mounts: Mounts.fresh(), skills: Skills.fresh(), cards: Skills.freshCards(), ...Trials.fresh(),
     war: War.fresh(), craft: Craft.fresh(), home: Home.fresh(), fishing: Fishing.fresh(), mining: Mining.fresh(), farm: Farm.fresh(), league: League.fresh(), fest: Season.freshFest(), daily: Season.freshDaily(), pass: { left: 0, day: 0 }, guide: 0,
     squad: '',                         // the online squad I am in
+    names: { own: [], on: '' },        // name colours from the Store, and the one that is worn
     post: [],                          // presents already opened, by their number in the online box
     gifts: 1, tales: {}, rival: Bonds.freshRival(), presets: [], auto: Auto.fresh(),
     entry: { shape: 'none', el: 'light' }, emote: true,      // how the hero arrives, and whether they show feelings
@@ -210,7 +212,7 @@ export function hydrate(raw) {
   }
   s.heroes = Heroes.clean(raw.heroes); s.wish = Wish.clean(raw.wish); s.pets = Pets.clean(raw.pets); s.mounts = Mounts.clean(raw.mounts); s.skills = Skills.clean(raw.skills); s.cards = Skills.cleanCards(raw.cards);
   Object.assign(s, Trials.clean(raw)); s.war = War.clean(raw.war); s.craft = Craft.clean(raw.craft); s.home = Home.clean(raw.home); s.fishing = Fishing.clean(raw.fishing); s.mining = Mining.clean(raw.mining); if (s.place !== 'harbor') s.fishing.on = false; if (s.place !== 'mine') s.mining.on = false; s.farm = Farm.clean(raw.farm); s.league = League.clean(raw.league); if (s.place !== 'farm') s.farm.on = false;
-  s.fest = Season.cleanFest(raw.fest); s.daily = Season.cleanDaily(raw.daily); s.guide = int(raw.guide, raw.guide === undefined && s.bestFloor > 12 ? 99 : 0, 0, 99); s.pass = { left: int(raw.pass?.left, 0, 0, 3650), day: int(raw.pass?.day) }; s.gifts = int(raw.gifts, 1); s.squad = /^[-\w]{10,40}$/.test(raw.squad || '') ? raw.squad : ''; s.post = (Array.isArray(raw.post) ? raw.post : []).filter((k) => typeof k === 'string' && k.length < 60).slice(0, 200); s.tales = Bonds.cleanTales(raw.tales); s.rival = Bonds.cleanRival(raw.rival, s.bestFloor);
+  s.fest = Season.cleanFest(raw.fest); s.daily = Season.cleanDaily(raw.daily); { const own = (Array.isArray(raw.names?.own) ? raw.names.own : []).filter((k) => typeof k === 'string' && Object.hasOwn(NAMES, k)); s.names = { own: [...new Set(own)], on: own.includes(raw.names?.on) ? raw.names.on : '' }; } s.guide = int(raw.guide, raw.guide === undefined && s.bestFloor > 12 ? 99 : 0, 0, 99); s.pass = { left: int(raw.pass?.left, 0, 0, 3650), day: int(raw.pass?.day) }; s.gifts = int(raw.gifts, 1); s.squad = /^[-\w]{10,40}$/.test(raw.squad || '') ? raw.squad : ''; s.post = (Array.isArray(raw.post) ? raw.post : []).filter((k) => typeof k === 'string' && k.length < 60).slice(0, 200); s.tales = Bonds.cleanTales(raw.tales); s.rival = Bonds.cleanRival(raw.rival, s.bestFloor);
   s.presets = Presets.clean(raw.presets, wear, dye); s.auto = Auto.clean(raw.auto);
   s.entry = { shape: /^[a-z]+$/.test(raw.entry?.shape || '') ? raw.entry.shape : 'none', el: ELEMENTS[raw.entry?.el] ? raw.entry.el : 'light' };
   s.nextId = Math.max(s.nextId, 1 + Math.max(0, ...s.cards.own.map((c) => c.id)));

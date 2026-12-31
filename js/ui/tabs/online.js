@@ -17,6 +17,7 @@ export async function opponents(g) {
   const link = g.cloud; if (!link?.board || !link.hub) return []; const me = link.me.uid, mine = D(g.sim.power).max(1).log10(), all = new Map(), rate = new Map(); for (const k of ['power', 'floor']) for (const x of (await link.board.top(k)).list || []) if (x.uid !== me && !x.owner) all.set(x.uid, x);
   try { for (const x of await link.hub.top(`duel-${g.s.league.month}`)) rate.set(x.uid, x.v); } catch { /* ratings are a nicety */ } return [...all.values()].map((x) => ({ ...x, rating: rate.get(x.uid) || 1000 })).sort((a, b) => Math.abs(a.power - mine) - Math.abs(b.power - mine)).slice(0, 9);
 }
+const stepIcon = (p) => (p.title ? 'crown' : p.bridles ? 'bridles' : p.comets ? 'comets' : p.treats ? 'treat' : p.gems ? 'gems' : 'gift');
 export default {
   id: 'online', label: 'Online', icon: 'crown',
   mount(root, g) {
@@ -32,7 +33,7 @@ export default {
       season: page(box.season, g, { stamp: () => JSON.stringify([g.s.league.month, g.s.league.tier, data.season?.t, !!hub()]), draw: ({ t, fill }) => {
         const S = g.s.league, a = S.tier ? L.needFor(S.tier) : 0, b = L.needFor(S.tier + 1), first = Math.max(1, S.tier - 1), inp = h('input', { type: 'text', maxlength: '24', placeholder: 'Type a code', 'aria-label': 'Gift code', value: code, oninput: (e) => { code = e.target.value; } });
         return [h('section.lghead', {}, icon('crown', 56), h('div', {}, h('h2', {}, L.seasonName(S.month)), h('p.dim', {}, 'Bosses, fish, stones, crops, duels and world bosses all give season points. Everything is free. Ends in ', ends(t, () => L.monthEnds(now())), '.'), fill(() => (S.pts - a) / (b - a), 'var(--gold)', () => `Step ${S.tier}: ${fmt(Math.floor(S.pts))} of ${fmt(b)} points`))),
-          h('div.lgtrack', {}, Array.from({ length: 8 }, (_, i) => first + i).map((n) => h(`div.lgstep${n <= S.tier ? '.done' : ''}${n === S.tier + 1 ? '.next' : ''}${L.stepPrize(n).title ? '.big' : ''}`, {}, h('b', {}, n), h('span', {}, L.prizeText(L.stepPrize(n)))))),
+          h('div.lgtrack', {}, Array.from({ length: 8 }, (_, i) => first + i).map((n) => h(`div.lgstep${n <= S.tier ? '.done' : ''}${n === S.tier + 1 ? '.next' : ''}${L.stepPrize(n).title ? '.big' : ''}`, {}, h('b', {}, n), icon(stepIcon(L.stepPrize(n)), 40), h('span', {}, L.prizeText(L.stepPrize(n)))))),
           h('section.sect', {}, h('h2', {}, 'Season ranking'), h('p.dim.small', {}, 'The first ten get a title nobody can earn again.'), list('season', (v) => `${fmt(v)} points`, L.board('season', g.s))),
           h('section.sect', {}, h('h2', {}, 'Got a gift code?'), hub() ? h('form.row.gap', { onsubmit: (e) => { e.preventDefault(); act(() => hub().redeem(code), (r) => { code = ''; inp.value = ''; return `You got ${r}`; })(); } }, inp, h('button.btn.go', { type: 'submit' }, 'Use it')) : away())];
       } }),

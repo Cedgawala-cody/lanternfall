@@ -27,7 +27,7 @@ import { createBlack } from './ui/black.js';
 import { enter, follow } from './online/cloud.js';
 import { setupPhone, isPhone } from './ui/phone.js';
 import { Taskbar } from './ui/taskbar.js';
-import { PASS } from './config/packs.js';
+import { PASS } from './config/wares.js';
 import { dayOf } from './features/clean.js';
 import { setupGuide } from './ui/guide.js';
 import { setupLoot } from './ui/loot.js';

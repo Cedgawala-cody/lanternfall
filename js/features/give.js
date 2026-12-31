@@ -15,7 +15,8 @@ import { addHero, heroId, heroInfo } from './heroes.js';
 import { hatch, addEgg, petInfo, PETS } from './pets.js';
 import { findCard, sortCards } from './skills.js';
 import { newFurniture, decorate } from './home.js';
-import { BREEDS, MOUNTS, give as giveMount, mountInfo } from './mounts.js';
+import { BREEDS, STORE_BREEDS, MOUNTS, give as giveMount, mountInfo } from './mounts.js';
+import { OUTFITS, NAMES, HONOURS } from '../config/exclusive.js';
 import { JOB_KEYS } from './craft.js';
 import { newSeed } from './clean.js';
 
@@ -44,9 +45,10 @@ RARITIES.map((r, i) => [r, i]).sort((a, b) => (b[1] === 5) - (a[1] === 5) || b[1
 });
 for (const n of [5, 4, 3]) add('hero', n, `${n}-Star Hero`, 100, `${n}star hero`, `hero ${n}`, ...(n === 5 ? ['hero'] : []));
 for (const k of BUFF_KEYS) add('buff', k, `${BUFFS[k].name} Buff`, 1e5, BUFFS[k].name, k); add('buff', 'all', 'All Buffs', 1e5);
-for (const k of BREEDS) add('mount', k, MOUNTS[k].name, 100, k);
+for (const k of [...BREEDS, ...STORE_BREEDS]) add('mount', k, MOUNTS[k].name, 100, k);
 for (const [b, all, w] of [['relics', RELICS, 'relic'], ['companions', COMPANIONS, 'companion']]) for (const [k, d] of Object.entries(all)) add(b, k, byName.has(plain(d.name)) ? `${d.name} the ${w}` : d.name, 100, `${d.name} ${w}`);
 for (const k in SPECIAL) add('class', k, `${classFor(SPECIAL[k]).name} Class`, 1, classFor(SPECIAL[k]).name, k);
+for (const [k, o] of Object.entries(OUTFITS)) add('outfit', k, `${o.name} Outfit`, 1, o.name); for (const [k, o] of Object.entries(NAMES)) add('names', k, `${o.name} Name Colour`, 1); for (const [k, o] of Object.entries(HONOURS)) add('honour', k, `\u201c${o.text}\u201d Title`, 1, o.text);
 byKey.set('pass|', { kind: 'pass', id: '', name: 'Lantern Pass', max: 365 });
 byKey.set('title|', { kind: 'title', id: '', name: 'Title', max: 1 });
 
@@ -72,8 +74,13 @@ export function check(p) {
   return { good, n: Math.min(good.max, n) };
 }
 export const count = (n) => (n < 1e6 ? Number(n).toLocaleString('en-US') : fmt(D(n)));
-export function describe({ good, n, text, fx }) { return good.kind === 'class' ? `the ${good.name}` : good.kind === 'title' ? `the title \u201c${text}\u201d${fx ? ` (${fxText(fx)})` : ''}` : good.kind === 'pass' ? `${good.name}, ${n} days` : good.kind === 'buff' ? `${good.name}, ${count(n)} minute${n > 1 ? 's' : ''}` : `${count(n)} \u00d7 ${good.name}`; }
+export function describe({ good, n, text, fx }) { return ['class', 'outfit', 'names', 'honour'].includes(good.kind) ? `the ${good.name}` : good.kind === 'title' ? `the title \u201c${text}\u201d${fx ? ` (${fxText(fx)})` : ''}` : good.kind === 'pass' ? `${good.name}, ${n} days` : good.kind === 'buff' ? `${good.name}, ${count(n)} minute${n > 1 ? 's' : ''}` : `${count(n)} \u00d7 ${good.name}`; }
 
+/** Things that are kept for good: is it there already? Used to bring back what was bought after starting over. */
+export const KEEPS = ['mount', 'class', 'outfit', 'names', 'honour'];
+export function has(s, { kind, id }) {
+  return kind === 'mount' ? id.startsWith('wild') || !!s.mounts.own[id] : kind === 'class' ? [s.cls, ...s.roster].some((x) => x.seed === SPECIAL[id]?.seed) : kind === 'names' ? s.names.own.includes(id) : kind === 'honour' ? s.title.found.some((x) => x.s === HONOURS[id]?.s) : kind === 'outfit' ? Object.entries(OUTFITS[id]?.look || {}).every(([p, l]) => s.looks.own[p].some((x) => x.s === l.s && x.x === l.x)) : false;
+}
 /** Hand it over. Returns what it was, or null when it was nothing real. */
 export function hand(sim, present, rng = Math.random) {
   const p = check(present); if (!p) return null;
@@ -96,6 +103,9 @@ export function hand(sim, present, rng = Math.random) {
   else if (kind === 'home') { name = each(() => newFurniture(s, GRADES[id], rng)).name; decorate(s); }
   else if (kind === 'buff') for (const k of id === 'all' ? BUFF_KEYS : [id]) addBuff(s, k, 1, n);
   else if (kind === 'class') { if (grantClass(s, id)) sim.bus.emit('newclass', SPECIAL[id]); else return `${describe(p)}, which you already had`; }
+  else if (kind === 'outfit') { const o = OUTFITS[id]; for (const [p, l] of Object.entries(o.look)) { if (!s.looks.own[p].some((x) => x.s === l.s && x.x === l.x)) s.looks.own[p].unshift({ ...l }); s.looks.worn[p] = { ...l }; delete s.looks.dyes[p]; } if (!s.looks.outfits.some((x) => x.name === o.name)) s.looks.outfits.push({ name: o.name, worn: structuredClone(o.look), dyes: {} }); }
+  else if (kind === 'names') { if (!s.names.own.includes(id)) s.names.own.push(id); s.names.on = id; }
+  else if (kind === 'honour') { const o = HONOURS[id]; if (!s.title.found.some((x) => x.s === o.s)) addFound(s, { s: o.s, r: 9.4, t: o.text, b: { ...o.fx } }); wearTitle(s, `f:${o.s}`, true); }
   else if (kind === 'title') { const f = { s: newSeed(rng), r: 9.4, t: p.text, ...(p.fx ? { b: p.fx } : {}) }; addFound(s, f); wearTitle(s, `f:${f.s}`, true); }
   sim.recompute(); sim.dirty.inventory = true;
   return describe(p) + (name && n === 1 && plain(name) !== plain(p.good.name) ? ` (${name})` : '');

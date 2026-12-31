@@ -5,7 +5,7 @@ import { subnav } from '../subnav.js';
 import { SWITCHES, GROUPS } from '../../features/auto.js';
 import { words, advice, thinks } from '../../features/mind.js';
 import { PLUS } from '../../config/plus.js';
-import { isOpen, openShop } from './topup.js';
+import { isOpen, wareSheet } from './topup.js';
 import { openCodes } from '../codes.js';
 
 const ago = (at) => { const m = Math.max(0, Math.round((Date.now() - at) / 60000)); return m < 1 ? 'Just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
@@ -19,7 +19,7 @@ export default {
       if (!g.sim.plus) return g.cloud?.api ? [h('section.brain.sell', {}, h('div.brainhead', {}, icon('auto', 56), h('div', {}, h('h2', {}, PLUS.name), h('p', {}, 'The normal Autopilot does your chores. This one thinks about them.'))),
         h('ul', {}, h('li', {}, 'Works out every boss fight before it starts, and waits until it can win'), h('li', {}, 'Spends gold on what is really holding you back: damage or life'), h('li', {}, 'Tries relics, companions, heroes and skills on paper, and wears what beats the next boss'), h('li', {}, 'Picks the right moment to ascend, and learns from every close fight')),
         h('p.dim.small', {}, 'In our test runs with every job switched on it reached about twice as many floors in the first 3 hours, and about a quarter more after a day. With ascending switched off the difference is small.'),
-        h('div.row', {}, isOpen(g) ? btn(`Get ${PLUS.name}`, () => openShop(g), '.go') : h('span.dim', {}, 'Not on sale yet.'), btn('I have a key', key)))] : [];
+        h('div.row', {}, isOpen(g) ? btn(`Get ${PLUS.name}`, () => wareSheet(g, 'plus'), '.go') : h('span.dim', {}, 'Not on sale yet.'), btn('I have a key', key)))] : [];
       const flip = h('button.switch', { type: 'button', role: 'switch', 'aria-checked': String(a.think), onclick: () => { a.think = !a.think; again(); } }, h('i'), h('span', {}, h('b', {}, a.think ? 'Thinking' : 'Not thinking'), h('span.dim.small', {}, 'Autopilot+'))), w = thinks(g.sim) && words(g.sim);
       if (!w) return [h('section.brain', {}, h('div.brainhead', {}, icon('auto', 56), h('div', {}, h('h2', {}, PLUS.name), h('p', {}, !a.on ? 'Autopilot is off, so it is resting.' : a.think ? 'Looking around\u2026' : 'Switched off. The normal Autopilot does the chores.')), flip))];
       return [h('section.brain', {}, h('div.brainhead', {}, icon('auto', 56), h('div', {}, h('h2', {}, w.doing), h('p', {}, w.why)), flip),

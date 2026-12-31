@@ -18,34 +18,34 @@ export default {
   id: 'class', label: 'Class', icon: 'hat',
   mount(root, g) {
     const portrait = (c, size) => { const im = h('img', { alt: '' }); im.style.width = size + 'px'; return art.hero(im, classLook(c)); };
-    const line = ([k, v]) => h('li', { class: v < 0 ? 'bad' : '' }, `${v > 0 ? '+' : '\u2212'}${Math.abs(v)}% ${AFFIXES[k].name.toLowerCase()}`);
-    const skillRow = (k, c) => h('div.skillrow', {}, art.apply(h('img', { alt: '' }), 'skill', k.shape, { color: ELEMENTS[k.el].color }),
-      h('div', {}, h('b', { style: { color: ELEMENTS[k.el].color } }, k.name), h('div.dim.small', {}, `${SHAPES[k.shape].text}. ${Math.round(k.power * 100)}% attack${k.heal ? `, heals ${Math.round(k.heal * 100)}% life` : ''}, every ${k.cd}s`)),
-      h('button.playbtn', { type: 'button', title: 'Watch this skill', 'aria-label': `Watch ${k.name}`, onclick: () => { g.renderer.scene.preview(k, gradeTier(c.score)); scrollTo({ top: 0, behavior: 'smooth' }); } }, '\u25b6'));
+    const chip = ([k, v]) => h(`span.boon${v < 0 ? '.bane' : ''}`, {}, h('b', {}, `${v > 0 ? '+' : '\u2212'}${Math.abs(v)}%`), ` ${AFFIXES[k].name.toLowerCase()}`);
+    const skillRow = (k, c) => { const E = ELEMENTS[k.el].color, does = `${SHAPES[k.shape].text}. ${Math.round(k.power * 100)}% attack${k.heal ? `, heals ${Math.round(k.heal * 100)}% life` : ''}, every ${k.cd}s`;
+      return h('button.cskill', { type: 'button', style: { '--e': E }, title: `Watch ${k.name}`, 'aria-label': `Watch ${k.name}. ${does}`, onclick: () => { g.renderer.scene.preview(k, gradeTier(c.score)); scrollTo({ top: 0, behavior: 'smooth' }); } }, art.apply(h('img', { alt: '' }), 'skill', k.shape, { color: E }), h('span', {}, h('b', {}, k.name), h('small', {}, does)), h('i', {}, '\u25b6')); };
+    /** A number next to the same one of the class you are now. */
+    const stat = (pic, label, v, now) => h('div.cstat', {}, icon(pic, 24), h('span', {}, h('b', {}, times(v)), h('small', {}, label)), now !== undefined && Math.abs(v / now - 1) > 0.005 && h(`em${v > now ? '.up' : ''}`, { title: 'Compared with your class now' }, `${v > now ? '\u25b2' : '\u25bc'} ${v / now >= 10 ? times(v / now) : `${Math.round(Math.abs(v / now - 1) * 100)}%`}`));
     const card = (ref, buttons, cls = '') => {
-      const c = classFor(ref), gr = gradeOf(ref.score);
-      return h('article.classcard' + cls, { style: { '--c': gr.color } },
-        h('div.row.gap', { style: { 'flex-wrap': 'nowrap' } }, portrait(c, 84), h('div', {}, h('div.gradebig' + gradeClass(ref.score), { style: { color: gr.color } }, gr.text), h('h3', {}, c.name), h('div.dim.small', {}, c.note ? [h('b', { style: { color: 'var(--gold)' } }, 'Exclusive'), '. '] : ref.seed !== 0 && [h('b', { style: { color: classRarity(ref.score).color } }, classRarity(ref.score).name), '. '], `${verdict(ref.score)}. ${ELEMENTS[c.el].name}`))),
-        h('ul.small', {}, h('li', {}, h('b', {}, `Attack ${times(c.atk)}, life ${times(c.hp)}`)), Object.entries(c.fx).map(line)),
-        c.skills.map((k) => skillRow(k, c)), buttons.length > 0 && h('div.acts.fill', {}, buttons));
+      const c = classFor(ref), gr = gradeOf(ref.score), E = ELEMENTS[c.el], me = cls === '.mine', now = me ? null : classFor(g.s.cls), rare = c.note ? ['Exclusive', 'var(--gold)'] : ref.seed !== 0 ? [classRarity(ref.score).name, classRarity(ref.score).color] : ['First class', '#c9d0e6'];
+      return h('article.ccard' + cls, { style: { '--c': gr.color, '--e': E.color } },
+        h('div.cstage', {}, h('div.cgrade', {}, h('span' + gradeClass(ref.score), { style: { color: gr.color } }, gr.text)), portrait(c, me ? 190 : 118)),
+        h('div.cbody', {}, h('div.cname', {}, h(me ? 'h2' : 'h3', {}, c.name), h('div.ctags', {}, h('span', { style: { '--t': rare[1] } }, rare[0]), h('span', { style: { '--t': E.color } }, E.name), h('span', { style: { '--t': '#8f8fe0' } }, verdict(ref.score)))),
+          h('div.cstats', {}, stat('sword', 'Attack', c.atk, now?.atk), stat('heart', 'Life', c.hp, now?.hp)), h('div.boons', {}, Object.entries(c.fx).map(chip)),
+          h('div.cskills', {}, c.skills.map((k) => skillRow(k, c))), me && h('div.cmastery', {}, mText, mastery), buttons.length > 0 && h('div.acts.fill', {}, buttons)));
     };
-    const mine = h('div'), mastery = bar('#6a78d1', true), mText = h('p.dim.small'), offers = h('div.classes.altar3'), roster = h('div.classes'), none = h('p.dim', {}, 'Classes you leave behind are kept here, mastery included.');
+    const mine = h('div'), mastery = bar('#6a78d1', true), mText = h('p'), offers = h('div.ccards.fit'), roster = h('div.ccards'), none = h('p.dim', {}, 'Classes you leave behind are kept here, mastery included.');
     const price = h('span'), oddsLine = h('p.dim.small');
     let oddsFor = 0;
-    const gem = h('span.price', {}, icon('gems', 18), price), free = h('span.dim.small');
+    const gem = h('span.price', {}, icon('gems', 18), price), free = h('b.freeline');
     const roll = h('button.btn.go', { type: 'button', onclick: () => { if (rollAltar(g.s)) { g.chimes.play('summon'); drawn = ''; g.changed(true); view.update(); } } }, 'Roll three new classes', gem);
     const change = (msg) => { g.sim.recompute(); g.chimes.play('prestige'); g.toast(msg); drawn = ''; g.gear(true); view.update(); };
 
-    const altar = h('div', {}, h('div.headrow', {}, h('div', {}, h('h2', {}, 'Altar'), free), roll), h('p.dim.small', {}, 'No two rolls are alike, and there is no last class. Rolling shows you three; becoming one costs gems, and rarer classes cost more. The deeper you have been, the better they get.'), oddsLine, offers);
-    const kept = h('div', {}, h('div.headrow', {}, h('div', {}, h('h2', {}, 'Your other classes'), h('span.dim.small', {}, 'Already yours. Switching is free.'))), none, roster), nav = subnav([['altar', 'Altar', [altar]], ['kept', 'Your classes', [kept]]]);
-    root.append(h('div.cols.classtop', {},
-      h('section', {}, h('h2', { style: { 'margin-bottom': '12px' } }, 'Your class'), mine, h('div.well', { style: { 'margin-top': '10px' } }, mText, mastery)),
-      h('section', {}, nav.el, altar, kept)));
+    const altar = h('div', {}, h('section.altarhead', {}, icon('glimmer', 54), h('div', {}, h('h2', {}, 'The Altar'), free, h('p.small', {}, 'Every roll shows three classes nobody has seen before. The deeper you have been, the better they get.')), roll), offers, oddsLine);
+    const kept = h('div', {}, h('p.small', { style: { margin: '10px 0' } }, 'Already yours, mastery included. Switching is free.'), none, roster), nav = subnav([['altar', 'Altar', [altar]], ['kept', 'Your classes', [kept]]]);
+    root.append(mine, nav.el, altar, kept);
     let drawn = '';
     const view = {
       update() {
         const { s } = g, isFree = altarFree(s), lv = masteryLevel(s.cls.kills), a = masteryNeed(lv), b = masteryNeed(lv + 1);
-        text(mText, `Mastery ${lv}: +${Math.round(lv * CLASS.masteryBonus * 100)}% attack, life and defense. Fight as this class to raise it, without limit.`);
+        text(mText, `Mastery ${lv}: +${Math.round(lv * CLASS.masteryBonus * 100)}% attack, life and defense. It grows with every fight, without limit.`);
         mastery.set((s.cls.kills - a) / (b - a), `${fmt(s.cls.kills)} / ${fmt(b)} kills`);
         show(gem, !isFree); disable(roll, !isFree && s.gems < altarPrice(s)); text(free, isFree ? 'Free roll ready' : `Free in ${duration((s.altar.freeAt - Date.now()) / 1000)}`);
         text(price, fmt(altarPrice(s)));
@@ -59,7 +59,7 @@ export default {
         drawn = key;
         mine.replaceChildren(card(s.cls, [], '.mine'));
         offers.replaceChildren(...(s.altar.offers.length ? [] : [h('p.dim', {}, 'The altar is empty until the next roll.')]), ...s.altar.offers.map((c, i) => { const cost = classPrice(c.score), b = h('button.btn.go', { type: 'button', onclick: () => { const n = classFor(c).name; if (takeClass(s, i)) change(`You are now a ${n}`); } }, 'Become this', h('span.price', {}, icon('gems', 18), fmt(cost))); b.disabled = s.gems < cost; b.title = b.disabled ? `You need ${fmt(cost)} gems` : ''; return card(c, [b]); }));
-        roster.replaceChildren(...s.roster.map((c, i) => card(c, [h('button.btn.slim', { type: 'button', onclick: () => { if (switchClass(s, i)) change(`Back to ${classFor(c).name}`); } }, 'Switch'), h('span.dim.small', {}, `Mastery ${masteryLevel(c.kills)}`)])));
+        roster.replaceChildren(...s.roster.map((c, i) => card(c, [h('button.btn.slim', { type: 'button', onclick: () => { if (switchClass(s, i)) change(`Back to ${classFor(c).name}`); } }, 'Switch'), h('span.small', {}, `Mastery ${masteryLevel(c.kills)}`)])));
         none.hidden = s.roster.length > 0;
       },
     };

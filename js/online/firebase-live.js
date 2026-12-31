@@ -1,5 +1,5 @@
 /* firebase-live.js - the lines that stay open: chat, who is here, announcements and presents. Firebase Realtime Database. */
-import { getDatabase, ref, onChildAdded, onChildRemoved, onValue, push, update, set, remove, onDisconnect, serverTimestamp, query, limitToLast, limitToFirst, orderByChild, equalTo, endAt, get, goOffline, goOnline } from '../vendor/firebase/firebase-database.js';
+import { getDatabase, ref, onChildAdded, onChildRemoved, onValue, push, update, set, remove, onDisconnect, serverTimestamp, query, limitToLast, limitToFirst, orderByChild, equalTo, endAt, get, increment, goOffline, goOnline } from '../vendor/firebase/firebase-database.js';
 
 const DAY = 864e5;
 export function live(app, url) {
@@ -25,7 +25,7 @@ export function live(app, url) {
     give: (uid, present) => set(push(at(`gifts/${uid}`)), { ...present, at: now() }),
     taken: (uid, key) => remove(at(`gifts/${uid}/${key}`)),
     /* Squads. patch() changes several places at once; null removes. */
-    now, key: (p) => push(at(p)).key, patch: (o) => update(ref(db), o),
+    now, add: (n) => increment(n), key: (p) => push(at(p)).key, patch: (o) => update(ref(db), o),
     squad: (id, fn) => onValue(at(`squads/${id}`), (s) => fn(s.val(), false), () => fn(null, true)),
     invites: (uid, fn) => onValue(at(`invites/${uid}`), (s) => fn(s.val()), oops('Invitations')),
     one: (uid, fn) => onValue(at(`here/${uid}`), (s) => fn(s.val()), oops('Mate')),

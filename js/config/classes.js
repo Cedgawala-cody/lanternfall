@@ -65,17 +65,23 @@ export const BOONS = [['haste', 25], ['crit', 12], ['critDmg', 60], ['elem', 40]
 export const BANES = [['haste', -15], ['crit', -4], ['critDmg', -30], ['boss', -20], ['comp', -50], ['gold', -30], ['xp', -20], ['luck', -20], ['defPct', -40]];
 
 /* Classes that never appear at the altar. Their seeds are above every seed the game can roll. They only have boons. */
-export const SPECIAL = { beta: { seed: 2147483101, score: 7 } };
+export const SPECIAL = { beta: { seed: 2147483101, score: 7 }, sovereign: { seed: 2147483102, score: 7 }, moondancer: { seed: 2147483103, score: 7 } };
 export const isSpecial = (seed) => Object.values(SPECIAL).some((x) => x.seed === seed);
 function beta() {
   return { name: 'Beta Player', note: 'For those who played before it was finished. It cannot be found at the altar.', el: 'storm', lean: 1.1, hat: 'betacap', arm: 'hammer', color: '#5b4bd6', boons: [['xp', 45], ['gold', 60], ['luck', 35], ['boss', 45]], banes: [],
     skills: [skill('slash', 'light', 'Bug Swatter', 5, 0.32), skill('chain', 'storm', 'Emergency Patch', 8, 0.34), skill('bloom', 'light', 'Hotfix', 13, 0.32)] };
 }
+/* Two classes from the Store, as strong as the Beta Player. */
+const sovereign = () => ({ name: 'Lantern Sovereign', note: 'The light answers to them. Only in the Store.', el: 'light', lean: 1.1, hat: 'crown', arm: 'spear', color: '#c9862a', boons: [['gold', 60], ['boss', 45], ['critDmg', 60], ['elem', 40]], banes: [],
+  skills: [skill('beam', 'light', 'Royal Radiance', 5, 0.32), skill('meteor', 'fire', 'Fall of a Thousand Lanterns', 9, 0.34), skill('bloom', 'light', 'Everburning Wick', 13, 0.32)] });
+const moondancer = () => ({ name: 'Moon Dancer', note: 'Steps between moonbeams. Only in the Store.', el: 'frost', lean: 1.1, hat: 'halo', arm: 'scythe', color: '#6a6fe0', boons: [['haste', 25], ['crit', 12], ['luck', 35], ['xp', 45]], banes: [],
+  skills: [skill('slash', 'frost', 'Crescent Waltz', 5, 0.32), skill('rain', 'light', 'Falling Moonlight', 8, 0.34), skill('drain', 'shadow', 'Last Dance', 12, 0.36)] });
+const OWN = { [SPECIAL.beta.seed]: beta, [SPECIAL.sovereign.seed]: sovereign, [SPECIAL.moondancer.seed]: moondancer };
 const cache = new Map();
 export function classFor({ seed, score }) {
   const key = `${seed}|${score}`;
   if (cache.has(key)) return cache.get(key);
-  const c = seed === 0 ? starter() : seed === SPECIAL.beta.seed ? beta() : grow(seed);
+  const c = seed === 0 ? starter() : OWN[seed] ? OWN[seed]() : grow(seed);
   c.score = score;
   const m = CLASS.perLetter ** (score - CLASS.neutral);
   c.atk = m * c.lean; c.hp = m / c.lean;
