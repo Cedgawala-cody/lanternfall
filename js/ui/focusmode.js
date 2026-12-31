@@ -1,5 +1,6 @@
 /* focusmode.js - fishing mode and mining mode: the whole screen for one thing. This file holds what both share
    (the frame, the sheets, the find card); fishing.js and mining.js next door bring the scene and the words. */
+import { pause, called } from '../features/pilot.js';
 import { h, text, show, icon, bar, toggle } from './dom.js';
 import { page, btn } from './page.js';
 import { dialog } from './overlay.js';
@@ -31,8 +32,9 @@ export function setupModes(g) {
       if (g.sim.duel || g.sim.raid || g.sim.trial) { g.toast('Finish the fight first.'); return; } if (g.taskbar.popped) g.taskbar.closePop(); if (g.taskbar.mini) g.toast('Make the window bigger to see it.');
       g.travel(place); g.s.fishing.on = place === 'harbor'; g.s.mining.on = place === 'mine'; g.s.farm.on = place === 'farm'; sync(); g.changed(true);
     },
-    stop() { g.travel(null); sync(); },
+    stop() { if (pause(g.sim)) g.toast(`${called(g.s)} takes the hero back there in 15 minutes. To stop it for good, remove the goal under Autopilot.`, { pic: 'auto', kind: 'pilot', ms: 6000 }); g.travel(null); sync(); },
   };
+  for (const e of ['pointerdown', 'keydown']) document.addEventListener(e, () => { g.sim.hands = Date.now(); }, true);
   function sync() {
     const want = spec(); if ((view?.spec || null) === want) return; if (want) g.house?.leave();
     if (view) { const c = chat(); if (c && view.el.contains(c)) (document.querySelector('.topright') || document.body).prepend(c); g.eventView?.(null); view.close(); view = null; }

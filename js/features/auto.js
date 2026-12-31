@@ -18,6 +18,7 @@ import { CONSTELLATION } from '../config/balance.js';
 import { num } from './clean.js';
 import * as Mind from './mind.js';
 import * as Pilot from './pilot.js';
+import * as Goals from './goals.js';
 
 /* Each job: name, what it does, on at first?, group. Off at first = spends something you may want to enjoy yourself. */
 export const GROUPS = { fight: 'Fighting', grow: 'Gear and squad', call: 'Summoning', world: 'Town and guild', modes: 'Fishing, mining, garden and online', far: 'The long climb' };
@@ -72,7 +73,7 @@ export function run(sim) {
   let dirty = false, collection = false;
   const smart = Mind.thinks(sim);                                  // Autopilot+
   if (smart) Pilot.tick(sim, did);                                  // orders from the player come first
-  if (smart) { Mind.think(sim); if (a.heroes || a.forge) Mind.spend(sim, a.heroes, a.forge); }
+  if (smart) { Mind.think(sim); const G = Goals.purse(sim); if (G === 'squad' || G === 'forge') { Mind.spend(sim, G === 'squad', G === 'forge'); Mind.spend(sim, G !== 'squad' && a.heroes, G !== 'forge' && a.forge); } else if (G !== 'hold' && (a.heroes || a.forge)) Mind.spend(sim, a.heroes, a.forge); }
   else if (a.heroes) dirty = levelSquad(s, 0.5) > 0 || dirty;
   if (!smart && a.forge && sim.forgeAll(50)) dirty = false;                 // forging already works everything out again
   const now = s.stats.playTime;
@@ -84,8 +85,8 @@ export function run(sim) {
       claimAll(s); if (claimQuests(s, sim.st).count) dirty = true;
       openTales(s); for (const m of s.party) if (tale(s, m).ready) { claimTale(s, m); did.push('A party story moved on'); }
     }
-    if (a.wish || a.pulls || a.stable) collection = More.tickets(sim, did) || collection;
-    if (a.wish) for (let i = 0; i < 5 && s.gems - price(s, 10, true).gems >= a.reserve; i++) { const r = wish(s, 'a', 10, sim.rng, undefined, true); collection = true; const five = r.filter((x) => x.stars === 5); if (five.length) did.push(`Summoned ${five.length} five-star hero${five.length > 1 ? 'es' : ''}`); }
+    const held = smart && Goals.claims(s, 'tickets'); if (!held && (a.wish || a.pulls || a.stable)) collection = More.tickets(sim, did) || collection;
+    if (a.wish && !held) for (let i = 0; i < 5 && s.gems - price(s, 10, true).gems >= (smart ? Goals.keep(s) : a.reserve); i++) { const r = wish(s, 'a', 10, sim.rng, undefined, true); collection = true; const five = r.filter((x) => x.stars === 5); if (five.length) did.push(`Summoned ${five.length} five-star hero${five.length > 1 ? 'es' : ''}`); }
     if (a.heroes && !(smart && s.heroes.line.length)) dirty = bestLine(s) || dirty;
     if (a.slots && !(smart && s.relicSlots.length && s.companionSlots.length)) { const was = `${s.relicSlots}|${s.companionSlots}`; slotStrongest(s, 'relics'); slotStrongest(s, 'companions'); if (was !== `${s.relicSlots}|${s.companionSlots}`) dirty = true; }
     if (a.pets) { dirty = tend(s) || dirty; dirty = saddleUp(s) || dirty; }

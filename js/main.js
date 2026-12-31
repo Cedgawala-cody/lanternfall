@@ -2,6 +2,7 @@
 import { setupEvents } from './ui/events.js';
 import { setupModes } from './ui/focusmode.js';
 import { setupTogether } from './ui/together.js';
+import { setupPractice } from './ui/practise.js';
 import { setupRooms } from './ui/rooms.js';
 import { setupExplore } from './ui/tabs/explore.js';
 import { Bus } from './core/events.js';
@@ -175,7 +176,7 @@ async function boot() {
   game.taskbar = new Taskbar(game);
   game.renderer = new Renderer(game); setupEvents(game);
   game.renderer.layoutChanged();
-  game.black = createBlack(game); setupPhone(game); setupModes(game); setupRooms(game); setupTogether(game); setupExplore(game);
+  game.black = createBlack(game); setupPhone(game); setupModes(game); setupRooms(game); setupTogether(game); setupPractice(game); setupExplore(game);
   connectFeedback(game); setupLoot(game); setupGuide(game);
   opening?.remove();
   game.startHeart();

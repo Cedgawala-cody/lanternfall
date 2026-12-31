@@ -11,10 +11,11 @@ import * as Lore from './lore.js';
 import * as Mind from './mind.js';
 import * as Grind from './grind.js';
 import { carry } from './instruct.js';
+import * as Goals from './goals.js';
 import { called, answer, cond, itemIn, order, phrase, tidy, inWords } from './pilot.js';
 
 /* The words the model uses for orders, and the pilot's own. */
-const ACTS = { climb: 'push', farm: 'farm', stay: 'hold', go_to_floor: 'goto', play_normally: 'resume', ascend: 'ascend', never_ascend: 'noascend', may_ascend: 'yesascend', transcend: 'transcend', save: 'save', may_spend: 'spendfree', summon_heroes: 'summon', stop_summoning: 'nosummon', pull_relics: 'relics', call_mounts: 'mounts', fish: 'fish', mine: 'mine', garden: 'garden', tavern: 'town', rest: 'rest', back_to_stairs: 'stairs', world_boss: 'worldboss', weekly_dungeon: 'dungeon', dailies: 'dailies', make: 'grind', enhance: 'enhance', tower_and_arena: 'trials', raid: 'raids', forge: 'forge', best_setup: 'gear', best_weapon: 'wield', level_squad: 'squad', better_class: 'class', job_on: 'jobon', job_off: 'joboff', brave: 'brave', careful: 'careful', balanced: 'balanced', cancel_all: 'cancel' };
+const ACTS = { get: 'goal', first: 'goal', climb: 'push', farm: 'farm', stay: 'hold', go_to_floor: 'goto', play_normally: 'resume', ascend: 'ascend', never_ascend: 'noascend', may_ascend: 'yesascend', transcend: 'transcend', save: 'save', may_spend: 'spendfree', summon_heroes: 'summon', stop_summoning: 'nosummon', pull_relics: 'relics', call_mounts: 'mounts', fish: 'fish', mine: 'mine', garden: 'garden', tavern: 'town', rest: 'rest', back_to_stairs: 'stairs', world_boss: 'worldboss', weekly_dungeon: 'dungeon', dailies: 'dailies', make: 'grind', enhance: 'enhance', tower_and_arena: 'trials', raid: 'raids', forge: 'forge', best_setup: 'gear', best_weapon: 'wield', level_squad: 'squad', better_class: 'class', job_on: 'jobon', job_off: 'joboff', brave: 'brave', careful: 'careful', balanced: 'balanced', cancel_all: 'cancel' };
 const THINGS = ['gold', 'gems', 'xp', 'comets', 'shards', 'embers', 'curios', 'treats'];
 const WHENS = ['floor', 'level', 'have', 'stuck', 'time_of_day', 'every_minutes', 'in_minutes'], LOOK = ['none', 'status', 'helps', 'road', 'plan', 'weapon', 'best', 'boss', 'stuck', 'have', 'rate', 'eta', 'did', 'rules', 'worth', 'strong'];
 const when = { type: 'object', properties: { if: { type: 'string', enum: WHENS }, number: { type: 'number' }, thing: { type: 'string' }, daily: { type: 'boolean' } }, required: ['if'], additionalProperties: false };
@@ -31,6 +32,8 @@ do: only what the player really asks for. Empty for questions and small talk. Ne
 Orders: ${Object.keys(ACTS).join(', ')}.
 Fields of an order: floor (climb, go_to_floor), minutes (how long), amount, thing, until (a condition that ends it).
 thing for farm, save, may_spend: ${THINGS.join(', ')}. "save" with amount keeps that much and spends the rest.
+get: something the player wants to have; it stays on the list until we have it. thing: five-star heroes, mythic relics, legendary mounts, SSS weapon, pets, curios, weeklies, level, tower; amount: how many.
+first: puts a thing before everything else (weeklies, dailies, heroes, relics, mounts, squad, forge, climb, gold, curios).
 thing for make: the name of a weapon, class or material. thing for enhance: a slot (${Object.keys(ENH).join(', ')}) and maybe a type (${Object.keys(TYPES).join(', ')}), amount is the level.
 thing for job_on, job_off: ${Object.keys(SWITCHES).join(', ')}.
 Condition: {"if": ${WHENS.join(' | ')}, "number": n, "thing": what for have}. time_of_day: number is minutes after midnight (8 pm = 1200), "daily": true for every day.
@@ -52,7 +55,7 @@ export function facts(sim, text) {
   add('Time', `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}, ${d.getHours() * 60 + d.getMinutes()} minutes after midnight`); add('Now', flat(answer(sim, 'status'))); add('We', `level ${fmt(s.level)}, floor ${fmt(s.floor)}, deepest ever ${fmt(s.bestFloor)}, class ${classFor(s.cls).name}, ${fmt(s.stats.ascensions)} ascensions`); add('We have', flat(answer(sim, 'have')).replace(/^We have /, ''));
   add('Next boss', flat(answer(sim, 'boss'))); if (!s.place) add('What holds us back', flat(answer(sim, 'stuck'))); add('Ascending', flat(answer(sim, 'worth')));
   if (/strong|weak|upgrade|help|better|improve|focus|next|advice|lakas|spend|best/.test(t)) add('What helps most, tried on paper', short(flat(answer(sim, 'helps')), 420)); if (/far|deep|ahead|wall|floor/.test(t)) add('Road ahead', short(flat(answer(sim, 'road')), 360));
-  add('Standing orders', p.rules.length ? p.rules.map((r) => `when ${inWords(r.when)}: ${r.todo.map(phrase).join(', then ')}`).join('; ') : 'none'); if (p.queue.length) add('After that', p.queue.map(phrase).join(', then ')); if (p.notes.length) add('The player told me', p.notes.slice(0, 6).join('; ')); if (p.words.length) add('Their words', p.words.slice(0, 8).map(([x, y]) => `"${x}" means "${y}"`).join('; '));
+  if (p.goals.length) add('Goals, first one first', p.goals.map((o) => `${Goals.words(o)} (${Goals.count(s, o)})`).join('; ')); add('Standing orders', p.rules.length ? p.rules.map((r) => `when ${inWords(r.when)}: ${r.todo.map(phrase).join(', then ')}`).join('; ') : 'none'); if (p.queue.length) add('After that', p.queue.map(phrase).join(', then ')); if (p.notes.length) add('The player told me', p.notes.slice(0, 6).join('; ')); if (p.words.length) add('Their words', p.words.slice(0, 8).map(([x, y]) => `"${x}" means "${y}"`).join('; '));
   const own = Lore.named(sim, text); if (own) add('Ours', short(flat(own.say()), 260)); const f = Lore.find(text); if (f) for (const x of [f.d, ...f.more].slice(0, 3)) add('Wiki', short(Lore.tellOf(x), 330)); return l.join('\n');
 }
 /** Everything to send: [{ role, content }] */
@@ -72,7 +75,7 @@ function when_(w) {
 }
 /** One order of the model, turned into one of the pilot's. null when it makes no sense in the game. */
 function step_(x, sim) {
-  const i = Object.hasOwn(ACTS, x?.act || '') && ACTS[x.act]; if (!i) return null; const a = { i }, n = pos(x.amount), sec = pos(x.minutes) * 60;
+  const i = Object.hasOwn(ACTS, x?.act || '') && ACTS[x.act]; if (!i) return null; if (i === 'goal') { const what = String(x.thing || '').slice(0, 80), g = Goals.read(`get ${pos(x.amount) || ''} ${what}`) || Goals.topic(what); return g ? order({ i: 'goal', goal: { ...g, ...(x.act === 'first' ? { first: true } : {}) } }) : null; } const a = { i }, n = pos(x.amount), sec = pos(x.minutes) * 60;
   if (['push', 'goto'].includes(i) && pos(x.floor)) a.floor = Math.round(pos(x.floor)); if (i === 'goto' && !a.floor) return null; if (sec && ['farm', 'hold', 'goto', 'fish', 'mine', 'garden', 'town', 'rest', 'resume'].includes(i)) a.sec = sec;
   if (['farm', 'save', 'spendfree'].includes(i)) { const r = thingOf(x.thing); if (r) a.res = r; else if (x.thing && i === 'farm') { const id = itemIn(tidy(x.thing)); if (id) return { i: 'grind', id, n: n || 100 }; } if (i === 'save') { a.res ??= 'gems'; if (n) a.n = n; } }
   if (i === 'summon' && n) a.n = Math.min(100, n); if (i === 'jobon' || i === 'joboff') { const k = tidy(x.thing || ''), j = Object.keys(SWITCHES).find((y) => y === k) || Object.keys(SWITCHES).find((y) => k && tidy(SWITCHES[y][0]).includes(k)); if (!j) return null; a.job = j; }

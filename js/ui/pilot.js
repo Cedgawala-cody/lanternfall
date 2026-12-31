@@ -4,12 +4,13 @@ import { page, btn } from './page.js';
 import { say, choose, called, phrase } from '../features/pilot.js';
 import { words, thinks } from '../features/mind.js';
 import { fmt } from '../core/bignum.js';
+import * as Goals from '../features/goals.js';
 import { facePic, moodOf } from './cockpit.js';
 import { ponder } from './deepmind.js';
 
 const ago = (at) => { const m = Math.floor((Date.now() - at) / 60000); return m < 1 ? '' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : new Date(at).toLocaleDateString(); };
 export { facePic };
-const START = ['What would help most?', 'How far can we get?', 'Make a plan for tonight', 'Which weapon is best now?', 'Why are we stuck?', 'If we get stuck, farm gold for 20 minutes, then push again', 'What can you do?'];
+const START = ['Get me 5 five-star squad mates', 'Can you do the weeklies?', 'Prioritize heroes over relics', 'How are my goals?', 'What would help most?', 'How far can we get?', 'Make a plan for tonight', 'Which weapon is best now?', 'Why are we stuck?', 'If we get stuck, farm gold for 20 minutes, then push again', 'What can you do?'];
 export function createTalk(root, g) {
   const face = h('span.pfacebox', {}, facePic(64)), name = h('h2'), doing = h('p'), head = h('section.phead', {}, face, h('div', {}, name, doing)), logBox = h('div.plog', { role: 'log', 'aria-live': 'polite' }), chips = h('div.pchips'), orders = h('div.porders');
   const inp = h('input', { type: 'text', maxlength: '600', placeholder: 'Tell me what to do, or ask me anything about the game', 'aria-label': 'Talk to your pilot', autocomplete: 'off' });
@@ -25,11 +26,12 @@ export function createTalk(root, g) {
   function bubble(m, last) { return h(`div.pmsg.${m.w === 'me' ? 'me' : 'it'}`, {}, m.w === 'me' ? null : facePic(30, P().skin), h('div', {}, h('p', {}, m.t), m.c && last && h('div.pchoice', {}, m.c.map((c) => btn(c[0], () => think(() => choose(g.sim, c)), '.slim'))), ago(m.at) && h('small', {}, ago(m.at)))); }
   function draw(force) {
     const p = P(), w = thinks(g.sim) && words(g.sim); text(name, called(g.s)); text(doing, !g.s.auto.on ? 'Hands off the controls' : p.now ? `Your order: ${phrase(p.now)}` : g.s.place ? 'Taking a break with you' : w ? w.doing : 'Looking around');
-    const l = p.log, key = JSON.stringify([l.length, l.at(-1)?.at, l.at(-1)?.t, wait, p.now, p.queue, p.rules.map((r) => r.id), p.words, p.notes, p.name, Math.floor(Date.now() / 60000)]); if (key === drawn && !force) return; drawn = key;
+    const l = p.log, key = JSON.stringify([l.length, l.at(-1)?.at, l.at(-1)?.t, wait, p.now, p.queue, p.goals.map((o) => [o.id, Goals.count(g.s, o)]), p.rules.map((r) => r.id), p.words, p.notes, p.name, Math.floor(Date.now() / 60000)]); if (key === drawn && !force) return; drawn = key;
     const shown = wait && l.at(-1)?.w === 'it' ? l.slice(0, -1) : l, look = `${p.skin}${moodOf(g)}`; if (face.dataset.look !== look && !wait) { face.dataset.look = look; face.replaceChildren(facePic(64, p.skin, moodOf(g))); } logBox.replaceChildren(...(shown.length ? shown.slice(-40).map((m, i, a) => bubble(m, i === a.length - 1)) : [bubble({ w: 'it', t: `Hello! I am ${called(g.s)}, your pilot. Tell me what you want in your own words, and I do it, also while you are away. You can give me goals, set rules, or just ask why something happens.`, at: Date.now() }, true)]), ...(wait ? [h('div.pmsg.it', {}, facePic(30, P().skin), h('div.pdots', {}, h('i'), h('i'), h('i')))] : []));
     logBox.scrollTop = logBox.scrollHeight; p.seen = l.length; chips.replaceChildren(...START.map((t) => h('button.pchip', { type: 'button', onclick: () => send(t === 'Push to the next boss' ? `Push to floor ${Math.ceil((g.s.runBest + 1) / 5) * 5}` : t) }, t)));
     const row = (label, words_, off) => h('div.porder', {}, h('b', {}, label), h('span', {}, words_), h('button.px', { type: 'button', 'aria-label': `Forget: ${words_}`, onclick: () => { off(); g.changed(true); draw(true); } }, '\u00d7')), list = [];
     if (p.now) list.push(row('Now', phrase(p.now), () => say(g.sim, 'cancel'))); p.queue.forEach((a, i) => list.push(row('Then', phrase(a), () => p.queue.splice(i, 1)))); for (const r of p.rules) list.push(row(r.when.k === 'every' ? 'Again and again' : 'Rule', `${ruleText(r)}`, () => { p.rules = p.rules.filter((x) => x !== r); }));
+    p.goals.forEach((o, i) => list.push(row(`Goal ${i + 1}`, `${Goals.cap(Goals.words(o))}: ${Goals.count(g.s, o)}`, () => Goals.drop(g.s, o.id))));
     p.words.forEach((w) => list.push(row('Word', `\u201c${w[0]}\u201d means \u201c${w[1]}\u201d`, () => { p.words = p.words.filter((x) => x !== w); }))); p.notes.forEach((n) => list.push(row('Note', n, () => { p.notes = p.notes.filter((x) => x !== n); })));
     show(orders, list.length > 0); orders.replaceChildren(h('h3', {}, 'What you told me'), ...list);
   }

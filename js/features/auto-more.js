@@ -18,6 +18,7 @@ import { accept, deny, ask, learned, guildLevel, roomLeft, hold, chance, might }
 import { free, buildRoom, roomPrice, meetingReady, callMeeting, holdMeeting, feastPrice, raidReady, topTier, outlook } from '../engine/house.js';
 import { GOODS, LOOK_PRICE, buyFest, sync as festival } from './season.js';
 import { LANDS, NEAR } from './war.js';
+import { keep } from './goals.js';
 import { call, mountInfo, sendHome as mountsHome } from './mounts.js';
 import { letGo, worth as petWorth } from './pets.js';
 
@@ -66,7 +67,7 @@ export function shops(sim, did) {
   const s = sim.s, bought = [];
   for (const id of SHOP_KEYS) for (const o of [...s.shops[id].stock]) {
     if (!canBuy(s, id, o) || (SHOPS[id].currency !== 'gold' && !s.auto.gemshop)) continue;
-    const c = price(s, id, o).amount, gold = SHOPS[id].currency === 'gold', ok = (share) => (gold ? small(s, c, share) : D(c).lte(Math.max(0, s.gems - s.auto.reserve) * share));
+    const c = price(s, id, o).amount, gold = SHOPS[id].currency === 'gold', ok = (share) => (gold ? small(s, c, share) : D(c).lte(Math.max(0, s.gems - keep(s)) * share));
     // Warp potions stay on the shelf: they are more fun by hand, and must not run inside another leap in time.
     const want = o.type === 'gear' ? ok(0.5) && sim.isUpgrade(o.item) : o.type === 'boost' ? o.k !== 'warp' && ok(0.3) : o.type === 'buff' ? ok(0.1) : ok(0.25);
     if (!want) continue;
@@ -147,6 +148,6 @@ export function raids(sim, did) {
 export function cls(sim, did) {
   const s = sim.s; if (altarFree(s)) { rollAltar(s, Date.now(), sim.rng); did.push('Rolled the free set of classes'); }
   const i = s.altar.offers.reduce((b, c, j) => (c.score > (s.altar.offers[b]?.score ?? -1) ? j : b), -1), c = s.altar.offers[i];
-  if (!c || c.score < s.cls.score + 1 || s.gems - classPrice(c.score) < s.auto.reserve || !takeClass(s, i)) return false;
+  if (!c || c.score < s.cls.score + 1 || s.gems - classPrice(c.score) < keep(s) || !takeClass(s, i)) return false;
   did.push(`New class: ${classFor(c).name}`); return true;
 }

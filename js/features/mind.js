@@ -17,8 +17,13 @@ import { num, int } from './clean.js';
 import { bestWeapon } from './foresight.js';
 import { itemName } from '../engine/items.js';
 
-export const fresh = () => ({ bias: 0, seen: 0, right: 0, from: 0, arm: 1, runs: [[0, 0], [0, 0], [0, 0]] });
-export const clean = (r) => (r && typeof r === 'object' ? { bias: num(r.bias, 0, -0.5, 0.5), seen: int(r.seen), right: int(r.right), from: num(r.from, 0), arm: int(r.arm, 1, 0, 2), runs: [0, 1, 2].map((i) => [num(r.runs?.[i]?.[0], 0, 0, 1e6), num(r.runs?.[i]?.[1], 0, 0, 1e6)]) } : fresh());
+/* Habits: how much it cares about armour, the squad, daring and starting over. 1 is the middle. They were found by practice, and
+   practice goes on in every player's own game: see practice.js. */
+export const HABITS = { armour: ['armour and life', 0.2, 5], squad: ['the squad\u2019s levels', 0.2, 5], daring: ['close bosses', 0.3, 3], restless: ['starting over', 0.3, 4], leap: ['a big leap before starting over', 0.3, 6], riches: ['stars that bring gold', 0.2, 5] };
+export const BORN = { armour: 0.6, squad: 1, daring: 1, restless: 1.5, leap: 1, riches: 1 };
+const habitsOf = (r) => Object.fromEntries(Object.entries(HABITS).map(([k, [, lo, hi]]) => [k, num(r?.[k], BORN[k], lo, hi)]));
+export const fresh = () => ({ habits: { ...BORN }, tries: 0, wins: 0, better: 0, news: '', bias: 0, seen: 0, right: 0, from: 0, arm: 1, runs: [[0, 0], [0, 0], [0, 0]] });
+export const clean = (r) => (r && typeof r === 'object' ? { habits: habitsOf(r.habits), tries: int(r.tries), wins: int(r.wins), better: num(r.better, 0, 0, 1000), news: typeof r.news === 'string' ? r.news.slice(0, 160) : '', bias: num(r.bias, 0, -0.5, 0.5), seen: int(r.seen), right: int(r.right), from: num(r.from, 0), arm: int(r.arm, 1, 0, 2), runs: [0, 1, 2].map((i) => [num(r.runs?.[i]?.[0], 0, 0, 1e6), num(r.runs?.[i]?.[1], 0, 0, 1e6)]) } : fresh());
 export const thinks = (sim) => !!sim.plus && sim.s.auto.on && sim.s.auto.think;
 
 /* ---------- Seeing a fight before it happens ---------- */
@@ -54,7 +59,7 @@ const worth = (st, f) => { const p = forecast(st, f, isBoss(f)); return p.margin
 export function spend(sim, heroes, forge, limit = 150) {
   const s = sim.s, frail = sim.mind?.lack === 'life', parts = { atk: D(HERO.atk), hp: D(HERO.hp), def: D(HERO.def) }, own = {}; let forged = 0, n = 0;
   for (const k of SLOT_KEYS) { own[k] = s.equipped[k] ? mainStat(s.equipped[k], s.forge[k]) : D(0); parts[SLOTS[k].stat] = parts[SLOTS[k].stat].add(own[k]); }
-  const step = Math.log10(CURVE.forge.growth), care = { atk: 1, hp: frail ? 0.9 : 0.25, def: frail ? 0.7 : 0.2 }, lift = (Math.log10(HERO_RULES.perLevel) + Math.log10(HERO_RULES.jump) / HERO_RULES.every) / HERO_RULES.size;
+  const step = Math.log10(CURVE.forge.growth), H = s.auto.mind.habits, care = { atk: 1, hp: (frail ? 0.9 : 0.25) * H.armour, def: (frail ? 0.7 : 0.2) * H.armour }, lift = H.squad * (Math.log10(HERO_RULES.perLevel) + Math.log10(HERO_RULES.jump) / HERO_RULES.every) / HERO_RULES.size;
   while (n++ < limit) {
     let best = null, top = 0;
     if (heroes && s.heroes.line.length) { const o = s.heroes.line.map((id) => s.heroes.own[id]).reduce((a, b) => (b.lv < a.lv ? b : a)), c = levelCost(o.lv); if (c.lte(s.gold)) { top = lift / c.div(s.gold).toNumber(); best = () => { s.gold = s.gold.sub(c); o.lv++; }; } }
@@ -116,8 +121,10 @@ function study(sim) {
 }
 /** Soul Shards: what each star is worth, divided by its price. */
 const STAR = { wick: 1, glass: 0.55, oil: 0.75, primer: 0.6, tally: 0.8, stride: 1.2, leash: 3, keyring: 3, anvil: 1.5, bellows: 0.5, moth: 0.6, clover: 0.4, flicker: 0.6, flare: 0.9 };
+const RICH = new Set(['tally', 'clover', 'bellows', 'moth']);
 export function stars(s) {
-  for (let n = 0; n < 2000; n++) { const k = Object.keys(CONSTELLATION).filter((id) => canBuyNode(s, id)).sort((x, y) => STAR[y] / nodeCost(s, y).toNumber() - STAR[x] / nodeCost(s, x).toNumber())[0]; if (!k) break; buyNode(s, k); }
+  const R = s.auto?.mind?.habits?.riches ?? 1, W = (k) => STAR[k] * (RICH.has(k) ? R : 1);
+  for (let n = 0; n < 2000; n++) { const k = Object.keys(CONSTELLATION).filter((id) => canBuyNode(s, id)).sort((x, y) => W(y) / nodeCost(s, y).toNumber() - W(x) / nodeCost(s, x).toNumber())[0]; if (!k) break; buyNode(s, k); }
 }
 
 /* ---------- Where to fight, and when to go back ---------- */
@@ -133,7 +140,7 @@ function pasture(sim, top) {
 const SURE = 0.02;
 function plan(sim) {
   const s = sim.s, m = sim.mind, a = s.auto, f = m.wall = wallOf(s), p = m.view = forecast(sim.st, f, isBoss(f));
-  m.margin = p.margin + a.mind.bias; m.lack = p.life < p.hurt ? 'life' : 'damage'; const o = a.pilot, nerve = 0.06 * o.style, ready = m.margin + nerve >= SURE;
+  m.margin = p.margin + a.mind.bias; m.lack = p.life < p.hurt ? 'life' : 'damage'; const o = a.pilot, nerve = 0.06 * o.style + 0.05 * (a.mind.habits.daring - 1), ready = m.margin + nerve >= SURE;
   if (sim.trial || sim.duel || sim.raid || s.place) return;
   if (o.farm && !o.hold) { const at = pasture(sim, f); if (Math.abs(at - s.floor) > 1 && sim.phase !== 'down') { const r = s.retry; sim.goTo(at); s.retry = r; } return; }      // told to farm
   if (!s.autoAdvance) return;
@@ -165,7 +172,7 @@ export function gain(s) {
   const v = gain_(s); known = { s, a: A, best: s.runBest, t: T, v }; return v;
 }
 function gain_(s) {
-  const c = { constellation: { ...s.constellation }, shards: s.shards.add(shardGain(s)) }, was = s.constellation; stars(c);
+  const c = { constellation: { ...s.constellation }, shards: s.shards.add(shardGain(s)), auto: s.auto }, was = s.constellation; stars(c);
   let g = 0; for (const k of ['wick', 'glass', 'oil', 'primer']) g += ((c.constellation[k] || 0) - (was[k] || 0)) * { wick: 0.097, glass: 0.05, oil: 0.03, primer: 0.02 }[k];
   return g + Math.log10((1 + ASCEND.perAscension * (s.stats.ascensions + 1)) / (1 + ASCEND.perAscension * s.stats.ascensions));
 }
@@ -176,8 +183,8 @@ export function ripe(sim) {
   const s = sim.s, k = s.auto.mind, now = s.stats.playTime, W = 300; if (now < k.from) k.from = now;
   const t = now - k.from, m = sim.mind; if (!m) return false;
   if (!m.look || m.look.run !== k.from || now < m.look.at) { m.look = { run: k.from, at: now, best: s.runBest }; m.slow = false; return false; }
-  if (now - m.look.at >= W) { const pace = (s.runBest - m.look.best) / s.runBest / ((now - m.look.at) / 600); m.look.at = now; m.look.best = s.runBest; m.slow = t >= W && pace < 0.02 * HASTE[k.arm]; }
-  return !!m.slow && gain(s) >= 0.3;
+  if (now - m.look.at >= W) { const pace = (s.runBest - m.look.best) / s.runBest / ((now - m.look.at) / 600); m.look.at = now; m.look.best = s.runBest; m.slow = t >= W && pace < 0.02 * HASTE[k.arm] * k.habits.restless; }
+  return !!m.slow && gain(s) >= 0.3 * k.habits.leap;
 }
 export function reward(sim) { const s = sim.s, k = s.auto.mind, h = (s.stats.playTime - k.from) / 3600; if (h < 0.05 || !canAscend(s)) return; for (const r of k.runs) { r[0] *= 0.85; r[1] *= 0.85; } k.runs[k.arm][0]++; k.runs[k.arm][1] += gain(s) / (h + 0.05); }
 export const newRun = (s) => { const k = s.auto.mind; k.from = s.stats.playTime; const n = k.runs.reduce((a, r) => a + r[0], 0), avg = k.runs.map((r) => (r[0] ? r[1] / r[0] : 0)), top = Math.max(...avg, 1e-9), worth_ = k.runs.map((r, i) => (r[0] < 0.2 ? (i === 1 ? 3 : 2) : avg[i] / top + 0.22 * Math.sqrt(Math.log(n + 1) / r[0]))); k.arm = worth_.indexOf(Math.max(...worth_)); };
