@@ -19,6 +19,7 @@ import { TITLE_KEYS, rankOf, titleOf, bossTitles, findTitle, FOUND } from './con
 import { person, line } from './config/people.js';
 import { visit, leave } from './engine/town.js';
 import { Library } from './engine/library.js';
+import { orePic } from './engine/oreart.js';
 import { art } from './engine/art.js';
 import { Sim } from './engine/sim.js';
 import { Renderer } from './ui/renderer.js';
@@ -210,6 +211,7 @@ function connectFeedback(g) {
   g.bus.on('trial', () => g.chimes.play('boss'));
   g.bus.on('trialEnd', (r) => { if (!r || r.t) return; g.chimes.play(r.won ? 'legendary' : 'fail'); g.toast(r.kind === 'tower' ? (r.won ? `Tower floor ${r.floor} cleared: +${r.got.gems} gems${r.got.comets ? ', a Comet Ticket' : ''}${r.got.egg ? ', an egg' : ''}` : `Tower floor ${r.floor} held. Come back stronger.`) : r.result.won ? `${r.name} is beaten! +${r.result.won.gems} gems, 2 Comet Tickets and an egg` : `You took ${(r.result.dealt * 100).toFixed(1)}% off ${r.name}`, { ms: 7000 }); g.changed(true); });
   g.bus.on('hatch', (p) => { g.chimes.play('rare'); g.toast(`An egg hatched: ${petInfo(p).name}, a ${petInfo(p).kind}`, { color: '#8ee08a', pic: art.pet(new Image(), petInfo(p).look) }); g.changed(true); });
+  g.bus.on('rarefind', (d) => { g.chimes.play('legendary'); g.toast(`Rare find: ${d.name}! After ${d.tries} bosses.`, { color: '#ff9ad8', pic: Object.assign(new Image(), { src: orePic(d.pic, '#ff9ad8') }) }); g.changed(true); });
   g.bus.on('card', (c) => { if (c.boss) { g.chimes.play('legendary'); g.toast(`Boss card found: ${c.name}`, { color: 'var(--gold)', pic: art.applyEnemy(new Image(), { name: c.name, art: c.art, color: c.color }) }); } g.changed(); });
   g.bus.on('rival', (r) => { if (g.renderer.visible) g.toast(`You passed your rival: \u201c${r.line}\u201d +${r.gems} gems`, { ms: 6000 }); });
   g.bus.on('war', (r) => { g.toast(`The guild war is over. Place ${r.place}: +${r.gems} gems, ${r.comets} Comet Tickets, ${r.marks} Guild Marks`, { color: 'var(--gold)', ms: 9000 }); g.changed(true); });

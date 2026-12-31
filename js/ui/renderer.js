@@ -20,6 +20,8 @@ import trials from './tabs/trials.js';
 import friends from './tabs/friends.js';
 import home from './tabs/home.js';
 import craft from './tabs/craft.js';
+import grind from './tabs/grind.js';
+import { ready as grindReady } from '../features/grind.js';
 import festival from './tabs/festival.js';
 import photo from './tabs/photo.js';
 import autopilot from './tabs/autopilot.js';
@@ -49,7 +51,7 @@ import { addBanner } from './banner.js';
 /* Five groups along the bottom (keys 1 to 5), the pages of the open group in a row above the page.
    Groups marked true have no button of their own: they are opened from the Menu button at the top right. */
 const MENU = [
-  ['battle', 'Battle', 'sword', [arena, quests, trials, ascension, ranks]], ['team', 'Heroes', 'shirt', [squad, loadout, classes, skills, pets]], ['pull', 'Summon', 'comets', [summon]],
+  ['battle', 'Battle', 'sword', [arena, quests, grind, trials, ascension, ranks]], ['team', 'Heroes', 'shirt', [squad, loadout, classes, skills, pets]], ['pull', 'Summon', 'comets', [summon]],
   ['world', 'World', 'mug', [explore, town, online, guild, home, craft, friends]], ['trade', 'Shops', 'shop', [shops, festival, topup]],
   ['style', 'Looks', 'hat', [wardrobe, titles, photo], true], ['more', 'Game', 'gear', [autopilot, settings], true],
 ];
@@ -186,7 +188,7 @@ export class Renderer {
   }
   badges() {
     const { s } = this.g, set = (id, n) => { const d = this.tabs[id].dot; show(d, n); if (n) text(d, n); };
-    set('quests', questsReady(s) + readyCount(s)); set('guild', s.guild?.applicants.length || 0);
+    set('quests', questsReady(s) + readyCount(s)); set('grind', grindReady(s)); set('guild', s.guild?.applicants.length || 0);
     set('summon', canWish(s, 10) || canPull(s, 'relics', 10) || canPull(s, 'companions', 10) || s.mounts.bridles >= 10 ? '10\u00d7' : 0);
     set('trials', s.auto.on && s.auto.trials ? 0 : (strikesLeft(s) || 0) + tickets(s)); set('skills', s.auto.on && s.auto.learn ? 0 : pointsLeft(s)); show(this.tabs.ranks.btn, this.g.cloud?.board && this.tabs.ranks.group === this.tabs[this.current].group); show(this.tabs.festival.btn, this.tabs.festival.group === this.tabs[this.current].group);
     set('ascension', canAscend(s) && !s.stats.ascensions ? '!' : 0);

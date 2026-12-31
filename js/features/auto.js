@@ -13,6 +13,7 @@ import { wish, canWish, price, trade, WISH } from './wish.js';
 import { slotStrongest } from '../engine/gacha.js';
 import { claimAll, canAscend, ascend, canTranscend, transcend, emberGain, canBuyNode, nodeCost, buyNode } from '../engine/progress.js';
 import { claimQuests } from '../engine/quests.js';
+import * as Grind from './grind.js';
 import { CONSTELLATION } from '../config/balance.js';
 import { num } from './clean.js';
 import * as Mind from './mind.js';
@@ -45,7 +46,8 @@ export const SWITCHES = {
   contest: ['Duels and the weekly dungeon', 'Fights your daily duels and tries the dungeon twice a day.', false, 'modes'],
   spend:  ['Spend Pearls, Quartz and Clovers', 'Buys from the three shops whatever costs less than a tenth of the purse.', false, 'modes'],
   breed:  ['Breed pets', 'Pairs your two best grown pets while treats are plenty.', false, 'modes'],
-  claim:  ['Collect rewards', 'Quests, milestones, daily gifts and party stories.', true, 'far'],
+  dailies: ['Do dailies and weeklies', 'Fishes, digs and hunts for the daily and weekly quests of the earned classes. For Autopilot+.', false, 'far'],
+  claim:  ['Collect rewards', 'Quests, dailies, weeklies, milestones, daily gifts and party stories.', true, 'far'],
   cls:    ['Find better classes', 'Takes the free daily roll, and buys a class a full letter better, keeping your gem reserve.', false, 'far'],
   ascend: ['Ascend when stuck', 'When half an hour brings hardly any new floors. Also spends the Soul Shards.', false, 'far'],
   transcend: ['Transcend when stuck', 'The same, one step further: five ascensions and floor 200 become Embers.', false, 'far'],
@@ -75,6 +77,7 @@ export function run(sim) {
   if (now - (sim.slowAt ?? -1e9) >= 30 || now < sim.slowAt) {
     sim.slowAt = now;
     if (a.claim) {
+      for (const w of [false, true]) { const l = Grind.claimAll(sim, w); if (l.length) did.push(`${w ? 'Weekly' : 'Daily'} quest${l.length > 1 ? 's' : ''} done: ${l.map((q) => q.name).join(', ')}`); if (l.some((q) => q.mark)) did.push('All dailies done: +1 Day Mark'); }
       if (dailyReady(s)) { const d = claimDaily(s); did.push(`Daily gift: ${d.text}`); }
       claimAll(s); if (claimQuests(s, sim.st).count) dirty = true;
       openTales(s); for (const m of s.party) if (tale(s, m).ready) { claimTale(s, m); did.push('A party story moved on'); }

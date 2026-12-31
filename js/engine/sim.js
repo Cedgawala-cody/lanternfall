@@ -28,6 +28,7 @@ import { home as pilotHome } from '../features/pilot.js';
 import { warm, addEgg, find as findPet, PETS } from '../features/pets.js';
 import { CARDS, findCard, trim as trimCards } from '../features/skills.js';
 import { gather } from '../features/craft.js';
+import * as Grind from '../features/grind.js';
 import { festivalAt, sync as syncFestival } from '../features/season.js';
 import { chase } from '../features/bonds.js';
 import { tickWar } from '../features/war.js';
@@ -410,7 +411,7 @@ export class Sim {
     this.addXp(curve(CURVE.xp, f - 1).mul(this.st.xp).mul(mult));
     this.heal(HERO.healOnKill);
 
-    s.cls.kills++; this.keepsakes(e);
+    s.cls.kills++; this.keepsakes(e); const rare = Grind.drops(this, e, biomeOf(f).id); if (rare) { this.recompute(); this.log(`Rare find: ${rare.name}, after ${rare.tries} bosses`, '#ff9ad8'); this.bus.emit('rarefind', rare); }
     if (e.elite) {
       s.stats.elites++; s.gems += GEMS.elite * (this.event?.gems || 1);
       if (this.rng() < SHRINE.chance) { const b = randomBuff(this.rng); this.gainBuff(b.k, b.p, SHRINE.minutes, `${e.name} left behind`); }
@@ -658,6 +659,7 @@ export class Sim {
   }
   /** Hands-off chores: runs every couple of seconds live and regularly while offline. */
   chores() {
+    Grind.tick(this);
     for (const d of tickGuild(this.s, Date.now(), this.rng)) this.bus.emit('guild', d);
     if (this.s.place) restock(this.s);
     this.festive = !!syncFestival(this.s);
@@ -707,7 +709,8 @@ export class Sim {
       const used = this.encounter();
       t += used; s.stats.playTime += used; n++; this.passTime(used);
       if (s.stats.playTime >= this.buffEnd) this.expireBuffs();
-      if (++sinceForge >= gap) { sinceForge = 0; this.chores(); const ms = clock() - from; if (ms > 4000) break; gap = ms > 2500 ? 400 : ms > 1200 ? 100 : 25; }      // nobody should wait long for a page to open: the rest is averaged
+      if (++sinceForge >= gap) { sinceForge = 0; this.ago = total - t; this.chores(); const ms = clock() - from; if (ms > 4000) break; gap = ms > 2500 ? 400 : ms > 1200 ? 100 : 25;
+        const o = s.auto.pilot; if (s.place && o.left > 0 && (s.fishing.on || s.mining.on || s.farm.on)) { const use = Math.min(o.left, total - t); this.work(use); t += use; o.left -= use; if (o.left <= 0) { this.ago = total - t; pilotHome(this); this.chores(); } else break; } }      // nobody should wait long for a page to open: the rest is averaged
     }
     if (t < total) {                              // very long gap: extend at the average rate
       const left = total - t, k = left / t, now = this.snapshot();
@@ -716,10 +719,10 @@ export class Sim {
       this.addXp(curve(CURVE.xp, s.floor - 1).mul(this.st.xp).mul(now.kills - before.kills).mul(k));
       s.stats.kills += Math.floor((now.kills - before.kills) * k);
       s.stats.playTime += left; s.cls.kills += Math.floor((now.kills - before.kills) * k);
-      this.expireBuffs();
+      this.expireBuffs(); this.ago = 0; Grind.skipDays(this, left);
       this.chores();
     }
-    this.bus.quiet = false;
+    this.ago = 0; this.bus.quiet = false;
     this.acc = 0; this.heroHp = this.st.hp;
     this.travel(0.3);
     this.dirty.inventory = true;

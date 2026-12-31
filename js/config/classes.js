@@ -65,7 +65,9 @@ export const BOONS = [['haste', 25], ['crit', 12], ['critDmg', 60], ['elem', 40]
 export const BANES = [['haste', -15], ['crit', -4], ['critDmg', -30], ['boss', -20], ['comp', -50], ['gold', -30], ['xp', -20], ['luck', -20], ['defPct', -40]];
 
 /* Classes that never appear at the altar. Their seeds are above every seed the game can roll. They only have boons. */
-export const SPECIAL = { beta: { seed: 2147483101, score: 7 }, sovereign: { seed: 2147483102, score: 7 }, moondancer: { seed: 2147483103, score: 7 } };
+export const SPECIAL = { beta: { seed: 2147483101, score: 7 }, sovereign: { seed: 2147483102, score: 7 }, moondancer: { seed: 2147483103, score: 7 },
+  /* Earned with Seals, see grind.js. */
+  vanguard: { seed: 2147483104, score: 7 }, tidecaller: { seed: 2147483105, score: 7 }, delver: { seed: 2147483106, score: 7 }, sage: { seed: 2147483107, score: 7 }, stormblade: { seed: 2147483108, score: 7 }, arbiter: { seed: 2147483109, score: 7 }, nightkeeper: { seed: 2147483110, score: 10 } };
 export const isSpecial = (seed) => Object.values(SPECIAL).some((x) => x.seed === seed);
 function beta() {
   return { name: 'Beta Player', note: 'For those who played before it was finished. It cannot be found at the altar.', el: 'storm', lean: 1.1, hat: 'betacap', arm: 'hammer', color: '#5b4bd6', boons: [['xp', 45], ['gold', 60], ['luck', 35], ['boss', 45]], banes: [],
@@ -76,7 +78,18 @@ const sovereign = () => ({ name: 'Lantern Sovereign', note: 'The light answers t
   skills: [skill('beam', 'light', 'Royal Radiance', 5, 0.32), skill('meteor', 'fire', 'Fall of a Thousand Lanterns', 9, 0.34), skill('bloom', 'light', 'Everburning Wick', 13, 0.32)] });
 const moondancer = () => ({ name: 'Moon Dancer', note: 'Steps between moonbeams. Only in the Store.', el: 'frost', lean: 1.1, hat: 'halo', arm: 'scythe', color: '#6a6fe0', boons: [['haste', 25], ['crit', 12], ['luck', 35], ['xp', 45]], banes: [],
   skills: [skill('slash', 'frost', 'Crescent Waltz', 5, 0.32), skill('rain', 'light', 'Falling Moonlight', 8, 0.34), skill('drain', 'shadow', 'Last Dance', 12, 0.36)] });
-const OWN = { [SPECIAL.beta.seed]: beta, [SPECIAL.sovereign.seed]: sovereign, [SPECIAL.moondancer.seed]: moondancer };
+/* Classes that have to be earned, day by day. */
+const earned = (name, note, el, hat, arm, color, boons, skills) => () => ({ name, note, el, lean: 1.1, hat, arm, color, boons, banes: [], skills: skills.map((k) => skill(...k)) });
+const EARNED = {
+  vanguard: earned('Ashen Vanguard', 'First into the kiln, last out of it.', 'fire', 'plume', 'hammer', '#a8402c', [['boss', 45], ['defPct', 60], ['critDmg', 60], ['regen', 1.5]], [['slash', 'fire', 'Banked Fury', 5, 0.32], ['nova', 'fire', 'Kiln Door', 9, 0.34], ['meteor', 'fire', 'Last Ember Standing', 13, 0.36]]),
+  tidecaller: earned('Tidecaller', 'The sea owes them a favour, and they keep asking.', 'frost', 'straw', 'spear', '#2f7fb0', [['luck', 35], ['regen', 1.5], ['comp', 90], ['gold', 60]], [['vortex', 'frost', 'Undertow', 5, 0.32], ['rain', 'frost', 'High Water', 8, 0.34], ['bloom', 'frost', 'Slack Tide', 13, 0.32]]),
+  delver: earned('Hollow Delver', 'Dug so deep that the dark got used to them.', 'shadow', 'mask', 'axe', '#54408f', [['critDmg', 60], ['crit', 12], ['gold', 60], ['elem', 40]], [['spikes', 'shadow', 'Cave-In', 5, 0.32], ['jaws', 'shadow', 'What Lives Below', 8, 0.34], ['drain', 'shadow', 'Take a Shift Off', 12, 0.36]]),
+  sage: earned('Verdant Sage', 'Talks to moss. The moss has started to answer.', 'venom', 'antlers', 'staff', '#3f7a3c', [['regen', 1.5], ['comp', 90], ['xp', 45], ['elem', 40]], [['bloom', 'venom', 'First Green', 5, 0.32], ['spikes', 'venom', 'Bramble Law', 8, 0.34], ['vortex', 'venom', 'Pollen Storm', 13, 0.34]]),
+  stormblade: earned('Stormblade', 'Never waits for the thunder.', 'storm', 'bandana', 'sword', '#c7a02a', [['haste', 25], ['crit', 12], ['critDmg', 60], ['boss', 45]], [['chain', 'storm', 'Before the Thunder', 5, 0.32], ['slash', 'storm', 'Split Sky', 8, 0.34], ['bolt', 'storm', 'Single Point', 11, 0.34]]),
+  arbiter: earned('Dawn Arbiter', 'Every debt is settled at sunrise.', 'light', 'halo', 'sword', '#d9b45a', [['gold', 60], ['xp', 45], ['elem', 40], ['defPct', 60]], [['beam', 'light', 'Verdict', 5, 0.32], ['nova', 'light', 'Court Is in Session', 9, 0.34], ['bloom', 'light', 'Pardon', 13, 0.32]]),
+  nightkeeper: earned('Keeper of the Long Night', 'A hundred days of work, three legends, and six masters. Then the night asked for a keeper.', 'shadow', 'crown', 'scythe', '#2c2360', [['critDmg', 60], ['haste', 25], ['boss', 45], ['elem', 40], ['xp', 45]], [['slash', 'shadow', 'Close the Shutters', 5, 0.34], ['meteor', 'shadow', 'The Moon Comes Down', 8, 0.36], ['drain', 'light', 'One Lantern Left', 12, 0.36]]),
+};
+const OWN = { [SPECIAL.beta.seed]: beta, [SPECIAL.sovereign.seed]: sovereign, [SPECIAL.moondancer.seed]: moondancer, ...Object.fromEntries(Object.keys(EARNED).map((k) => [SPECIAL[k].seed, EARNED[k]])) };
 const cache = new Map();
 export function classFor({ seed, score }) {
   const key = `${seed}|${score}`;
