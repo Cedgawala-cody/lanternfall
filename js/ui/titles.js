@@ -1,4 +1,5 @@
 /* titles.js - the title plate above the hero, and the page where you choose one. */
+import { rename } from './rename.js';
 import { guildLine, badgeOf } from './crest.js';
 import { paintName } from './paint.js';
 import { colours } from '../online/talk.js';
@@ -48,9 +49,7 @@ export default {
   id: 'titles', label: 'Titles', icon: 'crown',
   mount(root, g) {
     const now = h('div.titlenow'), list = h('div.titlelist');
-    const name = h('input', { type: 'text', maxlength: '20', 'aria-label': 'Your name', value: g.s.title.name });
-    const save = () => { g.s.title.name = name.value.trim().slice(0, 20) || 'Lamplighter'; name.value = g.s.title.name; g.changed(true); redraw(); };
-    name.addEventListener('change', save); name.addEventListener('keydown', (e) => { if (e.key === 'Enter') name.blur(); });
+    const name = h('b.pname'), change = h('button.btn.slim', { type: 'button', onclick: () => rename(g) }, 'Change name');
     const after = () => { g.sim.recompute(); g.chimes.play('rare'); g.changed(true); redraw(); }, choose = (v) => () => { g.s.title.pick = v; g.s.title.more = []; after(); }, wear = (id) => () => { const out = wearTitle(g.s, id); if (out) g.toast(`\u201c${out.text}\u201d made room. Buy another place to wear more at once.`); after(); };
     const total = h('p.titlefx'), room = h('button.btn.slim', { type: 'button', onclick: () => { if (buyPlace(g.s)) { g.toast(`You can now wear ${titlePlaces(g.s)} titles at once`, { color: 'var(--gold)' }); after(); } } }), places = h('span.dim');
     const auto = h('button.btn.slim', { type: 'button', onclick: choose('auto') }, 'Wear my strongest'), none = h('button.btn.slim.quiet', { type: 'button', onclick: choose('none') }, 'Take all off');
@@ -60,13 +59,13 @@ export default {
     const foundBox = h('div', {}, h('div.headrow', {}, h('div', {}, h('h2', {}, 'One of a kind'), count), paint), grid, h('div.row', { style: { 'justify-content': 'center', 'margin-top': '12px' } }, more));
     const nav = subnav([['earned', 'Earned', [list]], ['found', 'One of a kind', [foundBox]]]);
     root.append(h('div.headrow', {}, h('div', {}, h('h2', {}, 'Name and title'), h('p.dim.small', {}, 'Wear several at once. Every title you wear makes you stronger. The first three show above your head.')), h('div.row', {}, none, auto)),
-      h('div.well.titletop', {}, now, h('div.titleside', {}, h('label.row', {}, 'Your name', name), h('div.row.gap', {}, places, room), total)), nav.el, list, foundBox);
+      h('div.well.titletop', {}, now, h('div.titleside', {}, h('div.row.gap', {}, name, change), h('div.row.gap', {}, places, room), total)), nav.el, list, foundBox);
     let drawn = '';
     const redraw = () => { drawn = ''; view.update(); };
     const view = {
-      open() { drawn = ''; name.value = g.s.title.name; },
+      open() { drawn = ''; },
       update() {
-        paint.disabled = g.s.gems < FOUND.gems; room.disabled = g.s.gems < placePrice(g.s);
+        text(name, g.s.title.name); paint.disabled = g.s.gems < FOUND.gems; room.disabled = g.s.gems < placePrice(g.s);
         const { s } = g, ranks = TITLE_KEYS.map((id) => rankOf(s, id)), key = JSON.stringify([s.names, shown, ranks, s.title, s.cls.seed, TITLE_KEYS.map((id) => fmt(TITLES[id].value(s)))]);
         if (key === drawn) return;
         drawn = key;

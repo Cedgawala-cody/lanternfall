@@ -74,7 +74,7 @@ service cloud.firestore {
           ".validate": "newData.val() === now"
         },
         "name": {
-          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20"
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20 && !newData.val().contains('.') && !newData.val().contains('#') && !newData.val().contains('$') && !newData.val().contains('[') && !newData.val().contains(']') && !newData.val().contains('/') && (!root.child('names').child(newData.val().toLowerCase().replace(' ', '').replace('_', '').replace('-', '').replace('0', 'o').replace('1', 'l').replace('i', 'l').replace('3', 'e').replace('4', 'a').replace('5', 's').replace('7', 't').replace('8', 'b')).exists() || root.child('names').child(newData.val().toLowerCase().replace(' ', '').replace('_', '').replace('-', '').replace('0', 'o').replace('1', 'l').replace('i', 'l').replace('3', 'e').replace('4', 'a').replace('5', 's').replace('7', 't').replace('8', 'b')).child('u').val() === auth.uid)"
         },
         "text": {
           ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200"
@@ -108,7 +108,7 @@ service cloud.firestore {
           ".validate": "newData.val() === now"
         },
         "name": {
-          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20"
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20 && !newData.val().contains('.') && !newData.val().contains('#') && !newData.val().contains('$') && !newData.val().contains('[') && !newData.val().contains(']') && !newData.val().contains('/') && (!root.child('names').child(newData.val().toLowerCase().replace(' ', '').replace('_', '').replace('-', '').replace('0', 'o').replace('1', 'l').replace('i', 'l').replace('3', 'e').replace('4', 'a').replace('5', 's').replace('7', 't').replace('8', 'b')).exists() || root.child('names').child(newData.val().toLowerCase().replace(' ', '').replace('_', '').replace('-', '').replace('0', 'o').replace('1', 'l').replace('i', 'l').replace('3', 'e').replace('4', 'a').replace('5', 's').replace('7', 't').replace('8', 'b')).child('u').val() === auth.uid)"
         },
         "look": {
           ".validate": "newData.isString() && newData.val().length <= 4000"
@@ -734,6 +734,32 @@ service cloud.firestore {
         "$other": {
           ".validate": false
         }
+      }
+    },
+    "names": {
+      "$key": {
+        ".read": "auth != null",
+        ".write": "auth != null && (auth.uid === 'YOUR-PLAYER-ID' || ((!data.exists() || data.child('u').val() === auth.uid) && !root.child('banned').child(auth.uid).exists() && (!newData.exists() || newData.parent().parent().child('nameof').child(auth.uid).val() === $key)))",
+        ".validate": "newData.hasChildren(['u', 'n', 'at']) && newData.child('n').val().toLowerCase().replace(' ', '').replace('_', '').replace('-', '').replace('0', 'o').replace('1', 'l').replace('i', 'l').replace('3', 'e').replace('4', 'a').replace('5', 's').replace('7', 't').replace('8', 'b') === $key && (auth.uid === 'YOUR-PLAYER-ID' || !$key.matches(/^(admln|admlnlstrator|autopllot|dev|developer|gamemaster|gm|lampllghter|lanternfall|maker|mod|moderator|null|offlclal|support|system|traveller|undeflned)$/))",
+        "u": {
+          ".validate": "newData.val() === auth.uid"
+        },
+        "n": {
+          ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 20 && newData.val().matches(/^[A-Za-z0-9][A-Za-z0-9 _-]*$/)"
+        },
+        "at": {
+          ".validate": "newData.val() === now"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "nameof": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && newData.isString() && newData.parent().parent().child('names').child(newData.val()).child('u').val() === auth.uid && (!data.exists() || data.val() === newData.val() || !newData.parent().parent().child('names').child(data.val()).exists())",
+        ".validate": "newData.val().length >= 2 && newData.val().length <= 20"
       }
     }
   }
