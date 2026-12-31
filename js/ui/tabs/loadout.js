@@ -45,8 +45,8 @@ export default {
 
     const detail = h('div.detail.well');
     root.append(h('div.cols.loadout', {},
-      h('section', {}, h('div.row.spread', { style: { 'margin-bottom': '12px' } }, h('h2', {}, 'Worn gear ', overall), h('span.autonote.if-forge', {}, icon('auto', 18), 'Autopilot does the forging'), forgeAll), h('div.dressed', {}, you, h('div', {}, h('p', {}, 'What you equip is what you wear.'), cover)), gearBox,
-        h('p.dim.small', { style: { 'margin-top': '10px' } }, 'Forge levels belong to the slot, so new gear keeps them. Shift-click forges 10 times. Grades run F, E, D, C, B, A, S, SS, SSS, SSX, SXX, XXX and beyond, each from \u2212\u2212 to ++. They rate rarity and rolls, not item level.')),
+      h('section', {}, h('div.row.spread', { style: { 'margin-bottom': '12px' } }, h('h2', {}, 'Worn gear ', overall), h('span.autonote.if-forge', {}, icon('auto', 18), 'Autopilot does the forging'), h('button.btn.slim', { type: 'button', onclick: () => g.renderer.open('grind', false, 'enh') }, 'Enhance'), forgeAll), h('div.dressed', {}, you, h('div', {}, h('p', {}, 'What you equip is what you wear.'), cover)), gearBox,
+        h('p.dim.small', { style: { 'margin-top': '10px' } }, 'Weapons stay with you through every ascension and transcension, forge level included. Forge levels belong to the slot, so new gear keeps them. Shift-click forges 10 times. Grades run F, E, D, C, B, A, S, SS, SSS, SSX, SXX, XXX and beyond, each from \u2212\u2212 to ++. They rate rarity and rolls, not item level.')),
       h('section', {}, h('div.row.spread', { style: { 'margin-bottom': '12px' } }, h('h2', {}, 'Bag ', count), sorter), h('div.row', { style: { 'margin-bottom': '12px' } }, best, junk), empty, bag),
       h('section.detail-col', {}, h('h2', { style: { 'margin-bottom': '12px' } }, 'Details'), detail)));
 
@@ -73,7 +73,7 @@ export default {
         h('div.acts.fill', {},
           !worn && h('button.btn.go.slim', { type: 'button', onclick: () => { g.sim.wear(it); pick = { slot: it.slot }; g.gear(it.rar >= MYTHIC); } }, 'Equip'),
           h('button.btn.slim', { type: 'button', onclick: () => { it.lock = !it.lock; g.sim.dirty.inventory = true; g.changed(it.rar >= MYTHIC); view.update(); } }, it.lock ? 'Unlock' : 'Lock'),
-          !worn && !it.lock && h('button.btn.slim', { type: 'button', onclick: () => { g.sim.salvage(it.id); pick = null; g.changed(); view.update(); } }, [icon('dust', 16), `Salvage +${fmt(salvageValue(it).ceil())}`])),
+          !worn && !it.lock && h('button.btn.slim', { type: 'button', onclick: () => { g.sim.salvage(it.id); pick = null; g.changed(); view.update(); } }, [icon('dust', 16), `Salvage +${fmt(salvageValue(it, g.s.runBest).ceil())}`])),
         h('ul', {}, it.affixes.map((a) => h('li', {}, `+${a.v}% ${AFFIXES[a.k].name.toLowerCase()}`))),
         set && h('div.setbox', {}, h('b', { style: { color: set.color } }, `${set.name} set, ${have} worn`),
           h('div', { class: have >= 2 ? '' : 'off' }, `2 pieces: ${fxText(set.two)}`), h('div', { class: have >= 4 ? '' : 'off' }, `4 pieces: ${fxText(set.four)}`)),

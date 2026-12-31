@@ -25,6 +25,7 @@ export const SWITCHES = {
   trials: ['Fight trials', 'Tower floors you can win, daily boss strikes and arena duels.', true, 'fight'],
   raids:  ['Send out raids', 'Guild and dungeon raids with good odds, as soon as they are ready.', true, 'fight'],
   forge:  ['Forge gear', 'Spends about half your gold and all your dust on the weakest slot.', true, 'grow'],
+  enhance: ['Enhance weapon, class and gear', 'Spends spare materials on the enhancements that help most, never more than a fifth at once. Waits while your pilot collects for something.', true, 'grow'],
   heroes: ['Level the squad', 'Raises whoever is behind, and swaps in stronger heroes.', true, 'grow'],
   slots:  ['Slot relics and companions', 'Always the strongest you own.', true, 'grow'],
   pets:   ['Look after pets', 'Picks who walks and who carries, and hands out treats.', true, 'grow'],
@@ -90,6 +91,7 @@ export function run(sim) {
 for (const k of ['pulls', 'stable', 'cls', 'tidy']) if (a[k]) dirty = More[k](sim, did) || dirty;
     if (a.learn) { dirty = (smart ? false : learnAll(s) > 0) || dirty; const was = JSON.stringify(s.cards.on); const gone = sortCards(s); if (gone) sim.cardDust(gone); if (was !== JSON.stringify(s.cards.on)) dirty = true; }
     if (dirty) sim.recompute();
+    if (a.enhance && a.pilot.now?.i !== 'grind') { const n = Grind.enhanceAll(sim, 0.2, 6); if (n) did.push(`Enhanced ${n} time${n > 1 ? 's' : ''}`); }
     if (smart) Mind.ponder(sim, did);
     for (const k of ['shops', 'party', 'town', 'guild']) if (a[k]) More[k](sim, did);
     sim.recompute();

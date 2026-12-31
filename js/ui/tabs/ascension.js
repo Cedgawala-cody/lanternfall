@@ -36,12 +36,12 @@ export default {
 
     function askAscend() {
       dialog('Ascend?', [h('p', {}, `You will gain ${fmt(shardGain(g.s))} Soul Shards and a permanent +${ASCEND.perAscension * 100}% attack, life and defense.`),
-        h('p', { style: { 'margin-top': '10px' } }, 'This run ends: floor, level, gold, dust, worn gear, bag and forge levels start over, including locked items. Relics, companions, gems and milestones stay.')],
+        h('p', { style: { 'margin-top': '10px' } }, 'This run ends: floor, level, gold, dust, armour and its forge levels start over, including locked pieces. Your weapons stay, with their forge level, and so do those in the bag. Relics, companions, gems and milestones stay.')],
       [{ label: 'Keep going' }, { label: 'Ascend', kind: 'go', run: () => { const n = ascend(g.s); g.sim.restart(); g.chimes.play('prestige'); g.toast(`Ascended with ${fmt(n)} Soul Shards. Spend them in the constellation.`); g.gear(true); } }]);
     }
     function askTranscend() {
       dialog('Transcend?', [h('p', {}, `You will gain ${emberGain(g.s)} Ember${emberGain(g.s) > 1 ? 's' : ''}. Each one multiplies attack, life and defense by ${TRANSCEND.powerPerEmber} forever, and ${rarity(LAST_BASE_TIER + g.s.tierUnlock + 1).name} gear starts dropping.`),
-        h('p', { style: { 'margin-top': '10px' } }, 'This resets everything an Ascension resets, plus Soul Shards and the constellation. Relics, companions, gems and milestones stay.')],
+        h('p', { style: { 'margin-top': '10px' } }, 'This resets everything an Ascension resets, plus Soul Shards and the constellation. Your weapons, their forge level, relics, companions, gems and milestones stay.')],
       [{ label: 'Not yet' }, { label: 'Transcend', kind: 'go', run: () => { const tier = rarity(LAST_BASE_TIER + g.s.tierUnlock + 1).name, n = transcend(g.s); g.sim.restart(); g.chimes.play('prestige'); g.toast(`Transcended. ${n} Ember${n > 1 ? 's' : ''} gained, ${tier} gear unlocked.`); g.gear(true); } }]);
     }
 

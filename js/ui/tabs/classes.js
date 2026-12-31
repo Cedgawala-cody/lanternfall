@@ -57,7 +57,7 @@ export default {
         const key = JSON.stringify([s.altar.offers.map((c) => s.gems >= classPrice(c.score)), s.cls.seed, s.altar.offers.map((c) => c.seed), s.roster.map((c) => c.seed)]);
         if (key === drawn) return;
         drawn = key;
-        mine.replaceChildren(card(s.cls, [], '.mine'));
+        mine.replaceChildren(card(s.cls, [h('button.btn.slim', { type: 'button', onclick: () => g.renderer.open('grind', false, ['enh', 'class']) }, 'Enhance this class')], '.mine'));
         offers.replaceChildren(...(s.altar.offers.length ? [] : [h('p.dim', {}, 'The altar is empty until the next roll.')]), ...s.altar.offers.map((c, i) => { const cost = classPrice(c.score), b = h('button.btn.go', { type: 'button', onclick: () => { const n = classFor(c).name; if (takeClass(s, i)) change(`You are now a ${n}`); } }, 'Become this', h('span.price', {}, icon('gems', 18), fmt(cost))); b.disabled = s.gems < cost; b.title = b.disabled ? `You need ${fmt(cost)} gems` : ''; return card(c, [b]); }));
         roster.replaceChildren(...s.roster.map((c, i) => card(c, [h('button.btn.slim', { type: 'button', onclick: () => { if (switchClass(s, i)) change(`Back to ${classFor(c).name}`); } }, 'Switch'), h('span.small', {}, `Mastery ${masteryLevel(c.kills)}`)])));
         none.hidden = s.roster.length > 0;

@@ -1,7 +1,8 @@
 /* grind.js - collects materials, counts the daily and weekly quests, makes things, and hunts for what is missing.
    hunt     { area, boss, by } : stay in one area until told otherwise. by: 'you', or the goal it belongs to.
    A goal is anything with a recipe. toward() works out what is missing all the way down, hunts for it, makes the parts, then the thing. */
-import { MATS, PARTS, FINDS, HEIRLOOMS, WORKS, LEGENDS, LINES, PAY, DROP, CLASS_SEALS, FINAL, AREAS, areaOf, halfOf, timesCost, growth, QUEST_TEXT } from '../config/grind.js';
+import { MATS, PARTS, FINDS, HEIRLOOMS, WORKS, LEGENDS, LINES, PAY, DROP, CLASS_SEALS, FINAL, AREAS, areaOf, halfOf, timesCost, growth, QUEST_TEXT, TYPES, ENH, enhId, enhOf, enhCost } from '../config/grind.js';
+import { derive, rating } from '../engine/stats.js';
 import { ELEMENTS, BIOMES, FLOORS_PER_BIOME, COMBAT } from '../config/balance.js';
 import { SPECIAL, classFor } from '../config/classes.js';
 import { grantClass } from '../engine/kit.js';
@@ -12,11 +13,11 @@ import { int, num, map, dayOf, weekOf, str } from './clean.js';
 export const COUNT = { fish: (s) => s.stats.fish, mined: (s) => s.mining.n, bosses: (s) => s.stats.bosses, elites: (s) => s.stats.elites, contracts: (s) => s.quests.done };
 export const count = (s, k) => (k.startsWith('el:') ? s.tally.el[k.slice(3)] || 0 : COUNT[k](s));
 export const KEYS = Object.keys(LINES), LATE = 40 * 60;                    // seconds of play it tries one quest a day before it goes on
-export const fresh = () => ({ mat: {}, seal: {}, crest: 0, marks: 0, own: {}, finds: {}, dry: {}, day: 0, week: 0, from: {}, wfrom: {}, done: {}, wdone: {}, hunt: null, spent: {}, days: 0, auto: 0 });
+export const fresh = () => ({ mat: {}, seal: {}, crest: 0, marks: 0, own: {}, enh: {}, finds: {}, dry: {}, day: 0, week: 0, from: {}, wfrom: {}, done: {}, wdone: {}, hunt: null, spent: {}, days: 0, auto: 0 });
 const known = (k) => MATS[k] || PARTS[k] || WORKS[k];
 export function clean(raw) {
   const d = fresh(); if (!raw || typeof raw !== 'object') return d; const n = (v) => int(v), nums = (o, ok) => map(o, ok, n), q = (k) => k in LINES;
-  const h = raw.hunt; return { mat: nums(raw.mat, known), seal: nums(raw.seal, q), crest: n(raw.crest), marks: n(raw.marks), own: map(raw.own, (k) => HEIRLOOMS[k] || LEGENDS[k], (v) => int(v, 1, 1, 9999)), finds: nums(raw.finds, (k) => FINDS[k]), dry: nums(raw.dry, (k) => FINDS[k]),
+  const h = raw.hunt; return { mat: nums(raw.mat, known), seal: nums(raw.seal, q), crest: n(raw.crest), marks: n(raw.marks), own: map(raw.own, (k) => HEIRLOOMS[k] || LEGENDS[k], (v) => int(v, 1, 1, 9999)), enh: map(raw.enh, (k) => k in ENH, (e) => ({ on: e?.on in TYPES ? e.on : 'might', lv: map(e?.lv, (t) => t in TYPES, (v) => int(v, 0, 0, 9999)) })), finds: nums(raw.finds, (k) => FINDS[k]), dry: nums(raw.dry, (k) => FINDS[k]),
     day: n(raw.day), week: n(raw.week), from: nums(raw.from, q), wfrom: nums(raw.wfrom, q), done: nums(raw.done, q), wdone: nums(raw.wdone, q), spent: map(raw.spent, () => true, (v) => num(v, 0)), days: n(raw.days), auto: n(raw.auto),
     hunt: h && AREAS.includes(h.area) ? { area: h.area, ...(h.boss === 0 || h.boss === 1 ? { boss: h.boss } : {}), by: str(h.by, 30) || 'you' } : null };
 }
@@ -52,16 +53,18 @@ export function drops(sim, e, area) {
 }
 
 /* ---------- Recipes ---------- */
-export const kindOf = (id) => (PARTS[id] ? 'part' : WORKS[id] ? 'work' : HEIRLOOMS[id] ? 'heir' : LEGENDS[id] ? 'legend' : LINES[id] || id === FINAL.key ? 'class' : MATS[id] ? 'mat' : FINDS[id] ? 'find' : null);
-export const nameOf = (id) => (id[0] === '#' ? JOBS[id.slice(1)].mat : id === '@crest' ? 'Weekly Crest' : id === '@mark' ? 'Day Mark' : id[0] === '*' ? LINES[id.slice(1)].seal : kindOf(id) === 'class' ? classFor(SPECIAL[id]).name : (known(id) || HEIRLOOMS[id] || LEGENDS[id] || FINDS[id]).name);
+export const kindOf = (id) => (enhOf(id) ? 'enh' : PARTS[id] ? 'part' : WORKS[id] ? 'work' : HEIRLOOMS[id] ? 'heir' : LEGENDS[id] ? 'legend' : LINES[id] || id === FINAL.key ? 'class' : MATS[id] ? 'mat' : FINDS[id] ? 'find' : null);
+export const nameOf = (id) => (enhOf(id) ? `${ENH[enhOf(id).slot][0]} enhancement: ${TYPES[enhOf(id).type].name}` : id[0] === '#' ? JOBS[id.slice(1)].mat : id === '@crest' ? 'Weekly Crest' : id === '@mark' ? 'Day Mark' : id[0] === '*' ? LINES[id.slice(1)].seal : kindOf(id) === 'class' ? classFor(SPECIAL[id]).name : (known(id) || HEIRLOOMS[id] || LEGENDS[id] || FINDS[id]).name);
 export const have = (s, id) => (id[0] === '#' ? Math.floor(s.craft.mat[id.slice(1)]) : id === '@crest' ? s.grind.crest : id === '@mark' ? s.grind.marks : id[0] === '*' ? s.grind.seal[id.slice(1)] || 0 : FINDS[id] ? s.grind.finds[id] || 0 : s.grind.mat[id] || 0);
 const take = (s, id, n) => { if (id[0] === '#') s.craft.mat[id.slice(1)] -= n; else if (id === '@crest') s.grind.crest -= n; else if (id === '@mark') s.grind.marks -= n; else if (id[0] === '*') s.grind.seal[id.slice(1)] -= n; else s.grind.mat[id] -= n; };
 export const classOwned = (s, k) => [s.cls, ...s.roster].find((c) => c.seed === SPECIAL[k].seed);
 export const classRank = (s, k) => { const c = classOwned(s, k); return c ? 1 + Math.max(0, Math.round((c.score - SPECIAL[k].score) / 0.2)) : 0; };
-export const levelOf = (s, id) => (kindOf(id) === 'class' ? classRank(s, id) : s.grind.own[id] || 0);
+export const enhLevel = (s, slot, type) => s.grind.enh[slot]?.lv[type] || 0;
+export const levelOf = (s, id) => (enhOf(id) ? enhLevel(s, enhOf(id).slot, enhOf(id).type) : kindOf(id) === 'class' ? classRank(s, id) : s.grind.own[id] || 0);
 /** What making it (or its next level) uses up. */
 export function costOf(s, id) {
   const lv = levelOf(s, id); switch (kindOf(id)) {
+    case 'enh': return enhCost(enhOf(id).slot, enhOf(id).type, lv);
     case 'part': return PARTS[id].cost; case 'work': return WORKS[id].cost; case 'heir': return timesCost(HEIRLOOMS[id].cost, growth(lv)); case 'legend': return timesCost(LEGENDS[id].cost, lv ? 0.2 * growth(lv, 0.25) : 1);
     case 'class': return id === FINAL.key ? { '@mark': lv ? Math.ceil(10 * growth(lv, 0.25)) : FINAL.marks, alloy: lv ? 1 : 10, cloth: lv ? 1 : 10, wick: lv ? 1 : 10 } : { [`*${id}`]: Math.ceil(lv ? 12 * growth(lv, 0.25) : CLASS_SEALS), ...(lv ? timesCost(LINES[id].cost, 0.4 * growth(lv, 0.25)) : LINES[id].cost) }; } return {};
 }
@@ -73,8 +76,8 @@ export function wants(s, id) {
 export const canMake = (s, id) => !!kindOf(id) && !['mat', 'find'].includes(kindOf(id)) && Object.entries(costOf(s, id)).every(([k, n]) => have(s, k) >= n) && wants(s, id).every((w) => w[1]);
 /** Makes it once. Returns { id, name, level, first } or null. */
 export function make(sim, id) {
-  const s = sim.s, G = s.grind; if (!canMake(s, id)) return null; const kind = kindOf(id), was = levelOf(s, id); for (const [k, n] of Object.entries(costOf(s, id))) take(s, k, n); s.stats.crafts++;
-  if (kind === 'part' || kind === 'work') give(G.mat, id, 1);
+  const s = sim.s, G = s.grind; if (!canMake(s, id)) return null; const kind = kindOf(id), was = levelOf(s, id); for (const [k, n] of Object.entries(costOf(s, id))) take(s, k, n); if (kind !== 'enh') s.stats.crafts++;
+  if (kind === 'enh') { const { slot, type } = enhOf(id), e = (G.enh[slot] ??= { on: type, lv: {} }); e.on = type; e.lv[type] = was + 1; } else  if (kind === 'part' || kind === 'work') give(G.mat, id, 1);
   else if (kind === 'class') { const c = classOwned(s, id); if (c) c.score = Math.round((c.score + 0.2) * 10) / 10; else if (grantClass(s, id)) sim.bus.emit('newclass', SPECIAL[id]); }
   else { G.own[id] = was + 1; const d = HEIRLOOMS[id] || LEGENDS[id], own = s.looks.own[d.slot]; if (!own.some((x) => x.s === d.look.s && x.x === d.look.x && x.r === d.look.r)) { own.unshift({ ...d.look }); s.looks.worn[d.slot] = { ...d.look }; delete s.looks.dyes[d.slot]; } }
   sim.recompute(); return { id, kind, name: nameOf(id), level: was + 1, first: !was };
@@ -83,6 +86,18 @@ export function make(sim, id) {
 export function missing(s, id, times = 1) {
   const out = {}, left = {}, need = (k, n) => { left[k] ??= have(s, k); const use = Math.min(left[k], n); left[k] -= use; n -= use; if (n <= 0) return; if (PARTS[k] || WORKS[k]) for (const [j, m] of Object.entries(costOf(s, k))) need(j, m * n); else give(out, k, n); };
   if (kindOf(id) === 'mat' || kindOf(id) === 'find') { give(out, id, times); return out; } for (const [k, n] of Object.entries(costOf(s, id))) need(k, n * times); for (const [, ok, k] of wants(s, id)) if (!ok && FINDS[k]) give(out, k, 1); return out;
+}
+
+/* ---------- Enhancements ---------- */
+export function setType(sim, slot, type) { const e = sim.s.grind.enh[slot]; if (!(e?.lv[type] > 0)) return false; e.on = type; sim.recompute(); return true; }
+/** The type that would make us strongest in this slot, tried out on paper. No type goes into more than two slots, so every area's materials find a use. */
+export function suggest(sim, slot) {
+  const s = sim.s, E = s.grind.enh, was = E[slot]; let best = 'might', top = -Infinity; const used = (t) => Object.keys(E).filter((k) => k !== slot && E[k].on === t && E[k].lv[t] > 0).length; for (const t in TYPES) { if (used(t) >= 2) continue; E[slot] = { on: t, lv: { [t]: Math.max(10, was ? was.lv[was.on] || 0 : 0) } }; const v = rating(derive(s)); if (v > top) { top = v; best = t; } } if (was) E[slot] = was; else delete E[slot]; return best;
+}
+/** Spends materials on the lowest enhancements. share: how much of what we have one step may take. */
+export function enhanceAll(sim, share = 1, most = 200) {
+  const s = sim.s; let n = 0; const on = {}, E = s.grind.enh, plan = []; for (const k in ENH) { on[k] = E[k]?.on || suggest(sim, k); if (!E[k]) { E[k] = { on: on[k], lv: { [on[k]]: 1 } }; plan.push(k); } } for (const k of plan) delete E[k];      // planned together, so they do not all pick the same
+  for (; n < most; n++) { const l = Object.keys(ENH).map((k) => enhId(k, on[k])).filter((id) => canMake(s, id) && Object.entries(costOf(s, id)).every(([k, c]) => c <= have(s, k) * (ENH[enhOf(id).slot][1] < 1 ? share : Math.min(1, share * 2.5)))).sort((a, b) => levelOf(s, a) / ENH[enhOf(a).slot][1] - levelOf(s, b) / ENH[enhOf(b).slot][1]); if (!l.length || !make(sim, l[0])) break; } return n;
 }
 
 /* ---------- Hunting ---------- */

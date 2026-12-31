@@ -8,13 +8,13 @@ export const shardGain = (s) => (s.runBest < ASCEND.minFloor ? D(0)
   : ASCEND.shards(s.runBest).mul(1 + 0.2 * rank(s, 'tally')).floor());
 export const canAscend = (s) => s.runBest >= ASCEND.minFloor;
 
-/** What every reset clears. Relics, companions, gems and milestones always stay. */
+/** What every reset clears. Weapons are for good: the one you hold, how far it is forged, and those in the bag. Relics, companions, gems and milestones always stay. */
 function resetRun(s) {
   s.level = 1; s.xp = D(0); s.gold = D(0); s.dust = D(0);
   s.floor = 1; s.kills = 0; s.runBest = 1; s.retry = null; s.autoAdvance = true;
-  s.inventory = []; resetLevels(s);
+  s.inventory = s.inventory.filter((it) => it.slot === 'weapon'); resetLevels(s);
   for (const k in s.shops) s.shops[k] = { at: 0, lv: 1, rolls: 0, stock: [] };   // shops restock for the new level
-  for (const k of SLOT_KEYS) { s.equipped[k] = null; s.forge[k] = 0; }
+  for (const k of SLOT_KEYS) if (k !== 'weapon') { s.equipped[k] = null; s.forge[k] = 0; }
 }
 
 export function ascend(s) {

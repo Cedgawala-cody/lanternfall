@@ -571,7 +571,7 @@ export class Sim {
     return !it.lock && (it.rar < o.salvageBelow || gradeScore(it) < o.salvageGrade) && !(o.keepSets && it.set);
   }
   salvageItem(it) {
-    this.s.dust = this.s.dust.add(salvageValue(it).ceil());
+    this.s.dust = this.s.dust.add(salvageValue(it, this.s.runBest).ceil());
     this.s.stats.salvaged++;
   }
   trimInventory() {

@@ -59,6 +59,22 @@ export const PAY = { daySeals: 2, weekSeals: 8, crest: 1, common: 20, rare: 3, g
 export const CLASS_SEALS = 40, FINAL = { key: 'nightkeeper', marks: 100, rank: 2 };       // a Day Mark is given for a day with all six dailies done
 export const QUEST_TEXT = { bosses: 'Defeat # bosses', fish: 'Catch # fish', mined: 'Dig up # stones', elites: 'Defeat # elites', contracts: 'Finish # contracts', 'el:fire': 'Defeat # Fire enemies', 'el:venom': 'Defeat # Venom enemies' };
 
+/* Enhancements. The weapon, the class and every piece of armour have their own, in six types. Each type keeps its own level per slot,
+   for good, and changing between types is free. */
+export const TYPES = {
+  might:    { name: 'Might',    area: 'cinder',     part: 'core',  hue: 8,   color: '#ff7a4a', fx: { atkPct: 6, boss: 4 },              text: 'Hits harder, bosses most of all.' },
+  fortune:  { name: 'Fortune',  area: 'saltglass',  part: 'lens',  hue: 195, color: '#5fd0f0', fx: { gold: 6, luck: 3, xp: 4 },         text: 'More gold, better finds, faster levels.' },
+  arcane:   { name: 'Arcane',   area: 'library',    part: 'sigil', hue: 270, color: '#b48cff', fx: { elem: 5, critDmg: 5 },             text: 'Stronger elements and harder critical hits.' },
+  mender:   { name: 'Mender',   area: 'mosswood',   part: 'grip',  hue: 105, color: '#8be36a', fx: { hpPct: 5, regen: 0.15, comp: 4 },  text: 'Keeps you standing, and your companions fighting.' },
+  tempest:  { name: 'Tempest',  area: 'stormreach', part: 'coil',  hue: 52,  color: '#ffe066', fx: { haste: 1, crit: 0.6, critDmg: 3 }, text: 'Faster strikes, more of them critical.' },
+  guardian: { name: 'Guardian', area: 'basilica',   part: 'bell',  hue: 40,  color: '#ffd9a0', fx: { defPct: 6, hpPct: 4 },             text: 'Thicker armour and a longer life.' },
+};
+export const ENH = { weapon: ['Weapon', 1], class: ['Class', 1], helm: ['Helm', 0.5], armor: ['Armor', 0.5], gloves: ['Gloves', 0.5], ring: ['Ring', 0.5], amulet: ['Amulet', 0.5], boots: ['Boots', 0.5], charm: ['Back', 0.5] };
+export const enhId = (slot, type) => `enh:${slot}:${type}`, enhOf = (id) => { const [k, slot, type] = String(id).split(':'); return k === 'enh' && ENH[slot] && TYPES[type] ? { slot, type } : null; };
+/** How many times the bonuses of its type an enhancement gives. Every tenth level is an awakening, worth 15% more. */
+export const enhPower = (slot, lv) => lv * ENH[slot][1] * (1 + Math.floor(lv / 10) * 0.15);
+export const enhCost = (slot, type, lv) => { const T = TYPES[type], k = 0.4 + ENH[slot][1] * 0.6; return { [`${T.area}_a`]: Math.ceil(12 * k * growth(lv, 0.35)), ...(lv >= 3 ? { [`${T.area}_b`]: Math.ceil(1.5 * k * growth(lv, 0.25)) } : {}), ...(lv % 10 === 9 ? { [T.part]: Math.ceil((lv + 1) / 10) } : {}) }; };
+
 /* ---------- Sums ---------- */
 export const timesCost = (cost, k) => Object.fromEntries(Object.entries(cost).map(([m, n]) => [m, Math.ceil(n * k)]));
 /** What the next level costs. Level 0 is not made yet. */
@@ -67,5 +83,6 @@ export const growth = (lv, step = 0.5) => (1 + lv * step) * 1.06 ** lv;
 export function grindFx(s) {
   const G = s.grind, fx = [], mult = {}; if (!G) return { fx, mult };
   for (const k in G.own) if (HEIRLOOMS[k]) fx.push([HEIRLOOMS[k].fx, 1 + (G.own[k] - 1) * 0.4]); else if (LEGENDS[k]) for (const m in LEGENDS[k].mult) mult[m] = (mult[m] || 1) * (1 + LEGENDS[k].mult[m] + (G.own[k] - 1) * 0.05);
+  for (const k in G.enh) { const e = G.enh[k], lv = e.lv[e.on]; if (lv) fx.push([TYPES[e.on].fx, enhPower(k, lv)]); }
   for (const k in G.finds) if (FINDS[k]) fx.push([FINDS[k].fx, Math.sqrt(G.finds[k])]); return { fx, mult };
 }
