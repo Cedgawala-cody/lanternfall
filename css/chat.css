@@ -114,3 +114,7 @@ body.focus:not(.phone) .guidechip { right: calc(50% - 50vw + 14px); } body.phone
 #arena-scene .talks { z-index: 9; }
 .headrow > .row { flex-wrap: wrap; } @media (max-width: 760px) { .headrow > .row { flex: 1 1 auto; } } .brainhead > img { width: 100% !important; height: auto; }
 body.phone .page .lgrow .who, body.phone .page .btn { min-height: 34px; } body.phone .page details > summary { min-height: 34px; }
+
+/* The signs of Admin, Moderator and Support. */
+.staff { display: inline-block; flex: none; padding: 1px 7px 2px; font: 400 15px/1.15 var(--display); letter-spacing: .02em; color: #fff; text-shadow: 0 1px 0 #0006; } .staff.admin { background: linear-gradient(90deg, #ff3f6c, #ff9a2e); box-shadow: inset 0 0 0 1px #ffe28a; } .staff.mod { background: linear-gradient(90deg, #0f9d58, #35c46a); box-shadow: inset 0 0 0 1px #b8ffcf; } .staff.support { background: linear-gradient(90deg, #2467e0, #29a8f0); box-shadow: inset 0 0 0 1px #c2ecff; }
+.chattop { flex-wrap: wrap; } .giverole { margin-top: 12px; } .giverole [aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--gold); }

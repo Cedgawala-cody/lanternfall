@@ -74,7 +74,7 @@ service cloud.firestore {
           ".validate": "newData.val() === now"
         },
         "name": {
-          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20 && !newData.val().contains('.') && !newData.val().contains('#') && !newData.val().contains('$') && !newData.val().contains('[') && !newData.val().contains(']') && !newData.val().contains('/') && (!root.child('names').child(newData.val().toLowerCase().replace(' ', '').replace('_', '').replace('-', '').replace('0', 'o').replace('1', 'l').replace('i', 'l').replace('3', 'e').replace('4', 'a').replace('5', 's').replace('7', 't').replace('8', 'b')).exists() || root.child('names').child(newData.val().toLowerCase().replace(' ', '').replace('_', '').replace('-', '').replace('0', 'o').replace('1', 'l').replace('i', 'l').replace('3', 'e').replace('4', 'a').replace('5', 's').replace('7', 't').replace('8', 'b')).child('u').val() === auth.uid)"
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20 && (!root.child('names').child(newData.val().toLowerCase().replace(' ', '').replace('_', '').replace('-', '').replace('0', 'o').replace('1', 'l').replace('i', 'l').replace('3', 'e').replace('4', 'a').replace('5', 's').replace('7', 't').replace('8', 'b')).exists() || root.child('names').child(newData.val().toLowerCase().replace(' ', '').replace('_', '').replace('-', '').replace('0', 'o').replace('1', 'l').replace('i', 'l').replace('3', 'e').replace('4', 'a').replace('5', 's').replace('7', 't').replace('8', 'b')).child('u').val() === auth.uid)"
         },
         "text": {
           ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200"
@@ -108,7 +108,7 @@ service cloud.firestore {
           ".validate": "newData.val() === now"
         },
         "name": {
-          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20 && !newData.val().contains('.') && !newData.val().contains('#') && !newData.val().contains('$') && !newData.val().contains('[') && !newData.val().contains(']') && !newData.val().contains('/') && (!root.child('names').child(newData.val().toLowerCase().replace(' ', '').replace('_', '').replace('-', '').replace('0', 'o').replace('1', 'l').replace('i', 'l').replace('3', 'e').replace('4', 'a').replace('5', 's').replace('7', 't').replace('8', 'b')).exists() || root.child('names').child(newData.val().toLowerCase().replace(' ', '').replace('_', '').replace('-', '').replace('0', 'o').replace('1', 'l').replace('i', 'l').replace('3', 'e').replace('4', 'a').replace('5', 's').replace('7', 't').replace('8', 'b')).child('u').val() === auth.uid)"
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20 && (!root.child('names').child(newData.val().toLowerCase().replace(' ', '').replace('_', '').replace('-', '').replace('0', 'o').replace('1', 'l').replace('i', 'l').replace('3', 'e').replace('4', 'a').replace('5', 's').replace('7', 't').replace('8', 'b')).exists() || root.child('names').child(newData.val().toLowerCase().replace(' ', '').replace('_', '').replace('-', '').replace('0', 'o').replace('1', 'l').replace('i', 'l').replace('3', 'e').replace('4', 'a').replace('5', 's').replace('7', 't').replace('8', 'b')).child('u').val() === auth.uid)"
         },
         "look": {
           ".validate": "newData.isString() && newData.val().length <= 4000"
@@ -760,6 +760,13 @@ service cloud.firestore {
         ".read": "auth != null && auth.uid === $uid",
         ".write": "auth != null && auth.uid === $uid && newData.isString() && newData.parent().parent().child('names').child(newData.val()).child('u').val() === auth.uid && (!data.exists() || data.val() === newData.val() || !newData.parent().parent().child('names').child(data.val()).exists())",
         ".validate": "newData.val().length >= 2 && newData.val().length <= 20"
+      }
+    },
+    "staff": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === 'YOUR-PLAYER-ID'",
+        ".validate": "newData.val() === 'mod' || newData.val() === 'support'"
       }
     }
   }

@@ -22,6 +22,7 @@ import { setupChat } from '../ui/chat.js';
 import { watchInvites } from '../ui/squadpage.js';
 import { createHub } from './hub.js';
 import { createNames } from './names.js';
+import { watchStaff } from './staff.js';
 import { watchName } from '../ui/rename.js';
 import { askName, newPlayer } from '../ui/tabs/ranks.js';
 
@@ -100,7 +101,7 @@ export function follow(g, link) {
   })().finally(() => { busy = null; });
   setInterval(() => link.push(), EVERY); setInterval(() => { if (!g.stopped) link.board.send(); }, 30e3);
   link.names = createNames(g, link);
-  link.api.live?.().then((live) => { if (!live) return; live = shield(live, ['now', 'time', 'key', 'add']); link.live = live; link.talk = createTalk(g, link, live); setupChat(g, link.talk); watchInvites(g); link.hub = createHub(g, link, live); link.till = createTill(g, link, live); if (!link.owner) live.on(`plus/${link.me.uid}`, (v) => { const was = link.plus; link.plus = g.sim.plus = !!v; if (v && !was) g.bus.emit('plus'); }); g.bus.emit('hub'); }).catch((e) => console.warn('No chat', e)); setTimeout(() => link.push(), 20e3);
+  link.api.live?.().then((live) => { if (!live) return; live = shield(live, ['now', 'time', 'key', 'add']); link.live = live; watchStaff(g, live); link.talk = createTalk(g, link, live); setupChat(g, link.talk); watchInvites(g); link.hub = createHub(g, link, live); link.till = createTill(g, link, live); if (!link.owner) live.on(`plus/${link.me.uid}`, (v) => { const was = link.plus; link.plus = g.sim.plus = !!v; if (v && !was) g.bus.emit('plus'); }); g.bus.emit('hub'); }).catch((e) => console.warn('No chat', e)); setTimeout(() => link.push(), 20e3);
   if (!cleanName(g.s.title.name) || g.s.title.name === 'Lamplighter') newPlayer(g); watchName(g);            // the account needs a name before anything else
   /* Ask once about the leaderboards, when nothing else is open and there is something to show. */
   const ask = setInterval(() => { if (g.s.settings.boardAsked || link.owner) return clearInterval(ask); if (g.dark || document.hidden || g.s.bestFloor < 5 || document.querySelector('dialog[open], .cinema, .gate, #admin')) return; clearInterval(ask); askName(g); }, 3000);
