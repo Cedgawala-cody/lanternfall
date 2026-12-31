@@ -66,7 +66,7 @@ export class Renderer {
     this.accent(); g.bus.on('biome', () => this.accent());
     this.open(TABS[0].id, true); this.focus(g.s.settings.focus);
     addEventListener('keydown', (e) => {
-      if (e.target.closest?.('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
+      if (!g.s.settings.hotkeys || e.target.closest?.('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
       if (e.key.toLowerCase() === 'm') g.taskbar.toggle();
       if (e.key.toLowerCase() === 'h' && !g.taskbar.mini) this.focus(!this.focused);
       const n = /^[1-9]$/.test(e.key) ? Number(e.key) : 0;

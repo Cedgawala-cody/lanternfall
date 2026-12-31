@@ -8,4 +8,7 @@ export const LEVELS = {
 export const Q = { id: 'high', ...LEVELS.high };
 export function setQuality(id) { if (!LEVELS[id]) id = 'high'; Object.assign(Q, LEVELS[id], { id }); return Q; }
 /** Put the matching classes on a page: the main one, and the pop-out window. */
-export function dressPage(body, settings) { for (const k in LEVELS) body.classList.toggle(`q-${k}`, Q.id === k); body.classList.toggle('calm', settings.reducedMotion || Q.still); }
+const LOOKS = { textSize: ['normal', 'small', 'large', 'huge'], plates: ['all', 'mine', 'off'], people: ['all', 'squad', 'me'], toastSpot: ['br', 'bl', 'tr', 'tl'] };
+export function dressPage(body, settings) {
+  for (const k in LOOKS) for (const v of LOOKS[k].slice(1)) body.classList.toggle(`${k}-${v}`, settings[k] === v);
+  body.classList.toggle('noshake', !settings.shake); body.classList.toggle('nobubbles', !settings.bubbles); body.classList.toggle('nochat', !settings.chatShow); for (const k in LEVELS) body.classList.toggle(`q-${k}`, Q.id === k); body.classList.toggle('calm', settings.reducedMotion || Q.still); }

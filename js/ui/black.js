@@ -49,6 +49,6 @@ export function createBlack(g) {
   /* Go black by itself after a while without a touch, if asked to. */
   for (const e of ['pointerdown', 'pointermove', 'keydown', 'wheel']) addEventListener(e, () => { touched = Date.now(); }, { passive: true, capture: true });
   setInterval(() => { const m = g.s.settings.blackAfter; if (m > 0 && !g.dark && !document.hidden && !g.taskbar.popped && Date.now() - touched > m * 60000 && !document.querySelector('dialog[open], .cinema')) on(); }, 5000);
-  addEventListener('keydown', (e) => { if (e.key.toLowerCase() !== 'b' || e.repeat || g.dark || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, select') || document.querySelector('dialog[open], .cinema')) return; on(); });
+  addEventListener('keydown', (e) => { if (!g.s.settings.hotkeys || e.key.toLowerCase() !== 'b' || e.repeat || g.dark || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, select') || document.querySelector('dialog[open], .cinema')) return; on(); });
   return { on, off, peek, touch: (at) => { touched = at; } };
 }

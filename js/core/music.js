@@ -4,7 +4,7 @@ import { picker, hash } from '../features/clean.js';
 const SCALES = [[0, 2, 4, 7, 9], [0, 3, 5, 7, 10], [0, 2, 3, 7, 8], [0, 2, 5, 7, 9], [0, 1, 5, 7, 8], [0, 2, 4, 6, 9]], CHORDS = [[0, 2, 4], [3, 5, 7], [4, 6, 8], [2, 4, 6], [5, 7, 9]];
 export class Music {
   constructor(where, settings) { this.where = where; this.settings = settings; this.beat = 0; }
-  sync() { this.settings().music ? this.start() : this.stop(); if (this.out) this.out.gain.setTargetAtTime(this.settings().musicVolume * 0.32, this.ctx.currentTime, 0.2); }
+  sync() { this.settings().music && !(this.settings().muteHidden && document.hidden) ? this.start() : this.stop(); if (this.out) this.out.gain.setTargetAtTime(this.settings().musicVolume * 0.32, this.ctx.currentTime, 0.2); }
   start() {
     if (this.timer) return;
     try {

@@ -13,7 +13,8 @@ export async function invite(g, p) {
 const accept = async (g, x) => { g.toast((await g.cloud.squad.accept(x.id)) ? `You climb with ${x.name} now` : 'That squad is full or gone'); };
 export function watchInvites(g) {
   g.bus.on('squadInvite', (x) => {
-    if (g.dark || document.hidden || document.querySelector('dialog[open], .cinema, #admin')) { g.toast(`${x.name} invites you to their squad. See World > Town > Online squad.`, { color: 'var(--gold)', ms: 12000 }); return; }
+    if (!g.s.settings.invites) { g.cloud.squad.decline(x.id); return; }
+    if (g.dark || document.hidden || document.querySelector('dialog[open], .cinema, #admin')) { g.toast(`${x.name} invites you to their squad. See World > Town > Online squad.`, { kind: 'players', color: 'var(--gold)', ms: 12000 }); return; }
     dialog(`${x.name} invites you to their squad`, h('p', {}, g.cloud.squad.on ? 'Climb the stairs together. Joining means leaving the squad you are in now.' : 'Climb the stairs together: you are both stronger while you play at the same time, and you help each other with bosses by yourselves.'), [{ label: 'Not now', run: () => { g.cloud.squad.decline(x.id); } }, { label: 'Join', kind: 'go', run: () => { accept(g, x); } }]);
   });
 }

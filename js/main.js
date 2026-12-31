@@ -28,13 +28,14 @@ import { createBlack } from './ui/black.js';
 import { enter, follow } from './online/cloud.js';
 import { setupPhone, isPhone } from './ui/phone.js';
 import { Taskbar } from './ui/taskbar.js';
+import { tellOutside } from './ui/outside.js';
 import { called as pilotName } from './features/pilot.js';
 import { PASS } from './config/wares.js';
 import { dayOf } from './features/clean.js';
 import { setupGuide } from './ui/guide.js';
 import { setupTour } from './ui/tour.js';
 import { setupLoot } from './ui/loot.js';
-import { toast, dialog } from './ui/overlay.js';
+import { toast, dialog, tuneToasts } from './ui/overlay.js';
 import { awaySummary, idleCard } from './ui/idle.js';
 import { COMBAT } from './config/balance.js';
 
@@ -60,7 +61,7 @@ class Game {
 
   applySettings() {
     setNotation(this.s.settings.notation); this.music.sync();
-    setQuality(this.s.settings.quality); dressPage(document.body, this.s.settings);
+    setQuality(this.s.settings.quality); if (!this.s.settings.effects) Q.fx = false; this.stayAwake?.(); dressPage(document.body, this.s.settings);
     if (this.taskbar?.win) dressPage(this.taskbar.win.document.body, this.s.settings);
     if (this.renderer) { this.renderer.scene.redraw(); this.taskbar.scene.redraw(); }
   }
@@ -95,12 +96,12 @@ class Game {
   /** Remember ranks as they are earned, and say so. */
   newTitles() {
     const dropped = bossTitles(this.s);
-    if (dropped.length) { this.chimes.play('legendary'); this.toast(dropped.length > 1 ? `${dropped.length} one-of-a-kind titles found, among them \u201c${dropped[0].text}\u201d` : `A boss left behind a title: ${dropped[0].text}`, { color: dropped[0].color, ms: 8000 }); this.changed(true); }
+    if (dropped.length) { this.chimes.play('legendary'); this.toast(dropped.length > 1 ? `${dropped.length} one-of-a-kind titles found, among them \u201c${dropped[0].text}\u201d` : `A boss left behind a title: ${dropped[0].text}`, { kind: 'progress', color: dropped[0].color, ms: 8000 }); this.changed(true); }
     const seen = this.s.title.seen, fresh = TITLE_KEYS.filter((id) => rankOf(this.s, id) > (seen[id] || 0));
     if (!fresh.length) return;
     for (const id of fresh) seen[id] = rankOf(this.s, id); this.sim.recompute();
     const t = titleOf(this.s, fresh[0], seen[fresh[0]]);
-    this.toast(fresh.length > 1 ? `${fresh.length} new titles earned. See them under Titles.` : `New title: ${t.text}`, { color: t.color, ms: 7000 }); this.changed(true);
+    this.toast(fresh.length > 1 ? `${fresh.length} new titles earned. See them under Titles.` : `New title: ${t.text}`, { kind: 'progress', color: t.color, ms: 7000 }); this.changed(true);
   }
   welcome(r) {
     if (this.dark) return;
@@ -169,6 +170,7 @@ async function boot() {
   if (gap > 2 && !game.s.paused) { summary = game.sim.fastForward(gap); game.s.stats.offline += Math.min(gap, COMBAT.maxOffline); }
   game.last = Date.now();
 
+  tuneToasts(() => game.s.settings, (kind, words) => { if (game.s.settings.desk) tellOutside(kind, words); });
   game.taskbar = new Taskbar(game);
   game.renderer = new Renderer(game); setupEvents(game);
   game.renderer.layoutChanged();
@@ -181,7 +183,7 @@ async function boot() {
 
   if (loaded.savedAt) game.renderer.saveStatus({ kind: loaded.restored ? 'restored' : 'saved', at: loaded.savedAt });
   if (loaded.warning) toast(loaded.warning, { color: 'var(--bad)', ms: 12000 });
-  if (summary && summary.seconds >= AWAY_DIALOG) game.welcome(summary);
+  if (summary && summary.seconds >= AWAY_DIALOG && game.s.settings.awayCard) game.welcome(summary);
   // Browsers only allow sound after a first click or key press.
   for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => game.music.sync(), { once: true });
 
@@ -192,11 +194,11 @@ async function boot() {
     if (document.hidden) { game.sim.takeHaul(); left = { at: Date.now(), ...game.sim.snapshot() }; }
     else {
       game.beat();
-      if (left && Date.now() - left.at > AWAY_DIALOG * 1000 && !document.querySelector('dialog[open]')) {
+      if (left && game.s.settings.awayCard && Date.now() - left.at > AWAY_DIALOG * 1000 && !document.querySelector('dialog[open]')) {
         idleCard(game, left, (Date.now() - left.at) / 1000);
       }
     }
-    game.beatRate(); game.renderer.layoutChanged();
+    game.music.sync(); game.beatRate(); game.renderer.layoutChanged();
   });
   addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
   if (channel) channel.onmessage = (e) => { if (e.data !== me) game.yieldTo(); };
@@ -208,26 +210,26 @@ async function boot() {
 
 function connectFeedback(g) {
   g.bus.on('raid', () => g.chimes.play('boss'));
-  g.bus.on('raidEnd', (r) => { if (!r) return; if (r.won && Math.random() < FOUND.raidChance) r.title = findTitle(g.s); g.chimes.play(r.won ? 'prestige' : 'fail'); if (g.renderer.fullOn && !document.querySelector('dialog[open]')) raidReport(g, r); else g.toast(`${r.won ? 'Raid won' : 'Raid lost'}: ${r.boss}`, { ms: 8000 }); g.changed(true); });
+  g.bus.on('raidEnd', (r) => { if (!r) return; if (r.won && Math.random() < FOUND.raidChance) r.title = findTitle(g.s); g.chimes.play(r.won ? 'prestige' : 'fail'); if (g.renderer.fullOn && !document.querySelector('dialog[open]')) raidReport(g, r); else g.toast(`${r.won ? 'Raid won' : 'Raid lost'}: ${r.boss}`, { kind: 'fight', ms: 8000 }); g.changed(true); });
   g.bus.on('trial', () => g.chimes.play('boss'));
-  g.bus.on('trialEnd', (r) => { if (!r || r.t) return; g.chimes.play(r.won ? 'legendary' : 'fail'); g.toast(r.kind === 'tower' ? (r.won ? `Tower floor ${r.floor} cleared: +${r.got.gems} gems${r.got.comets ? ', a Comet Ticket' : ''}${r.got.egg ? ', an egg' : ''}` : `Tower floor ${r.floor} held. Come back stronger.`) : r.result.won ? `${r.name} is beaten! +${r.result.won.gems} gems, 2 Comet Tickets and an egg` : `You took ${(r.result.dealt * 100).toFixed(1)}% off ${r.name}`, { ms: 7000 }); g.changed(true); });
-  g.bus.on('hatch', (p) => { g.chimes.play('rare'); g.toast(`An egg hatched: ${petInfo(p).name}, a ${petInfo(p).kind}`, { color: '#8ee08a', pic: art.pet(new Image(), petInfo(p).look) }); g.changed(true); });
-  g.bus.on('rarefind', (d) => { g.chimes.play('legendary'); g.toast(`Rare find: ${d.name}! After ${d.tries} bosses.`, { color: '#ff9ad8', pic: Object.assign(new Image(), { src: orePic(d.pic, '#ff9ad8') }) }); g.changed(true); });
-  g.bus.on('card', (c) => { if (c.boss) { g.chimes.play('legendary'); g.toast(`Boss card found: ${c.name}`, { color: 'var(--gold)', pic: art.applyEnemy(new Image(), { name: c.name, art: c.art, color: c.color }) }); } g.changed(); });
-  g.bus.on('rival', (r) => { if (g.renderer.visible) g.toast(`You passed your rival: \u201c${r.line}\u201d +${r.gems} gems`, { ms: 6000 }); });
-  g.bus.on('war', (r) => { g.toast(`The guild war is over. Place ${r.place}: +${r.gems} gems, ${r.comets} Comet Tickets, ${r.marks} Guild Marks`, { color: 'var(--gold)', ms: 9000 }); g.changed(true); });
-  g.bus.on('auto', (t) => { if (/^(Summoned|Ascended|Transcended|World|Promoted|New class|Ten mounts)/.test(t)) g.toast(`Autopilot: ${t}`, { ms: 6000 }); g.bus.emit('gear'); g.changed(true); });
-  g.bus.on('duelEnd', ({ ref, won, prize }) => { if (prize) { g.chimes.play(won ? 'legendary' : 'fail'); g.toast(prize.league ? `Promoted! Welcome to the next league. +${prize.gems} gems` : won ? `Arena duel won. Rank ${prize.rank}, +${prize.gems} gems` : `${person(ref).name} won this one: \u201c${line(person(ref), 'win')}\u201d`, { ms: 6000 }); g.changed(true); return; } g.chimes.play(won ? 'legendary' : 'fail'); g.toast(won ? `You won the duel. ${person(ref).name}: \u201c${line(person(ref), 'lose')}\u201d` : `${person(ref).name} won the duel: \u201c${line(person(ref), 'win')}\u201d`, { ms: 7000 }); g.changed(true); });
-  g.bus.on('guild', (d) => { if (d.event) { g.toast(`${d.event.name}: ${d.event.result.ok ? 'success' : 'it went badly'}. ${d.event.result.text}`, { ms: 8000 }); g.sim.recompute(); } else if (d.applied) g.toast(`${person(d.applied).name} wants to join your guild`); g.changed(true); });
+  g.bus.on('trialEnd', (r) => { if (!r || r.t) return; g.chimes.play(r.won ? 'legendary' : 'fail'); g.toast(r.kind === 'tower' ? (r.won ? `Tower floor ${r.floor} cleared: +${r.got.gems} gems${r.got.comets ? ', a Comet Ticket' : ''}${r.got.egg ? ', an egg' : ''}` : `Tower floor ${r.floor} held. Come back stronger.`) : r.result.won ? `${r.name} is beaten! +${r.result.won.gems} gems, 2 Comet Tickets and an egg` : `You took ${(r.result.dealt * 100).toFixed(1)}% off ${r.name}`, { kind: 'fight', ms: 7000 }); g.changed(true); });
+  g.bus.on('hatch', (p) => { g.chimes.play('rare'); g.toast(`An egg hatched: ${petInfo(p).name}, a ${petInfo(p).kind}`, { kind: 'progress', color: '#8ee08a', pic: art.pet(new Image(), petInfo(p).look) }); g.changed(true); });
+  g.bus.on('rarefind', (d) => { g.chimes.play('legendary'); g.toast(`Rare find: ${d.name}! After ${d.tries} bosses.`, { kind: 'progress', color: '#ff9ad8', pic: Object.assign(new Image(), { src: orePic(d.pic, '#ff9ad8') }) }); g.changed(true); });
+  g.bus.on('card', (c) => { if (c.boss) { g.chimes.play('legendary'); g.toast(`Boss card found: ${c.name}`, { kind: 'progress', color: 'var(--gold)', pic: art.applyEnemy(new Image(), { name: c.name, art: c.art, color: c.color }) }); } g.changed(); });
+  g.bus.on('rival', (r) => { if (g.renderer.visible) g.toast(`You passed your rival: \u201c${r.line}\u201d +${r.gems} gems`, { kind: 'progress', ms: 6000 }); });
+  g.bus.on('war', (r) => { g.toast(`The guild war is over. Place ${r.place}: +${r.gems} gems, ${r.comets} Comet Tickets, ${r.marks} Guild Marks`, { kind: 'world', color: 'var(--gold)', ms: 9000 }); g.changed(true); });
+  g.bus.on('auto', (t) => { if (/^(Summoned|Ascended|Transcended|World|Promoted|New class|Ten mounts)/.test(t)) g.toast(`Autopilot: ${t}`, { kind: 'pilot', ms: 6000 }); g.bus.emit('gear'); g.changed(true); });
+  g.bus.on('duelEnd', ({ ref, won, prize }) => { if (prize) { g.chimes.play(won ? 'legendary' : 'fail'); g.toast(prize.league ? `Promoted! Welcome to the next league. +${prize.gems} gems` : won ? `Arena duel won. Rank ${prize.rank}, +${prize.gems} gems` : `${person(ref).name} won this one: \u201c${line(person(ref), 'win')}\u201d`, { kind: 'fight', ms: 6000 }); g.changed(true); return; } g.chimes.play(won ? 'legendary' : 'fail'); g.toast(won ? `You won the duel. ${person(ref).name}: \u201c${line(person(ref), 'lose')}\u201d` : `${person(ref).name} won the duel: \u201c${line(person(ref), 'win')}\u201d`, { kind: 'fight', ms: 7000 }); g.changed(true); });
+  g.bus.on('guild', (d) => { if (d.event) { g.toast(`${d.event.name}: ${d.event.result.ok ? 'success' : 'it went badly'}. ${d.event.result.text}`, { kind: 'world', ms: 8000 }); g.sim.recompute(); } else if (d.applied) g.toast(`${person(d.applied).name} wants to join your guild`, { kind: 'world' }); g.changed(true); });
   g.bus.on('meet', () => { g.chimes.play('rare'); g.changed(); });
   g.bus.on('buff', () => { g.chimes.play('rare'); g.changed(); });
   g.bus.on('skill', () => { if (g.renderer.visible) g.chimes.play('skill'); });
-  g.bus.on('trophy', (e) => { g.chimes.play('prestige'); g.toast(`Trophy won: ${e.name}. See it under Quests.`, { color: 'var(--gold)', ms: 8000, pic: art.applyEnemy(new Image(), e) }); g.changed(true); });
+  g.bus.on('trophy', (e) => { g.chimes.play('prestige'); g.toast(`Trophy won: ${e.name}. See it under Quests.`, { kind: 'progress', color: 'var(--gold)', ms: 8000, pic: art.applyEnemy(new Image(), e) }); g.changed(true); });
   /* The Lantern Pass pays once on every day it is played, so no day is lost. */
-  const pass = () => { const p = g.s.pass, d = dayOf(); if (g.stopped || p.left < 1 || p.day >= d) return; p.day = d; p.left--; g.s.gems += PASS.gems; g.s.wish.comets += PASS.comets; g.toast(`Lantern Pass: +${PASS.gems.toLocaleString('en-US')} gems, ${PASS.comets} Comet Tickets. ${p.left} days left`, { color: 'var(--gold)', ms: 7000, pic: 'gems' }); g.changed(true); };
+  const pass = () => { const p = g.s.pass, d = dayOf(); if (g.stopped || p.left < 1 || p.day >= d) return; p.day = d; p.left--; g.s.gems += PASS.gems; g.s.wish.comets += PASS.comets; g.toast(`Lantern Pass: +${PASS.gems.toLocaleString('en-US')} gems, ${PASS.comets} Comet Tickets. ${p.left} days left`, { kind: 'progress', color: 'var(--gold)', ms: 7000, pic: 'gems' }); g.changed(true); };
   setInterval(pass, 5000);
   g.bus.on('till', () => { const R = g.renderer; if (R?.store) R.store.hidden = !R.tabs.topup.def.when(g); if (R?.tabs?.topup) R.tabs.topup.btn.hidden = R.tabs[R.current].group !== 'trade' || !R.tabs.topup.def.when(g); });
-  g.bus.on('pilot', ({ t, c, quiet }) => { if (quiet || g.bus.quiet) return; const R = g.renderer; if (R?.current === 'autopilot' && !R.focused && !document.hidden) return; g.toast(`${pilotName(g.s)}: ${t.length > 150 ? `${t.slice(0, 147)}\u2026` : t}${c ? ' Answer under Menu, Talk to Autopilot.' : ''}`, { color: '#7ff5ff', ms: 8000, pic: 'auto' }); });
+  g.bus.on('pilot', ({ t, c, quiet }) => { if (quiet || g.bus.quiet) return; const R = g.renderer; if (R?.current === 'autopilot' && !R.focused && !document.hidden) return; g.toast(`${pilotName(g.s)}: ${t.length > 150 ? `${t.slice(0, 147)}\u2026` : t}${c ? ' Answer under Menu, Talk to Autopilot.' : ''}`, { kind: 'pilot', color: '#7ff5ff', ms: 8000, pic: 'auto' }); });
   g.bus.on('plus', () => { g.chimes.play('legendary'); g.toast('Autopilot+ is yours! See what it is thinking under Menu, Talk to Autopilot.', { color: 'var(--gold)', ms: 9000, pic: 'auto' }); });
   g.bus.on('kill', () => g.save.touch());
   g.bus.on('level', () => g.chimes.play('level'));

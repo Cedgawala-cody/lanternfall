@@ -47,7 +47,7 @@ export function setupModes(g) {
     if (r.gap) { gone.n += r.got.length; gone.pearls += g.s.farm.clover - c0; for (const x of r.got) { if (x.fresh) gone.fresh++; if (!gone.best || x.pearls > gone.best.pearls) gone.best = x; } r.got = []; }
     g.bus.emit('farm', r);
   }
-  setInterval(() => { garden(); sync(); if (view && gone.n) { if (gone.n > 5) g.toast(`Picked while you were away: ${gone.n} crops, +${big(gone.pearls)} Clovers`, { color: 'var(--gold)', ms: 7000 }); gone = { n: 0, pearls: 0, fresh: 0, best: null }; } back(); if (view && !view.chat.firstChild && chat()) view.chat.append(chat()); }, 400); sync(); back();
+  setInterval(() => { garden(); sync(); if (view && gone.n) { if (gone.n > 5) g.toast(`Picked while you were away: ${gone.n} crops, +${big(gone.pearls)} Clovers`, { kind: 'progress', color: 'var(--gold)', ms: 7000 }); gone = { n: 0, pearls: 0, fresh: 0, best: null }; } back(); if (view && !view.chat.firstChild && chat()) view.chat.append(chat()); }, 400); sync(); back();
 }
 
 function createMode(g, spec) {

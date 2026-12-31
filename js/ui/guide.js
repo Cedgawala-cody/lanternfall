@@ -18,7 +18,7 @@ export const GUIDE_END = STEPS.length;
 export function setupGuide(g) {
   const pic = h('span.evpic'), what = h('b'), note = h('span.gnote'), chip = h('div.guidechip', { hidden: true }, h('button.guidego', { type: 'button', onclick: (e) => { e.stopPropagation(); const st = STEPS[g.s.guide]; if (!st) return; g.renderer.focus(false); st[3](g); if (!st[2]) next(); } }, pic, h('span', {}, what, note)), h('button.guidex', { type: 'button', title: 'Hide these first steps', 'aria-label': 'Hide these first steps', onclick: (e) => { e.stopPropagation(); g.s.guide = GUIDE_END; g.changed(true); tick(); } }, '\u00d7'));
   document.getElementById('arena-scene').append(chip); let drawn = -1;
-  const next = () => { const last = ++g.s.guide >= GUIDE_END; g.s.gems += PAY; g.chimes.play('rare'); g.toast(last ? `You know the way now. +${PAY} gems` : `Well done. +${PAY} gems`, { color: 'var(--gold)', pic: 'gems' }); g.changed(true); };
+  const next = () => { const last = ++g.s.guide >= GUIDE_END; g.s.gems += PAY; g.chimes.play('rare'); g.toast(last ? `You know the way now. +${PAY} gems` : `Well done. +${PAY} gems`, { kind: 'story', color: 'var(--gold)', pic: 'gems' }); g.changed(true); };
   function tick() {
     const st = STEPS[g.s.guide]; show(chip, !!st && !g.dark && !g.s.place && !g.sim.raid && !g.sim.duel); if (!st) return; if (st[2]?.(g.s)) { next(); return tick(); }
     if (drawn !== g.s.guide) { drawn = g.s.guide; pic.replaceChildren(icon(st[0])); text(what, st[1]); text(note, st[4]); }

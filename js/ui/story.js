@@ -71,5 +71,5 @@ export function openStory(g) {
 export const untold = (s) => CHAPTERS.filter((x) => isOpen(s, x) && !s.story.seen.includes(x.id));
 /** Says it once when a chapter opens. */
 export function setupStory(g) {
-  g.renderer.addMenu('scroll', 'Story', () => openStory(g)); setInterval(() => { if (g.stopped || g.dark || document.hidden) return; const S = g.s.story, l = untold(g.s).filter((x) => !S.told.includes(x.id)); if (!l.length) return; S.told.push(...l.map((x) => x.id)); g.toast(l.length > 1 ? `${l.length} story chapters are waiting under Menu, Story` : `New story chapter: \u201c${l[0].name}\u201d. It is under Menu, Story`, { color: 'var(--gold)', ms: 7000 }); g.changed(true); }, 4000);
+  g.renderer.addMenu('scroll', 'Story', () => openStory(g)); setInterval(() => { if (g.stopped || g.dark || document.hidden) return; const S = g.s.story, l = untold(g.s).filter((x) => !S.told.includes(x.id)); if (!l.length) return; S.told.push(...l.map((x) => x.id)); g.toast(l.length > 1 ? `${l.length} story chapters are waiting under Menu, Story` : `New story chapter: \u201c${l[0].name}\u201d. It is under Menu, Story`, { kind: 'story', color: 'var(--gold)', ms: 7000 }); g.changed(true); }, 4000);
 }

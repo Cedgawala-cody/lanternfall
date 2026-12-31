@@ -34,7 +34,7 @@ export function createSquad(g, link, live, readCard) {
   /** Keep an eye on each mate: here now, and how deep. */
   function follow() {
     const now = new Set(sq.mates().map((x) => x.uid)); for (const k in watch) if (!now.has(k)) { watch[k](); delete watch[k]; delete cards[k]; }
-    for (const k of now) watch[k] ??= live.one(k, (v) => { const was = cards[k]; if (v) cards[k] = readCard(k, v); else delete cards[k]; if (!was && v && doc) g.toast(`${cards[k].name} is climbing with you`); apply(); });
+    for (const k of now) watch[k] ??= live.one(k, (v) => { const was = cards[k]; if (v) cards[k] = readCard(k, v); else delete cards[k]; if (!was && v && doc) g.toast(`${cards[k].name} is climbing with you`, { kind: 'players' }); apply(); });
     apply();
   }
   let last = '';
@@ -45,14 +45,14 @@ export function createSquad(g, link, live, readCard) {
     for (const [who, x] of Object.entries(doc.stuck || {})) {
       if (who === uid || !sq.has(who) || !x || !(x.at > (seen[who] || 0)) || t - x.at > SQUAD.fresh) continue; if (t - helped < SQUAD.wait || !g.s.settings.helpOut) continue;
       helped = t; seen[who] = x.at; const name = seats().find((y) => y.uid === who).name, f = Math.max(1, Math.floor(Number(x.f) || 1));
-      live.patch({ [at(`help/${who}/${uid}`)]: live.now() }).then(() => { g.s.gems += SQUAD.reward; g.changed(true); g.toast(`You helped ${name} with the boss on floor ${f}: +${SQUAD.reward} gems`); }).catch(fail);
+      live.patch({ [at(`help/${who}/${uid}`)]: live.now() }).then(() => { g.s.gems += SQUAD.reward; g.changed(true); g.toast(`You helped ${name} with the boss on floor ${f}: +${SQUAD.reward} gems`, { kind: 'players' }); }).catch(fail);
     }
     const mine = doc.help?.[uid]; if (!mine) return; const clear = {};
     for (const [from, when] of Object.entries(mine)) { clear[at(`help/${uid}/${from}`)] = null; const x = seats().find((y) => y.uid === from); if (!x || t - (got[from] || 0) < SQUAD.wait * 0.8 || t - when > SQUAD.fresh) continue; got[from] = t; pending.push({ ...x, until: t + SQUAD.fresh }); }
     live.patch(clear).catch(fail); if (pending.length && g.s.retry && g.s.autoAdvance && !g.s.place && !g.sim.raid && !g.sim.duel && !g.sim.trial) g.sim.retryNow();
   }
   bus.on('fail', () => { const r = g.s.retry, t = live.time(); if (!doc || !r || !sq.online().length || t - asked < SQUAD.asks) return; asked = t; live.patch({ [at(`stuck/${uid}`)]: { f: r.floor, at: live.now() } }).catch(fail); });
-  setInterval(() => { if (g.stopped) return; const t = live.time(); pending = pending.filter((x) => x.until > t); if (pending.length && g.sim.friendStrike(SQUAD.strike)) { const x = pending.shift(); bus.emit('say', { seed: `u:${x.uid}`, text: 'I have got this one!' }); g.toast(`${x.name} strikes the boss for you`, { color: 'var(--gold)' }); g.chimes.play('rare'); } }, 1500);
+  setInterval(() => { if (g.stopped) return; const t = live.time(); pending = pending.filter((x) => x.until > t); if (pending.length && g.sim.friendStrike(SQUAD.strike)) { const x = pending.shift(); bus.emit('say', { seed: `u:${x.uid}`, text: 'I have got this one!' }); g.toast(`${x.name} strikes the boss for you`, { kind: 'players', color: 'var(--gold)' }); g.chimes.play('rare'); } }, 1500);
   setInterval(() => { if (!g.stopped) { help(); apply(); } }, 15e3);
   live.invites(uid, (v) => {
     const t = live.time(); invites = Object.entries(v || {}).filter(([id, x]) => /^[-\w]{10,40}$/.test(id) && x && typeof x.from === 'string' && t - x.at < SQUAD.invite && !link.talk?.hides(x.from)).map(([id, x]) => ({ id, from: x.from, name: cleanName(x.name) || 'Traveller', at: x.at }));

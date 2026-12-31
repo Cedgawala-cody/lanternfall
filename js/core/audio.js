@@ -12,11 +12,12 @@ const TUNES = {                       // [semitones from A4, start, length]
   prestige:  [[-12, 0, 0.9], [-5, 0.15, 0.9], [0, 0.3, 0.9], [4, 0.45, 0.9], [12, 0.6, 1.4]],
 };
 
+const SORT = { hit: 'chimeHits', skill: 'chimeHits', rare: 'chimeLoot', legendary: 'chimeLoot', level: 'chimeLoot', prestige: 'chimeAlerts', boss: 'chimeAlerts', fail: 'chimeAlerts' };
 export class Chimes {
   constructor(settings) { this.settings = settings; this.ctx = null; this.last = {}; }
 
   play(name) {
-    if (!this.settings().sound || !TUNES[name]) return;
+    const o = this.settings(); if (!o.sound || !TUNES[name] || o[SORT[name]] === false || (o.muteHidden && document.hidden)) return;
     const now = performance.now();
     if (now - (this.last[name] || -1e9) < 120) return;   // no machine-gun repeats
     this.last[name] = now;

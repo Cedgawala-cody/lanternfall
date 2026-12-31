@@ -5,20 +5,22 @@ import { art } from '../engine/art.js';
 import { fmt } from '../core/bignum.js';
 import { rarity } from '../config/balance.js';
 import { itemName, grade, gradeScore } from '../engine/items.js';
+import { TIMES } from './overlay.js';
 import { CURRENCIES } from '../config/shops.js';
 
-const STAY = 4500, REST = 15e3, SOON = 6e3, TILES = 5;
+const STAY_ = 4500, REST = 15e3, SOON = 6e3, TILES = 5;
 const PURSE = { gems: (s) => s.gems, comets: (s) => s.wish.comets, keys: (s) => s.keys, chimes: (s) => s.chimes, scales: (s) => s.scales, bridles: (s) => s.mounts.bridles };
 const NAME = (k) => CURRENCIES[k]?.name || 'Golden Horseshoes';
 export function setupLoot(g) {
-  let found = [], extra = [], from = null, state = null, card = null, off = 0, rest = 0, foe = null, wait = 0;
-  const purse = () => Object.fromEntries(Object.entries(PURSE).map(([k, f]) => [k, f(g.s)])), mode = () => g.s.settings.lootPops;
+  let STAY = STAY_; let found = [], extra = [], from = null, state = null, card = null, off = 0, rest = 0, foe = null, wait = 0;
+  const purse = () => Object.fromEntries(Object.entries(PURSE).map(([k, f]) => [k, f(g.s)])), mode = () => (g.s.settings.notices ? g.s.settings.lootPops : 'off');
   let got = {}, hot = 0;
   const forget = () => { found = []; extra = []; foe = null; got = {}; from = purse(); state = g.s; };
   /* Only what arrives together with a find counts as part of it, not presents or shopping in between. */
   setInterval(() => { const now = purse(); if (hot && state === g.s) for (const k in now) if (now[k] > from[k]) got[k] = (got[k] || 0) + now[k] - from[k]; if (state !== g.s) got = {}; hot = 0; from = now; }, 300);
   const worth = (x) => x.item.rar * 10 + gradeScore(x.item) + (x.fate === 'equipped' ? 100 : 0);
   function show() {
+    STAY = STAY_ * (TIMES[g.s.settings.toastTime] || 1);
     clearTimeout(wait); wait = 0; if (g.dark || document.hidden || g.taskbar?.mini || state !== g.s || document.querySelector('.cinema, .gate')) return forget();
     const list = [...found].sort((a, b) => worth(b) - worth(a)), top = list[0], more = Object.entries(got);
     if (!top && !extra.length && !foe) return forget();

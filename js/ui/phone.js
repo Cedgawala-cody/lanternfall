@@ -28,7 +28,12 @@ export function setupPhone(g) {
     if (!on) { lock?.release?.(); lock = null; return; }
     try { lock = await navigator.wakeLock?.request('screen'); } catch { lock = null; }
   };
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && g.dark) g.awake(true); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && g.dark) g.awake(true); g.stayAwake(); });
+  /* The same while playing, if the player asked for it in Settings. */
+  let day = null; g.stayAwake = async () => {
+    if (app()) return; if (!g.s.settings.awake || document.hidden) { day?.release?.(); day = null; return; } if (day && !day.released) return;
+    try { day = await navigator.wakeLock?.request('screen'); } catch { day = null; }
+  }; g.stayAwake();
 
   /** Android's back button. Closes whatever is on top; false means there was nothing to close. */
   window.lanternBack = () => {

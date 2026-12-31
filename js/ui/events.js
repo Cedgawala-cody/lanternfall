@@ -23,8 +23,8 @@ export function setupEvents(g) {
     if (g.stopped) return; const t = now(), e = eventAt(t, g.eventByHand), k = e ? `${e.id}|${e.from}` : '';
     if (k !== key) {
       const old = key; key = k; const d = e && EVENTS[e.id]; g.sim.event = d ? d.gives : null; g.sim.recompute(); force.event = d ? d.sky : null; veil.hidden = !d; chip.classList.toggle('on', !!d); if (d) { veil.style.setProperty('--ev', d.tint); chip.style.setProperty('--ev', d.tint); }
-      if (e && !e.byHand && !g.dark && !document.hidden && !document.querySelector('.cinema, .newplayer, .newsbar')) announce(e);            // one started by hand comes with its own banner
-      else if (!e && old && !first) g.toast(`${EVENTS[old.split('|')[0]].name} is over`);
+      if (e && !e.byHand && g.s.settings.notices && g.s.settings.nWorld && !g.dark && !document.hidden && !document.querySelector('.cinema, .newplayer, .newsbar')) announce(e);            // one started by hand comes with its own banner
+      else if (!e && old && !first) g.toast(`${EVENTS[old.split('|')[0]].name} is over`, { kind: 'world' });
     }
     first = false; if (g.dark || document.hidden) return; const next = e || comingUp(t, 1)[0], d = EVENTS[next.id]; if (shown !== next.id) { shown = next.id; pic.replaceChildren(icon(d.icon)); }
     text(name, e ? d.name : `Next: ${d.name}`); text(time, clock((e ? e.until : next.from) - t)); chip.setAttribute('aria-label', e ? `${d.name} is on. Show world events` : `Next event: ${d.name}. Show world events`);

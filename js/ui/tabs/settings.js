@@ -4,9 +4,12 @@ import { setNotation, duration } from '../../core/bignum.js';
 import { rarity, GRADES } from '../../config/balance.js';
 import { rank } from '../../engine/stats.js';
 import { parseImport } from '../../core/storage.js';
-import { SCHEMA_VERSION } from '../../core/state.js';
+import { SCHEMA_VERSION, newState } from '../../core/state.js';
 import { PACKS } from '../../config/library.js';
-import { dialog } from '../overlay.js';
+import { dialog, KINDS } from '../overlay.js';
+import { subnav } from '../subnav.js';
+import { btn } from '../page.js';
+import { canTell, askToTell } from '../outside.js';
 import { LEVELS } from '../quality.js';
 import { giveFile } from '../phone.js';
 import { cloudPanel } from '../../online/cloud.js';
@@ -72,32 +75,38 @@ export default {
         } }]);
     }
 
-    root.append(h('div.cols.c3', {},
-      h('div', {},
-        h('section.sect', {}, h('h2', {}, 'Automation'),
-          check('autoEquip', 'Auto-equip upgrades', 'Locked gear is never replaced.'),
-          select('salvageBelow', 'Auto-salvage', [[0, 'Off'], ...[1, 2, 3, 4, 5].map((i) => [i, i === 1 ? 'Common' : `${rarity(i - 1).name} and below`])]),
-          select('salvageGrade', 'Also salvage by grade', [[0, 'Off'], ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => [i, `Below ${GRADES[i][0]}`])]),
-          check('keepSets', 'Keep set pieces', 'Skips them when salvaging.'))),
-      h('div', {},
-        h('section.sect', {}, h('h2', {}, 'Picture quality'), quality,
-          select('blackAfter', 'Go black when left alone', [[0, 'Never'], [1, 'After 1 minute'], [5, 'After 5 minutes'], [15, 'After 15 minutes'], [60, 'After an hour']])),
-        h('section.sect', {}, h('h2', {}, 'Display'),
-          select('notation', 'Numbers', [['suffix', '1.23M'], ['scientific', '1.23e6'], ['engineering', '1.23e6 (steps of 3)']], () => { setNotation(o().notation); g.sim.dirty.inventory = true; }),
-          select('stripDock', 'Taskbar strip', [['bottom', 'Bottom edge'], ['corner', 'Bottom-right corner']], () => g.taskbar.applyDock()),
-          select('lootPops', 'Loot pop-ups', [['all', 'Everything found'], ['best', 'Only the best'], ['off', 'Off']]),
-          check('damageNumbers', 'Damage numbers'), check('weather', 'Weather'), check('daylight', 'Day and night', 'A day on the stairs lasts 24 minutes.'),
-          check('reducedMotion', 'Reduce motion', null, () => g.applySettings())),
-        h('section.sect', {}, h('h2', {}, 'Extra art'),
-          check('webArt', 'Collect monsters from the web', 'Downloads one small picture at a time and keeps it for offline play.', () => { g.library.start(); g.bus.emit('gear'); g.sim.dirty.inventory = true; }),
-          artStatus, h('p.small.dim', { style: { 'margin-top': '6px' } }, 'Source: ', PACKS.flatMap((p, i) => [i ? ', ' : '', h('a', { href: p.home, target: '_blank', rel: 'noreferrer' }, p.title), `, ${p.licence}`]))),
-        h('section.sect', {}, h('h2', {}, 'Sound'), check('music', 'Background music', null, () => g.music.sync()), h('label.row.spread', {}, 'Music volume', mvol), check('sound', 'Play chimes', null, () => g.chimes.play('rare')), h('label.row.spread', {}, 'Volume', vol))),
-      cloudPanel(g), !g.cloud?.api && h('section.sect', {}, h('h2', {}, 'Your save'), status, where,
+    const look = () => g.applySettings(), chat = !!g.cloud?.talk, app = !!window.LanternApp, part = (title, ...kids) => h('section.sect', {}, h('h2', {}, title), ...kids);
+    /* ----- messages: one main switch, then one for each kind ----- */
+    const kinds = h('div.noticekinds', {}, check('nFight', 'Fights', 'Raids, duels, the tower and the arena.'), check('nProgress', 'Finds and progress', 'Titles, trophies, eggs, cards, rare finds and season steps.'), check('nPilot', 'Autopilot', 'What it did, and what it wants to tell you.'),
+      check('nPlayers', 'Other players', 'Squad, market sales, visits and rankings.'), check('nWorld', 'World and guild', 'World bosses, events, seasons and guild news.'), check('nStory', 'Story and first steps', 'New chapters and rewards for the first steps.'));
+    const main = check('notices', 'Show messages', 'Answers to what you click, and announcements for everybody, always show.', () => { greyed(); }), greyed = () => { kinds.classList.toggle('greyed', !o().notices); for (const b of kinds.querySelectorAll('input')) b.disabled = !o().notices; }; sync.push(greyed);
+    const all = (v) => () => { for (const k of Object.values(KINDS)) o()[k] = v; g.changed(); sync.forEach((f) => f()); };
+    const desk = canTell() && check('desk', 'Also tell me outside the game', 'As a notice of your computer or phone, while the game is behind another window.', async () => { if (o().desk && !(await askToTell())) { o().desk = false; desk.box.checked = false; g.changed(); g.toast('Your browser does not allow it. Allow notifications for this site first, then switch it on again.'); } });
+    const outsideOf = () => dialog('Put every setting back?', h('p', {}, 'Everything on this page goes back to how it was when you started. Your game itself is not touched.'), [{ label: 'Keep mine', kind: 'go' }, { label: 'Put back', run: () => { const f = newState().settings, keep = ['mini', 'board', 'boardAsked', 'paint', 'focus', 'popW', 'popH', 'popLock']; for (const k in f) if (!keep.includes(k)) o()[k] = f[k]; look(); g.music.sync(); g.taskbar.applyDock(); g.beatRate(); g.changed(true); sync.forEach((x) => x()); g.toast('Settings are back to the start'); } }]);
+
+    const screens = h('div.cols.c2', {}, h('div', {}, part('Picture quality', quality),
+        part('Reading', select('textSize', 'Text size', [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large'], ['huge', 'Very large']], look), select('notation', 'Numbers', [['suffix', '1.23M'], ['scientific', '1.23e6'], ['engineering', '1.23e6 (steps of 3)']], () => { setNotation(o().notation); g.sim.dirty.inventory = true; }))),
+      h('div', {}, part('On the stairs', select('people', 'Who is shown', [['all', 'Everyone'], ['squad', 'My squad and pet'], ['me', 'Only me']], look), select('plates', 'Titles above heads', [['all', 'Everybody\u2019s'], ['mine', 'Only mine'], ['off', 'None']], look),
+          check('damageNumbers', 'Damage numbers'), check('effects', 'Skill effects', null, look), check('shake', 'Shaking on heavy blows', null, look), check('bubbles', 'Speech bubbles', null, look), check('weather', 'Weather'), check('daylight', 'Day and night', 'A day on the stairs lasts 24 minutes.'), check('reducedMotion', 'Reduce motion', 'Keeps everything as still as possible.', look)),
+        part('Extra art', check('webArt', 'Collect monsters from the web', 'Downloads one small picture at a time and keeps it for offline play.', () => { g.library.start(); g.bus.emit('gear'); g.sim.dirty.inventory = true; }), artStatus, h('p.small.dim', { style: { 'margin-top': '6px' } }, 'Source: ', PACKS.flatMap((p, i) => [i ? ', ' : '', h('a', { href: p.home, target: '_blank', rel: 'noreferrer' }, p.title), `, ${p.licence}`])))));
+    const playing = h('div.cols.c2', {}, h('div', {}, part('Gear', check('autoEquip', 'Auto-equip upgrades', 'Locked gear is never replaced.'),
+          select('salvageBelow', 'Auto-salvage', [[0, 'Off'], ...[1, 2, 3, 4, 5].map((i) => [i, i === 1 ? 'Common' : `${rarity(i - 1).name} and below`])]), select('salvageGrade', 'Also salvage by grade', [[0, 'Off'], ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => [i, `Below ${GRADES[i][0]}`])]), check('keepSets', 'Keep set pieces', 'Skips them when salvaging.')),
+        part('Summoning', check('quickPull', 'Skip the summoning film', 'Shows the results at once.'))),
+      h('div', {}, part('Leaving it running', select('blackAfter', 'Go black when left alone', [[0, 'Never'], [1, 'After 1 minute'], [5, 'After 5 minutes'], [15, 'After 15 minutes'], [60, 'After an hour']]), check('blackInfo', 'Show progress on the black screen'), check('awayCard', 'Report when I come back', 'What was earned while you were away.'), !app && 'wakeLock' in navigator && check('awake', 'Keep the screen on while I play', 'Uses more battery.', look)),
+        part('Controls', check('hotkeys', 'Keyboard shortcuts', 'H hides the pages, M is the small strip, B goes black, 1 to 9 open the menus.'), select('stripDock', 'Taskbar strip', [['bottom', 'Bottom edge'], ['corner', 'Bottom-right corner']], () => g.taskbar.applyDock()))));
+    const notices = h('div.cols.c2', {}, h('div', {}, part('Messages', main, kinds, h('div.row.gap', { style: { 'margin-top': '10px' } }, btn('All on', all(true), '.slim'), btn('All off', all(false), '.slim')))),
+      h('div', {}, part('How they show', select('toastTime', 'Stay on screen', [['short', 'Short'], ['normal', 'Normal'], ['long', 'Long']]), select('toastMax', 'At the same time', [[1, 'One'], [2, 'Two'], [3, 'Three']]), h('div.desk', {}, select('toastSpot', 'Corner', [['br', 'Bottom right'], ['bl', 'Bottom left'], ['tr', 'Top right'], ['tl', 'Top left']], look)), select('lootPops', 'Loot pop-ups', [['all', 'Everything found'], ['best', 'Only the best'], ['off', 'Off']]), h('div', { style: { 'margin-top': '10px' } }, btn('Show me one', () => g.toast('This is a message. It looks like this.', { color: 'var(--gold)', pic: 'bell' }), '.slim'))), desk && part('Outside the game', desk)));
+    const sounds = h('div.cols.c2', {}, h('div', {}, part('Music', check('music', 'Background music', null, () => g.music.sync()), h('label.row.spread', {}, 'Volume', mvol)), part('When another window is in front', check('muteHidden', 'Be quiet', 'Music and chimes stop until you come back.', () => g.music.sync()))),
+      h('div', {}, part('Chimes', check('sound', 'Play chimes', null, () => g.chimes.play('rare')), h('label.row.spread', {}, 'Volume', vol), check('chimeHits', 'Hits and skills'), check('chimeLoot', 'Finds and levels'), check('chimeAlerts', 'Bosses, wins and losses'))));
+    const online = h('div', {}, chat && part('Other players', check('chatShow', 'Show the chat', 'Without it, the chat button is gone too.', look), check('invites', 'Allow squad invitations', 'Without it, they are declined by themselves.'), check('helpOut', 'Help squad mates with their bosses', 'You earn gems for it.')), cloudPanel(g), !g.cloud?.api && h('section.sect', {}, h('h2', {}, 'Your save'), status, where,
         h('div.row', { style: { margin: '12px 0' } },
           h('button.btn.go.slim', { type: 'button', onclick: () => g.save.save(true) }, 'Save now'),
           h('button.btn.slim', { type: 'button', onclick: copy }, 'Copy save'), h('button.btn.slim', { type: 'button', onclick: download }, 'Download save')),
         area, h('div.row', { style: { margin: '8px 0' } }, h('button.btn.slim', { type: 'button', onclick: tryImport }, 'Import'), h('button.btn.slim', { type: 'button', onclick: () => file.click() }, 'Choose file'), file), note,
-        h('div', { style: { 'margin-top': '24px' } }, h('button.btn.danger.slim', { type: 'button', onclick: reset }, 'Hard reset')))));
+        h('div', { style: { 'margin-top': '24px' } }, h('button.btn.danger.slim', { type: 'button', onclick: reset }, 'Hard reset'))),
+      part('Start over with the settings', btn('Put every setting back', outsideOf, '.slim')));
+    const nav = subnav([['play', 'Playing', [playing]], ['screen', 'Screen', [screens]], ['notes', 'Messages', [notices]], ['sound', 'Sound', [sounds]], ['save', 'Online', [online]]]);
+    root.append(nav.el, playing, screens, notices, sounds, online);
 
     const view = {
       open() { sync.forEach((f) => f()); },
