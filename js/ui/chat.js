@@ -22,7 +22,7 @@ import { withRank, rankPicker } from './rank.js';
 
 const PLAIN = personLook(7, 3, { hat: 'hood', arm: 'sword', el: 'light', color: '#5d6b8c' }), HUES = ['#8fd3ff', '#ffb38a', '#a8e08a', '#e0a8ff', '#ffd880', '#8ff0dc', '#ff9db4', '#b8c0ff'];
 export function face(look, cls = '', gear = 0) { const im = h(`img${cls}`, { alt: '' }); try { art.hero(im, look || PLAIN, gradeTier(gear), Math.floor(gear)); } catch { try { art.hero(im, PLAIN); } catch { /* no picture */ } } return im; }
-export const nameOf = (p, tag = 'b') => { const el = h(`${tag}.who`, {}, p.name); if (p.paint) paintName(el, p.paint); else el.style.color = p.owner ? 'var(--gold)' : HUES[[...p.uid].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % HUES.length]; return withRank(p.uid, el); };
+export const nameOf = (p, tag = 'b', place) => { const el = h(`${tag}.who`, {}, p.name); if (p.paint) paintName(el, p.paint); else el.style.color = p.owner ? 'var(--gold)' : HUES[[...p.uid].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % HUES.length]; return withRank(p.uid, el, place); };
 const clock = (at) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 /** Everything there is to see of a player. p needs name, uid, look; me is their public profile, when we have it. */

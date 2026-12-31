@@ -2,16 +2,16 @@
 import { h } from './dom.js';
 import { paintName } from './paint.js';
 import { dialog } from './overlay.js';
-import { ranksOf, idsOf, allRanks, rankBy, holders, saveRank, dropRank, giveRank, BUILT_IN, LONGEST } from '../online/ranks.js';
+import { ranksOf, topRank, idsOf, allRanks, rankBy, holders, saveRank, dropRank, giveRank, BUILT_IN, LONGEST } from '../online/ranks.js';
 
 const light = (c) => { const n = parseInt(c.slice(1), 16); return 0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255); };
 export const chip = (r) => (r ? h(`span.rank${(light(r.a) + light(r.b)) / 2 > 165 ? '.dark' : ''}`, { style: { '--a': r.a, '--b': r.b } }, r.n) : null);
-/** <before> name <after>. Without a rank the name comes back as it was. */
-export const withRank = (uid, el) => { const { p, s } = ranksOf(uid); return p || s ? h('span.ranked', {}, chip(p), el, chip(s)) : el; };
+/** <before> name <after> TOP 3. Without any of them the name comes back as it was. A list with places of its own gives the place. */
+export const withRank = (uid, el, place) => { const r = ranksOf(uid), t = place === undefined ? r.t : topRank(place); return r.p || r.s || t ? h('span.ranked', {}, chip(r.p), el, chip(r.s), chip(t)) : el; };
 /** The same for a name tag that stays on the screen and changes. */
 export function nameTag(el, uid, name, paint = null) {
-  const { p, s } = ranksOf(uid), key = JSON.stringify([p, s, name, paint]); if (el._rank === key) return; el._rank = key;
-  el.replaceChildren(...[chip(p), paintName(h('span.nm', {}, name), paint), chip(s)].filter(Boolean)); el.classList.toggle('hasrank', !!(p || s));
+  const { p, s, t } = ranksOf(uid), key = JSON.stringify([p, s, t, name, paint]); if (el._rank === key) return; el._rank = key;
+  el.replaceChildren(...[chip(p), paintName(h('span.nm', {}, name), paint), chip(s), chip(t)].filter(Boolean)); el.classList.toggle('hasrank', !!(p || s || t));
 }
 
 const fail = (g) => () => g.toast('That did not work. Check your internet.');

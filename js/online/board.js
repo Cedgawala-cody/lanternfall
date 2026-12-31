@@ -6,6 +6,7 @@ import { tierOf, tierPaint } from '../config/nametier.js';
 import { parseSafe } from './armour.js';
 import { OWNERS } from '../config/online.js';
 import { pack, read, wrap, safeColour } from './profile.js';
+import { setBest } from './ranks.js';
 import { PACE, most } from '../config/fair.js';
 
 /* How often my line goes up: while playing, and while the game runs in the background. The free Firebase plan allows
@@ -39,7 +40,13 @@ function check(x) {
   return { uid: String(x.uid), name: cleanName(x.name) || 'Traveller', owner: OWNERS.includes(x.uid), paint, me, gear, level: n(x.level), look, ...Object.fromEntries(Object.keys(BOARDS).map((k) => [k, n(x[k])])) };
 }
 
+/* The ten deepest are looked up every quarter of an hour, eleven reads each time, and remembered over a reload. */
+const CROWN = 15 * 60e3, KEEP = 'lanternfall-top10';
 export function createBoard(g, link) {
+  let crownAt = 0; const crown = (l) => { crownAt = Date.now(); if (setBest(l)) for (const e of ['ranks', 'chat', 'here']) g.bus.emit(e); try { localStorage.setItem(KEEP, JSON.stringify({ at: crownAt, l: l.slice(0, 10) })); } catch { /* then not */ } };
+  try { const k = JSON.parse(localStorage.getItem(KEEP)); if (Array.isArray(k?.l) && k.at <= Date.now()) { setBest(k.l); crownAt = k.at; } } catch { /* first time */ }
+  const best = async () => { if (g.stopped || g.dark || document.hidden || Date.now() - crownAt < CROWN) return; crownAt = Date.now() - CROWN + 120e3; try { crown((await link.api.top('floor', 10 + OWNERS.length)).map((x) => String(x.uid)).filter((u) => !OWNERS.includes(u))); } catch { /* again in two minutes */ } };
+  setTimeout(best, 2500); setInterval(best, 30e3);
   const { api, me } = link, seen = {}; let sent = 0, last = '', was;      // was = my line as the server has it: { line, at }
   const ms = (t) => t?.toMillis?.() ?? (Number(t) || Date.now());
   /** Never more than the rules accept. Returns true when something had to wait. */
@@ -59,7 +66,7 @@ export function createBoard(g, link) {
       if (seen[k] && Date.now() - seen[k].at < FRESH) return seen[k];
       const list = (await api.top(k, 50 + OWNERS.length)).filter((x) => !OWNERS.includes(x.uid)).slice(0, 50).map(check), here = list.findIndex((x) => x.uid === me.uid); let place = here + 1;
       if (here < 0 && g.s.settings.board && !link.owner) place = (await api.above(k, myLine(g)[k])) + 1;
-      return (seen[k] = { at: Date.now(), list, place });
+      if (k === 'floor') crown(list.map((x) => x.uid)); return (seen[k] = { at: Date.now(), list, place });
     },
     /** The same list with my own line as it is this second, so my place moves without waiting for the internet. */
     live(k, { list, place }) {
