@@ -146,7 +146,7 @@ export class Renderer {
     document.getElementById('panel').scrollTop = 0; if (scrollY > this.panelTop()) scrollTo({ top: this.panelTop() });
   }
   /** On a phone, bring the battle back into view when a fight starts. */
-  battleTop() { if (document.body.classList.contains('phone')) this.focus(true); else if (innerWidth < 1000) scrollTo({ top: 0, behavior: 'smooth' }); }
+  battleTop() { if (!this.focused && this.current === 'autopilot' && document.activeElement?.closest('.pform')) return; if (document.body.classList.contains('phone')) this.focus(true); else if (innerWidth < 1000) scrollTo({ top: 0, behavior: 'smooth' }); }
   /** Where the page content starts, so a new page never opens half scrolled. */
   panelTop() { return Math.max(0, document.getElementById('side').offsetTop - 60); }
 
