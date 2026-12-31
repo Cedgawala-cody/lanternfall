@@ -4,6 +4,7 @@
    seed, so there are billions of them. Score uses the same letters as gear. */
 import { ELEMENT_KEYS, rarity } from './balance.js';
 import { seeded } from './bosses.js';
+import { isWeeklySeed, weeklyClass, classPlan } from './weekly.js';
 
 export const CLASS = {
   neutral: 4, perLetter: 1.3,              // a B-grade class is average; each letter above or below is a factor of 1.3
@@ -68,7 +69,10 @@ export const BANES = [['haste', -15], ['crit', -4], ['critDmg', -30], ['boss', -
 export const SPECIAL = { beta: { seed: 2147483101, score: 7 }, sovereign: { seed: 2147483102, score: 7 }, moondancer: { seed: 2147483103, score: 7 },
   /* Earned with Seals, see grind.js. */
   vanguard: { seed: 2147483104, score: 7 }, tidecaller: { seed: 2147483105, score: 7 }, delver: { seed: 2147483106, score: 7 }, sage: { seed: 2147483107, score: 7 }, stormblade: { seed: 2147483108, score: 7 }, arbiter: { seed: 2147483109, score: 7 }, nightkeeper: { seed: 2147483110, score: 10 } };
-export const isSpecial = (seed) => Object.values(SPECIAL).some((x) => x.seed === seed);
+export const isSpecial = (seed) => isWeeklySeed(seed) || Object.values(SPECIAL).some((x) => x.seed === seed);
+/** A special class by its id: one of the fixed ones, or the class of a week. */
+export const specialOf = (id) => (Object.hasOwn(SPECIAL, id) ? SPECIAL[id] : weeklyClass(id));
+const ofWeek = (seed) => { const p = classPlan(seed, BOONS, SHAPES); return { ...p, lean: 1.1, banes: [], skills: p.skills.map((k) => skill(...k)) }; };
 function beta() {
   return { name: 'Beta Player', note: 'For those who played before it was finished. It cannot be found at the altar.', el: 'storm', lean: 1.1, hat: 'betacap', arm: 'hammer', color: '#5b4bd6', boons: [['xp', 45], ['gold', 60], ['luck', 35], ['boss', 45]], banes: [],
     skills: [skill('slash', 'light', 'Bug Swatter', 5, 0.32), skill('chain', 'storm', 'Emergency Patch', 8, 0.34), skill('bloom', 'light', 'Hotfix', 13, 0.32)] };
@@ -94,7 +98,7 @@ const cache = new Map();
 export function classFor({ seed, score }) {
   const key = `${seed}|${score}`;
   if (cache.has(key)) return cache.get(key);
-  const c = seed === 0 ? starter() : OWN[seed] ? OWN[seed]() : grow(seed);
+  const c = seed === 0 ? starter() : OWN[seed] ? OWN[seed]() : isWeeklySeed(seed) ? ofWeek(seed) : grow(seed);
   c.score = score;
   const m = CLASS.perLetter ** (score - CLASS.neutral);
   c.atk = m * c.lean; c.hp = m / c.lean;

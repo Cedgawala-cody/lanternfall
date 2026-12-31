@@ -7,9 +7,10 @@ import { dialog } from '../overlay.js';
 import { art } from '../../engine/art.js';
 import { PACKS, RATE, bonus, peso, ways } from '../../config/packs.js';
 import { PARTS, PASS, WARES, onSale } from '../../config/wares.js';
-import { OUTFITS, NAMES, HONOURS } from '../../config/exclusive.js';
+import { shopWeek, weekName, weekStop } from '../../config/weekly.js';
+import { outfitOf, inkOf, honourOf } from '../../config/exclusive.js';
 import { heroLook, lookOf, classLook } from '../../config/cosmetics.js';
-import { SPECIAL, classFor } from '../../config/classes.js';
+import { specialOf, classFor } from '../../config/classes.js';
 import { AFFIXES, ELEMENTS } from '../../config/balance.js';
 import { mountInfo } from '../../features/mounts.js';
 import { check, describe, KEEPS } from '../../features/give.js';
@@ -47,21 +48,21 @@ function face(g, w, big = false) {
   const [kind, id, n] = w.has[0] || [], im = h('img', { alt: '' });
   if (w.pic === 'lantern') return h('img', { src: 'assets/app/icon-192.png', alt: '' }); if (w.pic) return icon(w.pic, big ? 110 : 72);
   if (kind === 'mount' && mountInfo(id)) return art.mount(im, id);
-  if (kind === 'class' && SPECIAL[id]) { art.hero(im, classLook(classFor(SPECIAL[id])), 2); return im; }
-  if (kind === 'outfit' && OUTFITS[id]) { art.hero(im, { ...heroLook(g.s, g.sim.st.cls), ...Object.fromEntries(Object.entries(OUTFITS[id].look).map(([p, l]) => [p, lookOf(p, l)])) }, 1); return im; }
-  if (kind === 'names' && NAMES[id]) return paintName(h('span.pname.facename', {}, g.s.title.name), NAMES[id]);
-  if (kind === 'honour' && HONOURS[id]) { const o = HONOURS[id]; return plate(foundTitle({ s: o.s, r: 9.4, t: o.text, b: o.fx })); }
+  if (kind === 'class' && specialOf(id)) { art.hero(im, classLook(classFor(specialOf(id))), 2); return im; }
+  if (kind === 'outfit' && outfitOf(id)) { const o = outfitOf(id); art.hero(im, { ...heroLook(g.s, g.sim.st.cls), ...Object.fromEntries(Object.entries(o.look).map(([p, l]) => [p, { ...lookOf(p, l), ...(o.dyes?.[p] ? { c: o.dyes[p] } : {}) }])) }, 1); return im; }
+  if (kind === 'names' && inkOf(id)) return paintName(h('span.pname.facename', {}, g.s.title.name), inkOf(id));
+  if (kind === 'honour' && honourOf(id)) { const o = honourOf(id); return plate(foundTitle({ s: o.s, r: 9.4, t: o.text, b: o.fx })); }
   const l = w.has.map(([, k]) => k).filter((k) => CHIP[k]); return l.length ? h('span.facerow', {}, l.map((k) => icon(CHIP[k], l.length > 1 ? 44 : 60))) : icon({ hero: 'tree', gear: 'anvil', set: 'anvil', egg: 'egg', pet: 'paw' }[kind] || 'gift', big ? 110 : 64);
 }
 const fxLine = (fx) => Object.entries(fx).map(([k, v]) => `+${v}% ${(AFFIXES[k]?.name || k).toLowerCase()}`).join(', ');
 /** What it does, in plain words. */
 function tells(w) {
   const [kind, id] = w.has[0] || [], out = [w.note];
-  if (kind === 'mount' && mountInfo(id)) { const d = mountInfo(id); out.push(`Ride it for ${fxLine(d.fx)}.`, w.id in WARES && 'As strong as a Mythic mount. The Sky Stable never has it.'); }
-  if (kind === 'class' && SPECIAL[id]) { const c = classFor(SPECIAL[id]); out.push(c.note, `${ELEMENTS[c.el].name}. Skills: ${c.skills.map((x) => x.name).join(', ')}.`, `${fxLine(c.fx)}. As strong as an SS class from the altar, without a weak spot.`); }
-  if (kind === 'outfit' && OUTFITS[id]) out.push(OUTFITS[id].note, 'Eight pieces for your wardrobe. It changes only how you look. Other players see it too.');
+  if (kind === 'mount' && mountInfo(id)) { const d = mountInfo(id); out.push(`Ride it for ${fxLine(d.fx)}.`, (w.week || w.id in WARES) && 'As strong as a Mythic mount. The Sky Stable never has it.'); }
+  if (kind === 'class' && specialOf(id)) { const c = classFor(specialOf(id)); out.push(c.note, `${ELEMENTS[c.el].name}. Skills: ${c.skills.map((x) => x.name).join(', ')}.`, `${fxLine(c.fx)}. As strong as an SS class from the altar, without a weak spot.`); }
+  if (kind === 'outfit' && outfitOf(id)) out.push(outfitOf(id).note, 'Eight pieces for your wardrobe. It changes only how you look. Other players see it too.');
   if (kind === 'names') out.push('Your name in these colours, in chat, in town and on the leaderboards. You can switch it off under Titles.');
-  if (kind === 'honour') out.push(`A title nobody can find in the game. While you wear it: ${fxText(HONOURS[id].fx)}.`);
+  if (kind === 'honour') out.push(`A title nobody can find in the game. While you wear it: ${fxText(honourOf(id).fx)}.`);
   if (kind === 'pass') out.push(`${num(PASS.gems)} gems and ${PASS.comets} Comet Tickets a day, 30 times.`);
   if (w.has.length && !['mount', 'class', 'outfit', 'names', 'honour', 'pass'].includes(kind)) out.push(`You get ${w.has.map(([k, i, n]) => { const p = check({ kind: k, id: i, n }); return p ? describe(p) : ''; }).filter(Boolean).join(', ')}.`);
   if (w.one) out.push(!w.has.length || KEEPS.includes(kind) ? 'Once per player. It stays on your account, even if you start over.' : 'Once per player.'); return out.filter(Boolean);
@@ -82,8 +83,8 @@ export default {
     let ids = ''; const pick = (k) => () => { shelf = k; view.update(); };
     const view = page(root, g, { stamp: () => { const T = till(g); return JSON.stringify([shelf, T?.pay, T?.mine, T?.lumens, T?.wares, Object.keys(T?.bought || {}).length, g.sim.plus, g.s.pass.left, g.s.title.name, g.s.looks.worn, T?.lost().length, Math.floor(now(g) / 6e4)]); }, draw: () => {
       const T = till(g); if (!T) return [h('p.dim', {}, 'The store needs an internet connection.')]; const open = isOpen(g), t = now(g), sale = T.shelf(), ready = T.wares.length > 0;
-      const goods = ready ? sale : Object.entries(WARES).map(([id, w]) => ({ id, on: true, until: 0, ...w })), part = (...k) => goods.filter((w) => k.includes(w.part)), fresh = goods.filter((w) => w.custom || w.until);
-      const card = (w) => { const had = T.has(w.id); return h(`button.ware.p-${w.part}`, { type: 'button', 'aria-label': `${w.name}, ${num(w.c)} Lumens`, style: { '--c': GLOW[w.part] || GLOW.special }, 'data-id': w.id, onclick: () => (w.id === 'rename' ? rename(g) : wareSheet(g, w.id)) }, w.until > 0 && h('span.packmore', {}, `${duration(Math.max(0, (w.until - t) / 1000))} left`), h('div.warepic', {}, face(g, w)), h('b.packname', {}, w.name), h('span.wareprice', { class: `wareprice${had ? ' had' : T.lumens < w.c ? ' short' : ''}` }, had ? 'Yours' : cost(w.c))); };
+      const goods = ready ? sale : Object.entries(WARES).map(([id, w]) => ({ id, on: true, until: 0, ...w })), part = (...k) => goods.filter((w) => k.includes(w.part)), fresh = goods.filter((w) => w.custom || (w.until && !w.week)), week = goods.filter((w) => w.week), back = goods.filter((w) => !w.week && !fresh.includes(w) && ['mount', 'class', 'outfit'].includes(w.part) || (w.part === 'flair' && w.one && !w.week && !fresh.includes(w)));
+      const card = (w) => { const had = T.has(w.id); return h(`button.ware.p-${w.part}`, { type: 'button', 'aria-label': `${w.name}, ${num(w.c)} Lumens`, style: { '--c': GLOW[w.part] || GLOW.special }, 'data-id': w.id, onclick: () => (w.id === 'rename' ? rename(g) : wareSheet(g, w.id)) }, w.until > 0 && !w.week && h('span.packmore', {}, `${duration(Math.max(0, (w.until - t) / 1000))} left`), h('div.warepic', {}, face(g, w)), h('b.packname', {}, w.has[0]?.[0] === 'honour' ? 'Title' : w.name), h('span.wareprice', { class: `wareprice${had ? ' had' : T.lumens < w.c ? ' short' : ''}` }, had ? 'Yours' : cost(w.c))); };
       const sect = (title, l, cls = '') => l.length > 0 && h('section.sect', {}, h('h3', {}, title), h(`div.wares${cls}`, {}, l.map(card)));
       const usd = open && !ways(T.pay).includes('gcash'), pack = ([id, P], i) => { const able = !usd || P.usd, more = bonus(P); return h('article.pack.tall.lumpack', {}, more > 0 && h('span.packmore', {}, `+${num(more)} extra`), h('div.packpic', {}, icon('lumens', 44 + i * 9)), h('b.packname', {}, num(P.l)), h('span.small', {}, 'Lumens'), h('button.btn.go.price', { type: 'button', disabled: !open || !able, onclick: () => pay(g, id) }, !able ? 'GCash only' : usd ? `$${P.usd}` : peso(P.php))); };
       const lost = T.lost().length, tabs = [['special', 'Exclusives'], ['bundle', 'Bundles and supplies'], ['lumens', 'Get Lumens']];
@@ -92,7 +93,7 @@ export default {
         h('section.sect', {}, h('h3', {}, 'Get Lumens'), h('p.small', {}, `Lumens are the only thing here that costs real money. ${RATE} Lumens are ${peso(1)}, and bigger packs add extra.${open ? '' : ' The Store opens soon. You can already look around.'}`), h('div.packs.lums', {}, Object.entries(PACKS).map(pack)), h('p.small.dim', {}, 'Lumens stay on your account until you use them. Everything needed to climb can also be earned by playing.')),
         T.mine.length > 0 && h('section.sect', {}, h('h3', {}, 'Your orders'), h('div.orders', {}, T.mine.slice(0, 12).map((o) => h('div.order', { 'data-s': o.state }, h('span', {}, new Date(o.at).toLocaleDateString()), h('b', {}, PACKS[o.pack].name), h('span', {}, o.state === 'new' && o.how === 'kofi' ? `Waiting for payment, code ${o.code}` : STATE[o.state] + (o.state === 'no' && o.why ? `: ${o.why}` : ''))))))]
         : shelf === 'bundle' ? [g.s.pass.left > 0 && h('p.passnow', {}, icon('gems', 20), ` Lantern Pass: ${g.s.pass.left} day${g.s.pass.left > 1 ? 's' : ''} left.`), sect(PARTS.bundle, part('bundle')), sect(PARTS.supply, part('supply').filter((w) => !w.custom))]
-        : [lost > 0 && h('div.row.gap.passnow', {}, `${lost} thing${lost > 1 ? 's' : ''} you bought ${lost > 1 ? 'are' : 'is'} not in this game.`, btn('Bring back', () => { const n = T.back(); g.toast(`${n} thing${n > 1 ? 's are' : ' is'} back.`, { color: 'var(--gold)', pic: 'gift' }); view.update(); }, '.slim.go')), sect(PARTS.special, fresh), ...['mount', 'class', 'outfit', 'flair'].map((k) => sect(PARTS[k], part(k).filter((w) => !fresh.includes(w)), k === 'flair' ? '.flat' : ''))];
+        : [lost > 0 && h('div.row.gap.passnow', {}, `${lost} thing${lost > 1 ? 's' : ''} you bought ${lost > 1 ? 'are' : 'is'} not in this game.`, btn('Bring back', () => { const n = T.back(); g.toast(`${n} thing${n > 1 ? 's are' : ' is'} back.`, { color: 'var(--gold)', pic: 'gift' }); view.update(); }, '.slim.go')), week.length > 0 && h('section.weekhead', {}, h('div', {}, h('h3', {}, 'New this week'), h('p', {}, weekName(shopWeek(t)))), h('div.weekleft', {}, h('small', {}, 'New ones in'), h('b', {}, duration(Math.max(0, (weekStop(shopWeek(t)) - t) / 1000))))), week.length > 0 && h('div.wares.weekly', {}, week.filter((w) => w.part !== 'flair').map(card)), week.length > 0 && h('div.wares.flat.weekly', {}, week.filter((w) => w.part === 'flair').map(card)), sect(PARTS.special, fresh), sect('Back for this week', back), sect('Always here', part('flair').filter((w) => !w.one && !fresh.includes(w)), '.flat')];
       return [h('section.storehead', {}, h('div', {}, h('h2', {}, 'Store'), h('p', {}, shelf === 'special' ? 'Only here. Pick something to see it up close.' : shelf === 'bundle' ? 'A little help for the climb.' : 'Light for your lantern.')), h('button.storelum', { type: 'button', title: 'Get Lumens', onclick: pick('lumens') }, icon('lumens', 34), h('span', {}, h('b', {}, num(T.lumens)), h('small', {}, 'Lumens')), h('i', {}, '+'))), nav, ...body];
     } });
     return view;

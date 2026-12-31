@@ -4,7 +4,7 @@
    2. Buying with Lumens. How many somebody has, the price list and every purchase are kept in the database, not in the save.
       Its rules check each purchase: the price is taken off exactly, and nobody can add Lumens to themselves. */
 import { PACKS, cleanPay, refOf } from '../config/packs.js';
-import { WARES, readWare, onSale } from '../config/wares.js';
+import { WARES, readWare, onSale, weekWare, stock } from '../config/wares.js';
 import { check, hand, has, KEEPS } from '../features/give.js';
 import { cleanName } from './board.js';
 
@@ -19,7 +19,7 @@ export function createTill(g, link, live) {
   live.on('wares', (v) => {
     till.wares = Object.entries(v || {}).map(([id, x]) => readWare(id, x)).filter((w) => w && (!w.custom || w.has.every(([kind, id, n]) => check({ kind, id, n })))); tell(); open();
     /* The owner's game puts new things of this version on the price list. Prices that are there already stay as they are. */
-    if (link.owner) { const miss = Object.entries(WARES).filter(([id]) => !v?.[id]); if (miss.length) live.patch(Object.fromEntries(miss.map(([id, w]) => [`wares/${id}`, { c: w.c, on: true, one: !!w.one, at: live.now() }]))).catch((e) => console.warn('Price list not written', e)); }
+    if (link.owner) { const t = live.time(), miss = Object.entries({ ...WARES, ...stock(t) }).filter(([id]) => !v?.[id]), old = Object.keys(v || {}).filter((id) => weekWare(id)?.until < t - 7 * 864e5); if (miss.length || old.length) live.patch({ ...Object.fromEntries(miss.map(([id, w]) => [`wares/${id}`, { c: w.c, on: true, one: !!w.one, at: live.now(), ...(w.until ? { until: w.until } : {}) }])), ...Object.fromEntries(old.map((id) => [`wares/${id}`, null])) }).catch((e) => console.warn('Price list not written', e)); }
   });
   live.on(`buys/${uid}`, (v) => { till.bought = v || {}; tell(); open(); });
   if (link.owner) live.on('orders', (v) => {
@@ -28,7 +28,7 @@ export function createTill(g, link, live) {
   });
   const up = () => { if (link.banned) throw new Error('Online play is closed for this account.'); if (!link.talk.online) throw new Error('No connection right now. Try again in a moment.'); };
   const refuse = (e) => { if (e.code) { console.warn(e); throw new Error('That was not accepted. Was this number already sent? Otherwise wait a few seconds and try again.'); } throw e; };
-  const ware = (id) => till.wares.find((w) => w.id === id) || null;
+  const ware = (id) => { const w = till.wares.find((x) => x.id === id), k = !w && (Object.hasOwn(WARES, id) ? WARES[id] : weekWare(id)); return w || (k ? { ...k, id, on: false } : null); };   // what left the price list is still known
   /** What was bought and is not in the save yet. It comes through the same door as presents, so nothing is lost or doubled. */
   function open() {
     const box = []; for (const [key, b] of Object.entries(till.bought)) { if (b?.g) continue; const w = ware(b?.w); if (w) w.has.forEach(([kind, id, n], i) => box.push({ kind, id, n, buy: key, key: `b${key}-${i}` })); }

@@ -1,7 +1,7 @@
 /* nametier.js - the colours of a player's name. The first half tells how deep they have been, the second how good
    their gear is. Both keep going for ever. A tier pair travels inside the hero's look, as look.tier = [floor, gear]. */
 import { GRADES } from './balance.js';
-import { NAMES } from './exclusive.js';
+import { inkOf } from './exclusive.js';
 import { gearScore } from '../engine/items.js';
 
 const STEPS = [1, 25, 50, 100, 200, 350, 550, 800, 1200, 2000], COLOURS = ['#c9d0e6', '#8ee08a', '#5fd3c0', '#6fb8ff', '#b08bff', '#ff8ad0', '#ffd257', '#ff8a3d', '#ff4d6a', '#7ff5ff'], GROW = 1.5;
@@ -13,7 +13,7 @@ export const tierOf = (s) => [floorTier(s.bestFloor), gearTier(s.equipped), ...(
 const F = (t) => COLOURS[t] || hue(t), G = (t) => GRADES[t]?.[1] || hue(t + 3);
 /** { list, moving } for paintName(), or null while everything is still plain. */
 export function tierPaint(tier) {
-  if (!Array.isArray(tier)) return null; if (typeof tier[2] === 'string' && Object.hasOwn(NAMES, tier[2])) return { list: NAMES[tier[2]].list, moving: NAMES[tier[2]].moving }; const [f, g] = tier.map((v) => (Number.isFinite(v) ? Math.max(0, Math.min(9999, Math.floor(v))) : 0));
+  if (!Array.isArray(tier)) return null; const ink = typeof tier[2] === 'string' && inkOf(tier[2]); if (ink) return { list: ink.list, moving: ink.moving }; const [f, g] = tier.map((v) => (Number.isFinite(v) ? Math.max(0, Math.min(9999, Math.floor(v))) : 0));
   if (f < 1 && g < 3) return null;
   return { list: f + g >= 12 ? [F(Math.max(0, f - 1)), F(f), G(g), G(Math.max(0, g - 1))] : [F(f), G(g)], moving: f >= 6 || g >= 9 };
 }

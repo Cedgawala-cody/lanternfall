@@ -3,6 +3,7 @@
    s.mounts = { own: { id: { n, xp } }, ride, bridles, pity, sure, pulls }. id: breed, breed~seed, or wild<tier>~seed. */
 import { ELEMENTS } from '../config/balance.js';
 import { STORE_MOUNTS } from '../config/exclusive.js';
+import { weeklyMount } from '../config/weekly.js';
 import { int, num, hash, newSeed, picker, weekOf } from './clean.js';
 
 /* tier: 0 Rare, 1 Epic, 2 Legendary, 3 Mythic. pic: a public-domain picture in assets/mounts. */
@@ -58,7 +59,7 @@ function grow(tier, seed) {
 }
 /** Everything about one mount. A foal takes its breed's shape, with its own name, colours and gifts. */
 export function mountInfo(id) {
-  if (memo.has(id)) return memo.get(id); const [breed, sd] = String(id).split('~'), w = /^wild([0-3])$/.exec(breed), b = MOUNTS[breed]; if (!b && !(w && sd)) return null; let d = b ? { ...b, id, breed } : { ...grow(+w[1], +sd), id, breed };
+  if (memo.has(id)) return memo.get(id); const wk = weeklyMount(id); if (wk) { const d = { ...wk, id, breed: 'weekly', kind: 'Only in the Store' }; memo.set(id, d); return d; } const [breed, sd] = String(id).split('~'), w = /^wild([0-3])$/.exec(breed), b = MOUNTS[breed]; if (!b && !(w && sd)) return null; let d = b ? { ...b, id, breed } : { ...grow(+w[1], +sd), id, breed };
   if (b && sd) { const { r, pick } = picker(hash(+sd, 91)), up = 1.05 + r() * 0.35; d = { ...d, name: pick(FIRST) + pick(LAST), kind: b.name, turn: 25 + Math.floor(r() * 310), el: pick(Object.keys(ELEMENTS)), foal: true, fx: Object.fromEntries(Object.entries(b.fx).map(([k, v]) => [k, Math.round(v * up * 10) / 10])) }; }
   else if (b) d.kind = STORE_MOUNTS[id] ? 'Only in the Store' : 'First of its kind'; if (memo.size > 4000) memo.clear(); memo.set(id, d); return d;
 }
@@ -68,7 +69,7 @@ export const featured = (week = weekOf()) => { const { pick } = picker(hash(week
 export const fresh = () => ({ own: {}, ride: '', bridles: 1, pity: { epic: 0, legend: 0, mythic: 0 }, sure: false, pulls: 0, tower: 0 });
 export function clean(raw) {
   const f = fresh(); if (!raw || typeof raw !== 'object') return f; const own = {};
-  for (const [id, o] of Object.entries(raw.own || {}).slice(0, 1000)) if (/^[a-z]+[0-3]?(~\d+)?$/.test(id) && (MOUNTS[breedOf(id)] || /^wild[0-3]~\d+$/.test(id))) own[id] = { n: int(o?.n, 0), xp: num(o?.xp) };
+  for (const [id, o] of Object.entries(raw.own || {}).slice(0, 1000)) if (/^[a-z]+[0-3]?(~\d+)?$/.test(id) && (MOUNTS[breedOf(id)] || /^wild[0-3]~\d+$/.test(id) || weeklyMount(id))) own[id] = { n: int(o?.n, 0), xp: num(o?.xp) };
   return { own, ride: own[raw.ride] ? raw.ride : '', bridles: int(raw.bridles), pity: { epic: int(raw.pity?.epic), legend: int(raw.pity?.legend), mythic: int(raw.pity?.mythic) }, sure: !!raw.sure, pulls: int(raw.pulls), tower: int(raw.tower) };
 }
 export const levelOf = (o) => 1 + Math.floor((o.xp / 12) ** (1 / 1.7)), xpAt = (lv) => 12 * (lv - 1) ** 1.7;
@@ -78,7 +79,7 @@ export const ranked = (s) => Object.keys(s.mounts.own).map((id) => [id, worth(s,
 export const price = (s, n) => (s.mounts.bridles >= n ? { bridles: n } : { gems: n === 10 ? RULES.ten : RULES.gems * n });
 export const canCall = (s, n) => s.mounts.bridles >= n || s.gems >= price(s, n).gems;
 /** Give one mount. Meeting the same one again makes it stronger. */
-export function give(s, id) { const o = s.mounts.own[id], isNew = !o; if (isNew) { s.mounts.own[id] = { n: 0, xp: 0 }; if (Object.keys(s.mounts.own).length > 900) for (const k of ranked(s).slice(800)) if (k !== s.mounts.ride && k !== id && !STORE_MOUNTS[k]) delete s.mounts.own[k]; } else o.n++; if (!s.mounts.ride) s.mounts.ride = id; return { id, isNew, n: s.mounts.own[id].n }; }
+export function give(s, id) { const o = s.mounts.own[id], isNew = !o; if (isNew) { s.mounts.own[id] = { n: 0, xp: 0 }; if (Object.keys(s.mounts.own).length > 900) for (const k of ranked(s).slice(800)) if (k !== s.mounts.ride && k !== id && !STORE_MOUNTS[k] && !weeklyMount(k)) delete s.mounts.own[k]; } else o.n++; if (!s.mounts.ride) s.mounts.ride = id; return { id, isNew, n: s.mounts.own[id].n }; }
 export function call(s, n, rng = Math.random, week = weekOf()) {
   if (!canCall(s, n)) return null; const p = price(s, n), M = s.mounts, F = featured(week), out = []; if (p.bridles) M.bridles -= p.bridles; else s.gems -= p.gems;
   for (let i = 0; i < n; i++) {

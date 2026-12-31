@@ -10,13 +10,13 @@ import { bossFor } from '../config/bosses.js';
 import { makeItem } from '../engine/items.js';
 import { grant } from '../engine/gacha.js';
 import { addBuff, grantClass } from '../engine/kit.js';
-import { SPECIAL, classFor } from '../config/classes.js';
+import { SPECIAL, specialOf, classFor } from '../config/classes.js';
 import { addHero, heroId, heroInfo } from './heroes.js';
 import { hatch, addEgg, petInfo, PETS } from './pets.js';
 import { findCard, sortCards } from './skills.js';
 import { newFurniture, decorate } from './home.js';
 import { BREEDS, STORE_BREEDS, MOUNTS, give as giveMount, mountInfo } from './mounts.js';
-import { OUTFITS, NAMES, HONOURS } from '../config/exclusive.js';
+import { OUTFITS, NAMES, HONOURS, outfitOf, inkOf, honourOf } from '../config/exclusive.js';
 import { JOB_KEYS } from './craft.js';
 import { newSeed } from './clean.js';
 
@@ -52,6 +52,8 @@ for (const [k, o] of Object.entries(OUTFITS)) add('outfit', k, `${o.name} Outfit
 byKey.set('pass|', { kind: 'pass', id: '', name: 'Lantern Pass', max: 365 });
 byKey.set('title|', { kind: 'title', id: '', name: 'Title', max: 1 });
 
+/** Something from the exclusives of a week. It has no place in GOODS, there is no end to them. */
+const weekly = (kind, id) => { if (typeof id !== 'string' || !/^w(eekly~)?\d{4,6}[ab]?$/.test(id)) return null; const c = kind === 'class' && specialOf(id), x = kind === 'mount' ? mountInfo(id) : kind === 'outfit' ? outfitOf(id) : kind === 'names' ? inkOf(id) : kind === 'honour' ? honourOf(id) : c ? classFor(c) : null; return x ? { kind, id, max: 1, name: kind === 'mount' ? x.name : kind === 'honour' ? `\u201c${x.text}\u201d Title` : `${x.name} ${{ outfit: 'Outfit', names: 'Name Colour', class: 'Class' }[kind]}` } : null; };
 export const find = (text) => { const w = plain(text); return byName.get(w) || byName.get(w.replace(/s$/, '')) || null; };
 /** Good suggestions for something half typed. */
 export function suggest(text, n = 8) { const w = plain(text); return GOODS.filter((x) => plain(x.name).startsWith(w)).concat(GOODS.filter((x) => !plain(x.name).startsWith(w) && plain(x.name).includes(w))).slice(0, n); }
@@ -69,7 +71,7 @@ export function parse(text) {
 }
 /** A present is only data from outside: null unless it is something real, and never more than allowed. */
 export function check(p) {
-  const good = byKey.get(`${p?.kind}|${p?.id}`), n = Math.floor(Number(p?.n)); if (!good || !Number.isFinite(n) || n < 1) return null;
+  const good = byKey.get(`${p?.kind}|${p?.id}`) || weekly(p?.kind, p?.id), n = Math.floor(Number(p?.n)); if (!good || !Number.isFinite(n) || n < 1) return null;
   if (good.kind === 'title') { const text = String(p.text || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f]/g, '').trim().slice(0, 32); const fx = typeof p.b === 'string' ? cleanFx(Object.fromEntries(p.b.slice(0, 400).split(',').map((x) => x.split(':')))) : null; return text ? { good, n: 1, text, ...(fx ? { fx } : {}) } : null; }
   return { good, n: Math.min(good.max, n) };
 }
@@ -79,7 +81,7 @@ export function describe({ good, n, text, fx }) { return ['class', 'outfit', 'na
 /** Things that are kept for good: is it there already? Used to bring back what was bought after starting over. */
 export const KEEPS = ['mount', 'class', 'outfit', 'names', 'honour'];
 export function has(s, { kind, id }) {
-  return kind === 'mount' ? id.startsWith('wild') || !!s.mounts.own[id] : kind === 'class' ? [s.cls, ...s.roster].some((x) => x.seed === SPECIAL[id]?.seed) : kind === 'names' ? s.names.own.includes(id) : kind === 'honour' ? s.title.found.some((x) => x.s === HONOURS[id]?.s) : kind === 'outfit' ? Object.entries(OUTFITS[id]?.look || {}).every(([p, l]) => s.looks.own[p].some((x) => x.s === l.s && x.x === l.x)) : false;
+  return kind === 'mount' ? id.startsWith('wild') || !!s.mounts.own[id] : kind === 'class' ? [s.cls, ...s.roster].some((x) => x.seed === specialOf(id)?.seed) : kind === 'names' ? s.names.own.includes(id) : kind === 'honour' ? s.title.found.some((x) => x.s === honourOf(id)?.s) : kind === 'outfit' ? Object.entries(outfitOf(id)?.look || {}).every(([p, l]) => s.looks.own[p].some((x) => x.s === l.s && x.x === l.x)) : false;
 }
 /** Hand it over. Returns what it was, or null when it was nothing real. */
 export function hand(sim, present, rng = Math.random) {
@@ -102,10 +104,10 @@ export function hand(sim, present, rng = Math.random) {
   else if (kind === 'card') { name = each(() => { const c = findCard(s, { ...bossFor(65 + Math.floor(rng() * 4000) * 5), boss: true }, rng); c.score = GRADES[id]; return c; }).name; sortCards(s); }
   else if (kind === 'home') { name = each(() => newFurniture(s, GRADES[id], rng)).name; decorate(s); }
   else if (kind === 'buff') for (const k of id === 'all' ? BUFF_KEYS : [id]) addBuff(s, k, 1, n);
-  else if (kind === 'class') { if (grantClass(s, id)) sim.bus.emit('newclass', SPECIAL[id]); else return `${describe(p)}, which you already had`; }
-  else if (kind === 'outfit') { const o = OUTFITS[id]; for (const [p, l] of Object.entries(o.look)) { if (!s.looks.own[p].some((x) => x.s === l.s && x.x === l.x)) s.looks.own[p].unshift({ ...l }); s.looks.worn[p] = { ...l }; delete s.looks.dyes[p]; } if (!s.looks.outfits.some((x) => x.name === o.name)) s.looks.outfits.push({ name: o.name, worn: structuredClone(o.look), dyes: {} }); }
+  else if (kind === 'class') { if (grantClass(s, id)) sim.bus.emit('newclass', specialOf(id)); else return `${describe(p)}, which you already had`; }
+  else if (kind === 'outfit') { const o = outfitOf(id), dyes = o.dyes || {}; for (const [p, l] of Object.entries(o.look)) { if (!s.looks.own[p].some((x) => x.s === l.s && x.x === l.x)) s.looks.own[p].unshift({ ...l }); s.looks.worn[p] = { ...l }; if (dyes[p]) s.looks.dyes[p] = dyes[p]; else delete s.looks.dyes[p]; } if (!s.looks.outfits.some((x) => x.name === o.name)) s.looks.outfits.push({ name: o.name, worn: structuredClone(o.look), dyes: { ...dyes } }); }
   else if (kind === 'names') { if (!s.names.own.includes(id)) s.names.own.push(id); s.names.on = id; }
-  else if (kind === 'honour') { const o = HONOURS[id]; if (!s.title.found.some((x) => x.s === o.s)) addFound(s, { s: o.s, r: 9.4, t: o.text, b: { ...o.fx } }); wearTitle(s, `f:${o.s}`, true); }
+  else if (kind === 'honour') { const o = honourOf(id); if (!s.title.found.some((x) => x.s === o.s)) addFound(s, { s: o.s, r: 9.4, t: o.text, b: { ...o.fx } }); wearTitle(s, `f:${o.s}`, true); }
   else if (kind === 'title') { const f = { s: newSeed(rng), r: 9.4, t: p.text, ...(p.fx ? { b: p.fx } : {}) }; addFound(s, f); wearTitle(s, `f:${f.s}`, true); }
   sim.recompute(); sim.dirty.inventory = true;
   return describe(p) + (name && n === 1 && plain(name) !== plain(p.good.name) ? ` (${name})` : '');

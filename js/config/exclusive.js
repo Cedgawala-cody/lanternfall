@@ -1,5 +1,6 @@
 /* exclusive.js - things that only the Store has. They look special. In strength they stand beside the best things that can
    be found by playing, never above them. Mounts here follow the shape of MOUNTS in features/mounts.js. */
+import { weeklyOutfit, weeklyInk, weeklyTitle } from './weekly.js';
 export const STORE_MOUNTS = {
   lanterndragon: { name: 'Lantern Dragon', tier: 3, el: 'fire', fx: { gold: 120, atkPct: 60 }, body: 'quad', head: 'dragon', legs: 'paw', tail: 'flame', mane: 'flame', wings: 'flame', horned: 'antlers', mark: 'stars', beard: 1, c: '#8a2f5f', c2: '#ffb42e', c3: '#ff7a3d', fire: '#ffd257', horn: '#ffd257', eye: '#fff6c9', saddle: '#2a1a4a', hoof: '#ffd257', glow: '#ffcf5a', span: 1.12 },
   moonstag: { name: 'Moonlit Stag', tier: 3, el: 'frost', fx: { luck: 60, xp: 80 }, body: 'quad', head: 'stag', legs: 'hoof', tail: 'hair', mane: 'hair', wings: 'crystal', mark: 'stars', c: '#dfe8ff', c2: '#8f9dff', c3: '#b9d6ff', horn: '#ffffff', eye: '#5f7bff', saddle: '#3a3f9a', hoof: '#c9d6ff', cloud: '#cfdcff', glow: '#c9d8ff', span: 1.05 },
@@ -26,3 +27,6 @@ export const HONOURS = {
   beta: { text: 'Beta Tester', s: 3000000101, fx: { xp: 40, gold: 40, luck: 15 } },
   light: { text: 'Keeper of the Last Light', s: 3000000011, fx: { gold: 40, luck: 25 } }, storm: { text: 'Stormborn Sovereign', s: 3000000023, fx: { atkPct: 30, haste: 8 } }, moon: { text: 'Child of the Moon', s: 3000000037, fx: { xp: 50, hpPct: 25 } },
 };
+/* The fixed ones above, or one of a week (config/weekly.js). null when there is no such thing. */
+const own = (o, id) => (typeof id === 'string' && Object.hasOwn(o, id) ? o[id] : null);
+export const outfitOf = (id) => own(OUTFITS, id) || weeklyOutfit(id), inkOf = (id) => own(NAMES, id) || weeklyInk(id), honourOf = (id) => own(HONOURS, id) || weeklyTitle(id);

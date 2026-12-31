@@ -6,7 +6,7 @@ import { guildLine, badgeOf } from './crest.js';
 import { paintName } from './paint.js';
 import { colours } from '../online/talk.js';
 import { tierOf, tierPaint } from '../config/nametier.js';
-import { NAMES } from '../config/exclusive.js';
+import { inkOf } from '../config/exclusive.js';
 import { h, text, bar, icon, show } from './dom.js';
 import { art } from '../engine/art.js';
 import { gradeOf } from '../engine/items.js';
@@ -72,7 +72,7 @@ export default {
         if (key === drawn) return;
         drawn = key;
         const all = wornAll(s), on = new Set(all.map(titleId)), fx = titlesFx(s); text(places, `Wearing ${all.length} of ${titlePlaces(s)}`); room.replaceChildren('One more place', h('span.price', {}, icon('gems', 18), fmt(placePrice(s)))); text(total, all.length ? `Together: ${fxText(fx)}` : 'No bonuses while you wear no title.');
-        now.replaceChildren(all.length ? h('div.platestack.all', {}, all.map((t) => h('button.titlepick', { type: 'button', title: `Take off ${t.text}`, onclick: wear(titleId(t)) }, plate(t), h('span.small.good_', {}, fxText(t.fx))))) : h('span.dim', {}, 'No title'), paintName(h('div.pname', {}, s.title.name), (g.cloud?.owner && colours(s.settings.paint)) || tierPaint(tierOf(s))), h('p.dim.small', { style: { 'margin-top': '6px' } }, 'The colours of your name grow with your deepest floor (left half) and the grade of your gear (right half).'), ...(s.names.own.length ? [h('div.row.gap.namepick', {}, h('span.small', {}, 'Name colour'), [['', { name: 'Earned' }], ...s.names.own.map((k) => [k, NAMES[k]])].map(([k, n]) => h('button.btn.slim', { type: 'button', 'aria-pressed': String(s.names.on === k), onclick: () => { s.names.on = k; g.changed(true); view.update(); } }, k ? paintName(h('span', {}, n.name), n) : n.name)))] : []));
+        now.replaceChildren(all.length ? h('div.platestack.all', {}, all.map((t) => h('button.titlepick', { type: 'button', title: `Take off ${t.text}`, onclick: wear(titleId(t)) }, plate(t), h('span.small.good_', {}, fxText(t.fx))))) : h('span.dim', {}, 'No title'), paintName(h('div.pname', {}, s.title.name), (g.cloud?.owner && colours(s.settings.paint)) || tierPaint(tierOf(s))), h('p.dim.small', { style: { 'margin-top': '6px' } }, 'The colours of your name grow with your deepest floor (left half) and the grade of your gear (right half).'), ...(s.names.own.length ? [h('div.row.gap.namepick', {}, h('span.small', {}, 'Name colour'), [['', { name: 'Earned' }], ...s.names.own.map((k) => [k, inkOf(k)])].map(([k, n]) => h('button.btn.slim', { type: 'button', 'aria-pressed': String(s.names.on === k), onclick: () => { s.names.on = k; g.changed(true); view.update(); } }, k ? paintName(h('span', {}, n.name), n) : n.name)))] : []));
         text(count, s.title.found.length ? `${s.title.found.length} found. Bosses leave them behind now and then, and so do raids. No two are alike.` : 'Bosses leave these behind now and then, and so do raids. Or pay the sign painter for one. No two are alike.');
         show(more, s.title.found.length > shown);
         grid.replaceChildren(...s.title.found.slice(0, shown).map((f) => { const x = foundTitle(f), gr = gradeOf(f.r); return h('button.titlepick', { type: 'button', 'aria-pressed': String(on.has(`f:${f.s}`)), title: `${on.has(`f:${f.s}`) ? 'Take off' : 'Wear'} ${x.text}`, onclick: wear(`f:${f.s}`) }, h('span.platefx', {}, plate(x), h('span.small.good_', {}, fxText(x.fx))), h('b.gr' + gradeClass(f.r), { style: { color: gr.color } }, gr.text)); }));

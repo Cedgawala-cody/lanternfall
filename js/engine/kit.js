@@ -1,5 +1,5 @@
 /* kit.js - the class altar, class roster and active buffs. */
-import { CLASS, rollClassScore, classPrice, SPECIAL, isSpecial } from '../config/classes.js';
+import { CLASS, rollClassScore, classPrice, specialOf, isSpecial } from '../config/classes.js';
 import { BUFF_KEYS, BUFF_SIZES } from '../config/buffs.js';
 
 const newClass = (s, rng) => ({ seed: 1 + Math.floor(rng() * 2147483646), score: rollClassScore(s.bestFloor, rng), kills: 0 });
@@ -31,7 +31,7 @@ export function takeClass(s, i) {
 const value = (c) => c.score + Math.log10(1 + c.kills) * 0.8 + (c.seed === 0 || isSpecial(c.seed) ? 1e7 : 0);   // the Lamplighter and special classes are never dropped
 function trim(s) { while (s.roster.length > CLASS.roster) { let low = -1; s.roster.forEach((b, j) => { if (!isSpecial(b.seed) && (low < 0 || value(b) < value(s.roster[low]))) low = j; }); s.roster.splice(low < 0 ? s.roster.length - 1 : low, 1); } }
 /** A special class joins the roster. False when it is already there. */
-export function grantClass(s, id) { const c = SPECIAL[id]; if (!c || [s.cls, ...s.roster].some((x) => x.seed === c.seed)) return false; s.roster.unshift({ ...c, kills: 0 }); trim(s); return true; }
+export function grantClass(s, id) { const c = specialOf(id); if (!c || [s.cls, ...s.roster].some((x) => x.seed === c.seed)) return false; s.roster.unshift({ ...c, kills: 0 }); trim(s); return true; }
 export function switchClass(s, i) {
   const c = s.roster[i];
   if (!c) return false;
