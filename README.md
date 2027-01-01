@@ -138,5 +138,5 @@ and turns them into orders, goals and standing rules ("when we reach floor 500, 
 internet and costs nothing. When it is corrected it remembers the sentence. `js/ui/pilot.js` is the window.
 `js/features/buttons.js` lists every page, button and switch by the names players use, with what each does; `js/ui/press.js` opens and presses
 them. A new button in the game gets one line there. `js/features/equip.js` reads orders such as "equip 5 star squad mates".
-`js/features/handbook.js` holds the answers to what players ask, and `js/features/resets.js` every reset time. A new feature gets a line in
+`js/features/deeds.js` follows the talk ("equip it", "do it") and understands gear. `js/features/handbook.js` holds the answers to what players ask, and `js/features/resets.js` every reset time. A new feature gets a line in
 the handbook. `QUERY` in pilot.js makes sure that a question never acts.

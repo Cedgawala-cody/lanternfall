@@ -29,6 +29,7 @@ import * as Equip from './equip.js';
 import * as Buttons from './buttons.js';
 import * as Resets from './resets.js';
 import * as Handbook from './handbook.js';
+import * as Deeds from './deeds.js';
 import { SAY, bestWeapon, dayPlan } from './foresight.js';
 import { compile, follow, quick } from './instruct.js';
 import { MATS, PARTS, FINDS, HEIRLOOMS, WORKS, LEGENDS, LINES, FINAL, TYPES, ENH, enhId, enhOf } from '../config/grind.js';
@@ -294,7 +295,7 @@ export function split(text) {
 }
 /** Do a list of orders: the first long one becomes the task in hand, the rest wait for it. */
 export function start(sim, l) {
-  const p = P(sim.s), said = [], c = []; let i = 0; p.last = l.map((a) => ({ ...a })); for (; i < l.length; i++) { const a = l[i], r = ACT[a.i](sim, a), o = typeof r === 'string' ? { t: r } : r; if (a.till && (o.long || ['fish', 'mine', 'garden', 'town', 'rest', 'farm', 'hold', 'push', 'goto', 'resume'].includes(a.i))) { o.long = true; o.t = `${o.t.split('. ')[0].replace(/\.$/, '')}, until ${inWords(a.till)}.`; if (sim.s.place && !P(sim.s).left) P(sim.s).left = 60; } said.push(o.t); if (o.c) c.push(...o.c); if (o.ask) return { t: said.join(' ') }; if (o.long) { p.now = { ...a, ...(a.sec ? { until: sim.s.stats.playTime + a.sec } : {}) }; i++; break; } if (['fish', 'mine', 'garden', 'town', 'rest'].includes(a.i)) { p.now = { ...a }; i++; break; } }
+  const p = P(sim.s), said = [], c = []; let i = 0; p.last = l.map((a) => ({ ...a })); for (; i < l.length; i++) { const a = l[i], r = ACT[a.i](sim, a), o = typeof r === 'string' ? { t: r } : r; if (a.till && (o.long || ['fish', 'mine', 'garden', 'town', 'rest', 'farm', 'hold', 'push', 'goto', 'resume'].includes(a.i))) { o.long = true; o.t = `${o.t.split('. ')[0].replace(/\.$/, '')}, until ${inWords(a.till)}.`; if (sim.s.place && !P(sim.s).left) P(sim.s).left = 60; } if (!said.includes(o.t)) said.push(o.t); if (o.c) c.push(...o.c); if (o.ask) return { t: said.join(' ') }; if (o.long) { p.now = { ...a, ...(a.sec ? { until: sim.s.stats.playTime + a.sec } : {}) }; i++; break; } if (['fish', 'mine', 'garden', 'town', 'rest'].includes(a.i)) { p.now = { ...a }; i++; break; } }
   p.queue = l.slice(i); if (p.queue.length) said.push(`Then I will ${p.queue.map(phrase).join(', then ')}.`); return { t: said.join(' '), ...(c.length ? { c: c.slice(0, 4) } : {}) };
 }
 let pending = null;                                                             // a question that waits for yes or no
@@ -377,7 +378,8 @@ function hear(sim, text) {
   const s = sim.s, p = P(s); let words = text.replace(/\b(dailies|daily)\s*(?:and|&|\+|,|at)\s*(?:the |my )?(weeklies|weekly)\b/gi, 'dailies/weeklies').replace(/\b(weeklies|weekly)\s*(?:and|&|\+|,|at)\s*(?:the |my )?(dailies|daily)\b/gi, 'dailies/weeklies');
   const L = lesson(sim, words); if (L?.t) return reply(sim, L.t); words = speak(p, L?.words || words); const cut = /^(?:(?:stop|cancel|forget) (?:that|it|this|everything)|(?:no|nope|wait|hindi),|wait)[ ,.]*(\S+ .+)$/i.exec(words); if (cut && split(cut[1]).some(sure)) words = cut[1];
   const first = read(words, p.taught);
-  if (pending) { const q = pending; pending = null; if (first.i === 'yes') return reply(sim, start(sim, q)); if (first.i === 'no') return reply(sim, 'All right, I leave it.'); }
+  if (pending) { const q = pending; pending = null; if (first.i === 'yes' || Deeds.agrees(words)) return reply(sim, start(sim, q)); if (first.i === 'no') return reply(sim, 'All right, I leave it.'); }
+  if (!p.taught.some(([x]) => x === first.t)) { const M = Deeds.ask(sim, words, { act: (i, a = {}) => { const r = ACT[i](sim, a); return typeof r === 'string' ? { t: r } : r; }, answer: (i, a = {}) => ANSWER[i](sim, a), forge: () => ACT.forge(sim) }); if (M?.chips) return carry(sim, M.chips); if (M?.say) { const r = say_(sim, M.say); if (M.add && r?.t) { r.t += M.add; const e = p.log.at(-1); if (e?.w === 'it') e.t += M.add; } return r; } if (M) return reply(sim, M); }
   const Z = Resets.ask(sim, words, Grind.clock(sim)); if (Z) return reply(sim, Z); const HB = !/\b(?:button|tab|switch)\b/i.test(words) && !p.taught.some(([x]) => x === first.t) && Handbook.ask(sim, words); if (HB) return reply(sim, HB); const B = !p.taught.some(([x]) => x === first.t) && Buttons.hearAll(s, words); if (B) return reply(sim, B); const Q = Equip.show(sim, words); if (Q) return reply(sim, Q); const T = goalTalk(sim, words); if (T) return reply(sim, T); if (first.p < 0.8 && !first.known) { const U = Buttons.unknown(words); if (U && !Lore.named(sim, words)) return reply(sim, U); }
   const F = follow(sim, words, first); if (F) return F.say ? say_(sim, F.say) : F.list ? risky(sim, F.list, words) : reply(sim, F);
   const K = quick(first); if (K) { p.asked = K; const x = ANSWER[K.i](sim, K); if (x) return reply(sim, x); }
@@ -395,10 +397,12 @@ function hear(sim, text) {
   if (known) return reply(sim, known); if (a.p < 0.5 && ASKS.test(a.t) && !DO.has(a.i) && !OWN.has(a.i)) { puzzled = bare(words); return reply(sim, ANSWER.none(sim)); }
   if (a.p < 0.3 || (a.p < 0.5 && a.p < 1.7 * (a.top.find(([i]) => i !== a.i)?.[1] || 0))) return unsure(sim, a);
   if (DO.has(a.i)) return risky(sim, [slim(a)], words);
-  if (a.i === 'yes' || a.i === 'no') return reply(sim, a.i === 'yes' ? 'Good. Tell me what you would like.' : 'All right.');
+  if (a.i === 'yes' || a.i === 'no') return reply(sim, a.i === 'no' ? 'All right.' : /^(?:yes|yeah|yep|yup|ok|okay|sure|sige|oo|opo|alright|all right|good|fine|great|nice|cool|k)\b/.test(a.t) ? 'Good. Tell me what you would like.' : { t: 'I did not get what I should do. Say it with its name, such as \u201cequip my best weapon\u201d or \u201cpull relics\u201d.', c: [['What should we do now?', 'next', {}], ['What can you do?', 'help', {}]] });
   if (OWN.has(a.i) || a.i === 'boss' || a.i === 'explain') p.asked = { i: a.i, ...slim(a), t: a.t, raw: a.raw };
   if (a.i === 'none') puzzled = bare(words); const r = ANSWER[a.i](sim, a); if (r?.retry) return unsure(sim, null, r.t); return reply(sim, r);
 }
+/** Does what the last answer offered. */
+function carry(sim, l) { const jobs = l.filter(([, i]) => DO.has(i)); if (jobs.length) return risky(sim, jobs.map(([label, i, a]) => slim({ ...a, i, t: '', raw: label }))); const [label, i, a] = l[0], r = ANSWER[i](sim, { ...a, i, t: '', raw: label }); return r?.t && P(sim.s).log.at(-1)?.t === r.t ? r : reply(sim, r); }
 /** The question to ask first, if one of the orders cannot be taken back. */
 export function risk(sim, l) { for (const a of l) { const q = RISKY[a.i]?.(sim.s, a); if (q) return q; if (a.sec || a.till || a.floor || ['fish', 'mine', 'garden', 'town', 'rest', 'grind', 'dailies', 'dungeon'].includes(a.i)) return null; } return null; }
 /** The reason behind what it is doing, or behind its last answer. */

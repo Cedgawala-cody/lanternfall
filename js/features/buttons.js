@@ -38,7 +38,7 @@ loadout | loadout, gear page, equipment, my gear, inventory, bag, my bag, backpa
 loadout | equip best button | Equip best | Puts on whatever is better than what you wear.
 loadout | forge evenly, forge everything, forge all, forge all my gear, forge all gear, upgrade all gear | Forge evenly | Spends gold on the lowest slot, again and again.
 loadout | enhance button, enhance gear | | Enhance sits on every piece you wear, and shows what the next level needs and brings.
-loadout | salvage, salvage all, salvage everything, salvage my gear, salvage gear, salvage all my gear, salvage all gear, salvage my items, sell all my gear, sell all gear, melt my gear, sell my items, salvage items, clean my bag, clear my bag, empty my bag, sell my gear, sell junk, melt gear | Salvage | Melts unlocked gear of that rarity and below into gold. Locked things and what you wear stay.
+loadout | salvage, salvage all, salvage everything, salvage my gear, salvage gear, salvage all my gear, salvage all gear, salvage my items, sell all my gear, sell all gear, melt my gear, sell my items, salvage items, clean my bag, clear my bag, empty my bag, sell my gear, sell old gear, sell my old gear, sell old items, salvage old gear, sell junk, melt gear | Salvage | Melts unlocked gear of that rarity and below into gold. Locked things and what you wear stay.
 class/altar | class page, classes page, altar, class altar | | Roll for a new class. One roll a day is free.
 class/altar | roll class, roll classes, reroll class, roll new classes, new class roll, roll the altar | !Roll three new classes | Three other classes on offer. The first one each day is free, then it costs gems.
 class/kept | my classes, your classes, kept classes, owned classes | | Classes you own and can change to for free.
@@ -99,7 +99,7 @@ topup/special | store, premium store, exclusives, cash shop, open store | | Excl
 topup/bundle | bundles, supplies, starter bundle, lantern pass | | Gems, tickets and bundles for Lumens.
 topup/lumens | get lumens, lumens, buy lumens, top up, topup, vigils, swap vigils, my vigils | | Swap Vigils for Lumens, or buy Lumens.
 wardrobe | wardrobe, outfits, clothes, my outfit, change outfit, change my outfit, cosmetics, change my look, dress up, costume, skins | | What your hero looks like. It changes nothing about strength.
-wardrobe | match my gear, match all to gear, match gear, show my gear | Match all to gear | You look like the gear you wear.
+wardrobe | match my gear, match all to gear, match gear, look like my gear | Match all to gear | You look like the gear you wear.
 wardrobe | save outfit, save my outfit | Save outfit | Keeps this look, so you can put it on again.
 wardrobe | remove dye | Remove dye | The piece has its own colour again.
 titles/earned | titles, titles page, my titles, title | | Worn above your head. Each brings a buff.
