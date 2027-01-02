@@ -1,7 +1,7 @@
 /* wares.js - everything the Store sells for Lumens. This is the first price list: the owner can change prices, take things
    off sale and add new things in the game itself (the list in the database decides, see online/till.js).
    has: presents, [kind, id, amount], see features/give.js. c: price in Lumens. one: once for each player. */
-import { FIRST, shopWeek, weekShelf, weekStart, weekStop, weeklyMount, weeklyOutfit, weeklyInk, weeklyTitle, weeklyClass } from './weekly.js';
+import { FIRST, LAST, POOL, isPool, shopWeek, weekShelf, weekStart, weekStop, weeklyMount, weeklyOutfit, weeklyInk, weeklyTitle, weeklyClass } from './weekly.js';
 import { classFor } from './classes.js';
 const g = (n) => ['coin', 'gems', n], c = (n) => ['coin', 'comets', n];
 export const PASS = { gems: 2000, comets: 6 };
@@ -46,10 +46,11 @@ export const backIn = (w) => { const at = ((w - FIRST) % 6 + 6) % 6 * 3; return 
 export function weekWare(id) {
   const w = Number(/^w(\d{4})_[mcont]\d$/.exec(id)?.[1]), x = w && weekShelf(w).find((l) => l[0] === id); if (!x) return null; const [, part, c, kind, what] = x;
   const name = kind === 'mount' ? weeklyMount(what).name : kind === 'class' ? classFor(weeklyClass(what)).name : kind === 'outfit' ? weeklyOutfit(what).name : kind === 'names' ? weeklyInk(what).name : weeklyTitle(what).text;
+  if (isPool(w)) return { name, part, c, one: true, daily: true, has: [[kind, what, 1]] };
   return { name, part, c, one: true, week: w, from: weekStart(w), until: weekStop(w), has: [[kind, what, 1]] };
 }
 /** The lines the price list needs from now on: this week and the half year after it, so the Store changes by itself. */
-export const AHEAD = 26; export const stock = (now) => Object.fromEntries(Array.from({ length: AHEAD }, (_, i) => weekShelf(shopWeek(now) + i)).flat().map(([id]) => [id, weekWare(id)]));
+export const AHEAD = 26; export const stock = (now) => Object.fromEntries(Array.from({ length: AHEAD }, (_, i) => weekShelf(shopWeek(now) + i)).concat(Array.from({ length: LAST - POOL + 1 }, (_, i) => weekShelf(POOL + i))).flat().map(([id]) => [id, weekWare(id)]));
 /** One line of the price list as the database has it, or null when it is nonsense. What it holds comes from here for known things, else from the line itself. */
 export function readWare(id, x) {
   const known = Object.hasOwn(WARES, id) ? WARES[id] : weekWare(id), cost = Math.floor(Number(x?.c)); if (!/^[a-z0-9_]{1,24}$/.test(id) || !(cost > 0)) return null;
@@ -57,4 +58,4 @@ export function readWare(id, x) {
   const [kind, what, n] = line(x.h, 200).split('|'); if (!kind || !(Number(n) >= 1)) return null;
   return { ...base, custom: true, name: line(x.t, 40) || 'Something special', note: line(x.n, 160), part: KIND_PART[kind] || 'special', has: [[kind, what, Number(n)]] };
 }
-export const onSale = (w, now) => w.on && (!w.until || w.until > now) && (!w.from || w.from <= now) && (!TURNS.includes(w.id) || backIn(shopWeek(now)).includes(w.id));
+export const onSale = (w, now) => w.on && !w.daily && (!w.until || w.until > now) && (!w.from || w.from <= now) && (!TURNS.includes(w.id) || backIn(shopWeek(now)).includes(w.id));

@@ -11,6 +11,7 @@ import { fortuneReady } from '../engine/town.js';
 import { shopOpen } from '../engine/shops.js';
 import { SHOPS } from '../config/shops.js';
 import { EVENTS, eventAt, comingUp } from '../config/events.js';
+import { dayStop } from './daily.js';
 import { shopWeek, weekStop, DAY, ZONE } from '../config/weekly.js';
 
 const H = 36e5, WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MO = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -30,6 +31,7 @@ const THINGS = [
   ['tower', /\btower\b/, () => 'The Tower never resets. Our best floor stays, also when we ascend.'],
   ['class', /\bclass(?:es)?\b.*\b(?:roll|free|altar|again|new)|\b(?:roll|free|altar|new)\b.*\bclass|\baltar\b|\bfree (?:re)?roll\b/, (s, now) => (altarFree(s, now) ? 'The free class roll is ready right now, under Heroes, Class. After that, the next free one comes 24 hours later.' : `The next free class roll comes ${at(now, s.altar.freeAt)}. That is 24 hours after the last one.`)],
   ['bazaar', /\bbazaar\b/, (s, now) => shop(s, 'bazaar', now)], ['guildshop', /\bquartermaster\b|guild shop/, (s, now) => shop(s, 'guild', now)],
+  ['offers', /\bdaily (?:shop|store|offers?|deals?|exclusives?|skins?)\b|\bmy offers\b/, (s, now) => `Your four daily offers in the Store change ${at(now, dayStop(now))}.`],
   ['exclusive', /\bexclusives?\b|\bstore\b|weekly items?/, (s, now) => `The Store gets new weekly exclusives ${at(now, weekStop(shopWeek(now)))}. They change every Monday.`],
   ['shop', /\b(?:shops?|cart|stocks?|tindahan)\b/, (s, now) => ['cart', 'guild', 'bazaar'].map((k) => shop(s, k, now)).join('\n')],
   ['vigil', /\bvigils?\b/, (s, now) => `The 30 Vigils a day start over ${at(now, manila(now))}. Between them it is one Vigil for every 10 minutes online.`],
@@ -61,5 +63,5 @@ export function ask(sim, text, now) {
 /** The whole list. */
 export function all(s, now) {
   const e = comingUp(now, 1)[0], sh = (k) => (s.shops[k].at > now ? `in ${left(s.shops[k].at - now)}` : 'any moment now'), open = ['cart', 'guild', 'bazaar'].filter((k) => shopOpen(s, k));
-  return { t: `The daily reset is ${at(now, day(now))}, and the weekly reset ${at(now, week(now))}.\n\u2022 Every day: daily quests, daily gift, daily boss, gold swaps\n\u2022 Every week: weekly quests, limited banners, guild war\n\u2022 Store exclusives: ${at(now, weekStop(shopWeek(now)))}\n\u2022 Contests, dungeon and guild points: ${at(now, League.weekEnds(now))}\n\u2022 Season: ${at(now, League.monthEnds(now))}\n\u2022 Free class roll: ${altarFree(s, now) ? 'ready now' : at(now, s.altar.freeAt)}\n\u2022 Shops: ${open.map((k) => `${SHOPS[k].name} ${sh(k)}`).join(', ')}\n\u2022 Next event: ${EVENTS[e.id].name} ${at(now, e.from)}\nAll in your own time.` };
+  return { t: `The daily reset is ${at(now, day(now))}, and the weekly reset ${at(now, week(now))}.\n\u2022 Every day: daily quests, daily gift, daily boss, daily offers, gold swaps\n\u2022 Every week: weekly quests, limited banners, guild war\n\u2022 Store exclusives: ${at(now, weekStop(shopWeek(now)))}\n\u2022 Contests, dungeon and guild points: ${at(now, League.weekEnds(now))}\n\u2022 Season: ${at(now, League.monthEnds(now))}\n\u2022 Free class roll: ${altarFree(s, now) ? 'ready now' : at(now, s.altar.freeAt)}\n\u2022 Shops: ${open.map((k) => `${SHOPS[k].name} ${sh(k)}`).join(', ')}\n\u2022 Next event: ${EVENTS[e.id].name} ${at(now, e.from)}\nAll in your own time.` };
 }

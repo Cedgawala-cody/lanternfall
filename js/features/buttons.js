@@ -96,6 +96,7 @@ shops/bazaar | bazaar, umbral bazaar | | Rare gear for gems, new every two hours
 shops/cart | roll shop, reroll shop, refresh shop, new stock, refresh the shop | !Roll now | New stock at once, for gems.
 festival | festival, festival page, event shop | | What the running festival sells, and daily gifts.
 topup/special | store, premium store, exclusives, cash shop, open store | | Exclusives for Lumens. New ones every Monday.
+topup/special | daily shop, daily store, daily offers, my daily offers, my offers, daily deals, daily exclusives | | Four exclusives picked for you alone, new ones every day.
 topup/bundle | bundles, supplies, starter bundle, lantern pass | | Gems, tickets and bundles for Lumens.
 topup/lumens | get lumens, lumens, buy lumens, top up, topup, vigils, swap vigils, my vigils | | Swap Vigils for Lumens, or buy Lumens.
 wardrobe | wardrobe, outfits, clothes, my outfit, change outfit, change my outfit, cosmetics, change my look, dress up, costume, skins | | What your hero looks like. It changes nothing about strength.

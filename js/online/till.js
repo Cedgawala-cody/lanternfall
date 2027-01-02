@@ -6,6 +6,7 @@
 import { PACKS, cleanPay, refOf } from '../config/packs.js';
 import { WARES, readWare, onSale, weekWare, stock } from '../config/wares.js';
 import { check, hand, has, KEEPS } from '../features/give.js';
+import { offers, dayOf } from '../features/daily.js';
 import { cleanName } from './board.js';
 
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', WAIT = 3;
@@ -36,9 +37,11 @@ export function createTill(g, link, live) {
   }
   setInterval(open, 30e3);
   till.ware = ware; till.shelf = () => till.wares.filter((w) => onSale(w, live.time()));
+  till.daily = () => offers(till.wares, till.bought, uid, live.time());
+  { let seen = 0; const look = () => { const d = dayOf(live.time()); if (seen && d > seen && till.daily().length) g.toast('Your daily offers in the Store are new.', { color: '#ff9ad8', pic: 'lumens' }); seen = d; }; setInterval(look, 20e3); }
   till.has = (id) => (id === 'plus' ? !!link.plus : !!(till.bought[id] && ware(id)?.one));
   till.buy = async (id, along = {}) => {
-    up(); const w = ware(id); if (busy) throw new Error('One moment, the last purchase is still going through.'); if (!w || !onSale(w, live.time())) throw new Error('That is not on sale any more.'); if (till.has(id)) throw new Error('You already have that one.'); if (till.lumens < w.c) throw new Error('Not enough Lumens.');
+    up(); const w = ware(id); if (busy) throw new Error('One moment, the last purchase is still going through.'); if (!w || !(onSale(w, live.time()) || till.daily().some((x) => x.id === id))) throw new Error('That is not on sale any more.'); if (till.has(id)) throw new Error('You already have that one.'); if (till.lumens < w.c) throw new Error('Not enough Lumens.');
     busy = true; const key = w.one ? id : live.key(`buys/${uid}`), left = till.lumens - w.c;
     try { await live.patch({ [`purse/${uid}`]: { n: left, k: key }, [`buys/${uid}/${key}`]: { w: id, c: w.c, at: live.now(), ...(w.has.length ? {} : { g: true }) }, ...(id === 'plus' ? { [`plus/${uid}`]: { k: 'store', at: live.now() } } : {}), ...along }); } catch (e) { if (e.code) { console.warn(e); throw new Error('That did not go through, and no Lumens were used. The price may have just changed. Try again.'); } throw e; } finally { busy = false; }
   };

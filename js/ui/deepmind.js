@@ -9,7 +9,7 @@ export const MINDS = {
   small: { name: 'Big mind', line: 'Qwen3.5 2B, an open model. Understands long sentences and answers freely.', size: '1.1 GB once, about 2.3 GB of graphics memory', f16: 'Qwen3.5-2B-q4f16_1-MLC', f32: 'Qwen3.5-2B-q4f32_1-MLC', pin: 'dd74e9c8a20c4546df85c844103bff87b6dcacad' },
   big: { name: 'Biggest mind', line: 'Qwen3.5 4B, the same family and noticeably smarter. For a strong graphics card.', size: '2.4 GB once, about 3.9 GB of graphics memory', f16: 'Qwen3.5-4B-q4f16_1-MLC', f32: 'Qwen3.5-4B-q4f32_1-MLC', pin: '44b42469f9e192814bfd90440e3b377d89ba7a13' },
 };
-const KEY = 'lanternfall.mind', REST = 10 * 60e3, PATIENCE = 90e3;
+const KEY = 'lanternfall.mind', REST = 10 * 60e3, PATIENCE = 60e3;
 export const mind = { choice: '', state: 'off', progress: 0, words: '', can: null, speed: 0, asked: 0 };
 let loading_ = false, worker = null, session = null, calls = {}, n = 0, idle = 0, loading = null, tell = () => {};
 const save = () => { try { localStorage.setItem(KEY, mind.choice); } catch { /* only for this visit then */ } };

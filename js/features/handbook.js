@@ -189,6 +189,7 @@ const BOOK = [
   ['get wings;wings;get aura;aura;get hat;get back', 'Wings and auras are looks in the Wardrobe: they come from gear you find, from designing your own there, from festivals, and as outfits in the Store.', 'wardrobe'],
   ['emote;pose;take photo;photo', 'Under Menu, Photo you pick a pose, a background, light and a frame, and save the picture. Emotes are there too.', 'photo'],
   /* ----- Store ----- */
+  ['daily shop;daily offer;daily store;daily deal;daily exclusive', 'At the top of the Store are four exclusives picked for you alone: something big, an outfit, something for your name, and a surprise. They change every midnight, Manila time, and never show what you already have. They cost Lumens, like everything there.', 'daily offers'],
   ['exclusive;exclusives;weekly exclusive', 'Exclusives are special mounts, classes, outfits, name colours and titles in the Store. New ones come every Monday and are gone a week later. They are never stronger than the best you can find by playing.', 'exclusives'],
   ['lantern pass;pass;pass give', `The Lantern Pass costs ${n(WARES.pass.c)} Lumens. It brings 2,000 gems and 6 Comet Tickets on each of 30 days you play. Days you miss are not lost.`, 'bundles'],
   ['starter bundle;starter pack;starter', `The Starter Bundle has 10,000 gems and 110 Comet Tickets for ${WARES.starter.c} Lumens. Each player can buy it once.`, 'bundles'],

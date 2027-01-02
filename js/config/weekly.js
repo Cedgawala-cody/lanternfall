@@ -6,6 +6,8 @@ import { seeded } from './bosses.js';
 import { lookOf } from './cosmetics.js';
 
 export const FIRST = 2974, LAST = FIRST + 440, DAY = 864e5, ZONE = 8 * 36e5;                    // FIRST: the week of 28 December 2026
+/* The last thirty are never a week of their own. What grows from them fills the daily offers, see features/daily.js. */
+export const POOL = LAST - 29, isPool = (w) => w >= POOL && w <= LAST;
 export const shopWeek = (now) => Math.floor(((now + ZONE) / DAY + 3) / 7), weekStart = (w) => (w * 7 - 3) * DAY - ZONE, weekStop = (w) => weekStart(w + 1);
 const ok = (w) => Number.isInteger(w) && w >= FIRST && w <= LAST, mod = (a, n) => ((a % n) + n) % n;
 const dice = (w, slot) => { const r = seeded((w * 7919 + slot * 104729) >>> 0), pick = (l) => l[Math.floor(r() * l.length)], draw = (l) => l.splice(Math.floor(r() * l.length), 1)[0]; return { r, pick, draw }; };
@@ -63,7 +65,7 @@ export function weeklyOutfit(id) {
   return once(`o${id}`, () => {
     const [w, i] = p, t = themes(w)[i], { r, pick } = dice(w, 10 + i), [name, hat, outfit, weapon, back, aura, hands, boots] = STYLES[mod((w - FIRST) * 2 + i * 3 + Math.floor((w - FIRST) / 7), 7)], want = hueOf(t.c2);
     const look = Object.fromEntries(Object.entries({ hat: pick(hat), outfit: pick(outfit), weapon: pick(weapon), back: pick(back), aura: pick(aura), lantern: 'glow', hands, boots }).map(([k, x]) => [k, seedFor(k, x, want, r)]));
-    return { name: `${t.n} ${name}`, note: `Made for the week of ${weekName(w)}.`, look, dyes: { hat: t.c3, outfit: t.c, weapon: t.c2, back: t.c3, aura: t.glow, lantern: t.glow, hands: t.dark, boots: t.dark } };
+    return { name: `${t.n} ${name}`, note: isPool(w) ? 'Only in the daily offers.' : `Made for the week of ${weekName(w)}.`, look, dyes: { hat: t.c3, outfit: t.c, weapon: t.c2, back: t.c3, aura: t.glow, lantern: t.glow, hands: t.dark, boots: t.dark } };
   });
 }
 export function weeklyInk(id) { const p = split(id); if (!p) return null; const t = themes(p[0])[p[1]], up = (c) => (parseInt(c.slice(1, 3), 16) + parseInt(c.slice(3, 5), 16) + parseInt(c.slice(5), 16) < 330 ? t.glow : c); return { name: t.n, list: [t.c2, up(t.c), t.glow, up(t.c3)], moving: true }; }
@@ -78,7 +80,7 @@ const ROLE = ['Oracle', 'Duelist', 'Harbinger', 'Virtuoso', 'Templar', 'Corsair'
 /** What the class is made of; classes.js turns it into a class. */
 export function classPlan(seed, boons, shapes) {
   const w = seed - SEED + FIRST, k = w - FIRST, [, t] = themes(w), { r, pick, draw } = dice(w, 30), pool = [...boons], hits = [...HIT], a = draw(hits), b = draw(hits), last = r() < 0.5 ? 'bloom' : 'drain', word = (x) => pick(shapes[x].names);
-  return { name: `${t.n} ${ROLE[mod(k * 3 + 1, 17)]}`, note: `Came with the week of ${weekName(w)}. Only in the Store.`, el: t.el, hat: pick(['wizard', 'horned', 'crown', 'antlers', 'plume', 'mask', 'halo']), arm: pick(['sword', 'staff', 'axe', 'scythe', 'hammer', 'spear']), color: t.c, boons: [draw(pool), draw(pool), draw(pool), draw(pool)], skills: [[a, t.el, `${t.n} ${word(a)}`, 5, 0.32], [b, t.el, `Greater ${word(b)}`, 8, 0.34], [last, last === 'bloom' ? 'light' : 'shadow', word(last), 12, last === 'bloom' ? 0.32 : 0.36]] };
+  return { name: `${t.n} ${ROLE[mod(k * 3 + 1, 17)]}`, note: isPool(w) ? 'Only in the daily offers of the Store.' : `Came with the week of ${weekName(w)}. Only in the Store.`, el: t.el, hat: pick(['wizard', 'horned', 'crown', 'antlers', 'plume', 'mask', 'halo']), arm: pick(['sword', 'staff', 'axe', 'scythe', 'hammer', 'spear']), color: t.c, boons: [draw(pool), draw(pool), draw(pool), draw(pool)], skills: [[a, t.el, `${t.n} ${word(a)}`, 5, 0.32], [b, t.el, `Greater ${word(b)}`, 8, 0.34], [last, last === 'bloom' ? 'light' : 'shadow', word(last), 12, last === 'bloom' ? 0.32 : 0.36]] };
 }
 
 /* ---------- The shelf ---------- */

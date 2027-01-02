@@ -449,6 +449,7 @@ export const LORE = [
   [24, "All of them", "Comet Tickets", "Bosses, daily gifts, the tower, the arena and wars. They pay for every kind of summon. A hero takes 3, a relic or companion 1, a mount 12."],
   [24, "Vigils", "", "For being online: one for every ten minutes with the game open and in view, up to 30 a day. Ten of them become five Lumens."],
   [24, "Points", "", "Soul Shards and Embers belong to the Ascension page, Curios to fishing, mining and the garden. Nothing else takes them."],
+  [24, "Daily offers", "", "At the top of the Store are four exclusives picked for you alone: a mount or class, an outfit, something for your name, and a surprise. They change every midnight, Manila time. Other players see other ones, and what you own already is not offered again."],
   [24, "Exchange and auctions", "", "In your purse you can swap gems for Comet Tickets, tickets back for gems, and gold for gems. Players sell gear, materials and Comet Tickets to each other for gems, at a fixed price on the market or to the highest bidder in the auction house."],
   [24, "Lumens", "", "For the Store. Lumens are the only thing that can cost real money, and they are not needed to climb. Exclusives are never stronger than the best of their kind that can be found by playing. Once a purchase is on your account it stays there."],
   [25, "Stars", "Wick", "Attack ×1.25 per rank. First rank costs: 2 shards. Ranks: Endless. Needs: Nothing"],
