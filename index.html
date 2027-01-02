@@ -1,55 +1,22 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <!-- Only code from this site and from Google sign-in may run here. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://apis.google.com https://www.gstatic.com https://*.firebasedatabase.app; connect-src 'self' https://raw.githubusercontent.com https://cdn.jsdelivr.net https://*.googleapis.com https://*.firebaseapp.com https://*.firebasedatabase.app wss://*.firebasedatabase.app; frame-src https://*.firebaseapp.com https://accounts.google.com https://*.firebasedatabase.app; img-src 'self' data: blob: https://raw.githubusercontent.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; font-src 'self' data:; media-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#1f2441">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Lanternfall">
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="assets/app/apple-touch-icon.png">
-  <title>Lanternfall</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath fill='%238c6239' d='M3 0h2v1h1v1H2V1h1zM1 7h6v1H1zM1 2h6v5H1z'/%3E%3Cpath fill='%23ffd257' d='M2 3h4v3H2z'/%3E%3Cpath fill='%23fff' d='M3 4h2v2H3z'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="css/tokens.css">
-  <link rel="stylesheet" href="css/layout.css">
-  <link rel="stylesheet" href="css/animations.css">
-  <link rel="stylesheet" href="css/revamp.css">
-  <link rel="stylesheet" href="css/phone.css">
-  <link rel="stylesheet" href="css/chat.css">
-  <link rel="stylesheet" href="css/polish.css">
-  <link rel="stylesheet" href="css/modes.css">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#14133a">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://apis.google.com; connect-src 'self' https://*.googleapis.com https://*.firebaseapp.com https://*.firebasedatabase.app; frame-src https://*.firebaseapp.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <title>Lanternfall</title><meta name="description" content="Climb an endless tower that plays by itself. Summon heroes, join a guild and meet other players. Free, in your browser and as an app.">
+  <meta property="og:title" content="Lanternfall"><meta property="og:description" content="Climb an endless tower that plays by itself. Summon heroes, join a guild and meet other players. Free, in your browser and as an app."><meta property="og:image" content="https://playlanternfall.github.io/assets/site/hero.webp"><meta property="og:type" content="website">
+  <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="assets/app/icon-192.png"><link rel="apple-touch-icon" href="assets/app/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/tokens.css"><link rel="stylesheet" href="css/site.css">
 </head>
-<body>
-  <div id="full">
-    <header id="topbar"></header>
-    <div id="shell">
-      <nav id="tabs" aria-label="Sections"></nav>
-      <div id="stage">
-        <section id="arena-scene" aria-label="Battle. Click for an extra strike."></section>
-        <section id="hud" aria-label="Hero status"></section>
-      </div>
-      <div id="side">
-        <div id="subtabs" role="tablist" aria-label="Pages"></div>
-        <main id="panel"></main>
-      </div>
-    </div>
-  </div>
-
-  <p id="mini-note">Shrink this window down to the strip, or press Pop out to float it above your other work.</p>
-
-  <!-- Compact strip. Docked here in taskbar mode, or moved into a small always-on-top window. -->
-  <div id="dock" hidden></div>
-
-  <div id="toasts" role="status" aria-live="polite"></div>
-
-  <noscript><p class="boot">Lanternfall needs JavaScript to run.</p></noscript>
-  <p class="boot" id="boot" hidden></p>
-  <p id="opening">Lighting the lantern…</p>
-  <script src="js/file-note.js"></script>
-  <script type="module" src="js/main.js"></script>
+<body data-page="home">
+<header class="nav"><div class="navin"><nav class="side" aria-label="Site"><a href="./" data-nav="home">Home</a><a href="news.html" data-nav="news">News</a></nav><a class="playtab" href="play.html">Play now</a><nav class="side right" aria-label="More"><a href="download.html" data-nav="download">Download</a><a href="wiki.html">Wiki</a></nav></div></header>
+<div class="strip" id="strip" hidden></div>
+<section class="hero"><div class="heroin"><h1>Lanternfall</h1><p>Your hero climbs an endless tower, even while you are away. Summon heroes, hatch pets, join a guild and meet other players in town. Free to play.</p><div class="acts"><a class="big go" href="play.html">Play now</a><a class="big" href="download.html">Download</a><a class="big" href="wiki.html">Read the wiki</a></div></div></section>
+<main class="wrap"><section class="col"><div class="bar"><h2>Latest news</h2><a href="news.html">View all news</a></div><div class="stories" id="stories"><p class="dim">Fetching the news…</p></div></section>
+<aside><section class="card"><h3>Play</h3><div class="in"><p>One Google account for browser, phone and computer. New here or coming back, it is the same button.</p><a class="big go full" href="play.html">Play in the browser</a><a class="big full" href="download.html">Get the app</a></div></section>
+<section class="card"><h3>World events</h3><div class="in" id="events"></div></section>
+<section class="card"><h3>New here?</h3><div class="in links"><a href="wiki.html#start">How the game works</a><a href="wiki.html#classes">All classes</a><a href="wiki.html#bosses">Bosses and their tricks</a></div></section></aside></main>
+<footer><p>Lanternfall, an idle RPG that climbs by itself.</p><p><a href="news.html">News</a><a href="download.html">Download</a><a href="wiki.html">Wiki</a></p></footer>
+<script type="module" src="js/site.js"></script>
 </body>
 </html>

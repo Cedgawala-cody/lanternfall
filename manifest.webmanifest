@@ -3,7 +3,7 @@
   "name": "Lanternfall",
   "short_name": "Lanternfall",
   "description": "An idle RPG that climbs by itself.",
-  "start_url": "./",
+  "start_url": "./play.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",

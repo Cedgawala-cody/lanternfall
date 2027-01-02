@@ -16,7 +16,7 @@ namespace LanternfallPC {
   public sealed class Wishes { public int W = 1280, H = 800; public bool Max, Top, Stay; }
 
   sealed class GameWindow : Form {
-    const string Host = "app.lanternfall.example", Home = "https://" + Host + "/index.html";       // an address that exists only inside this program
+    const string Host = "app.lanternfall.example", Home = "https://" + Host + "/play.html";       // an address that exists only inside this program
     static readonly Color Night = Color.FromArgb(12, 10, 26);
     readonly WebView2 web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Night };
     readonly Label word = new Label { Dock = DockStyle.Fill, ForeColor = Color.White, BackColor = Night, Font = new Font("Segoe UI", 14), TextAlign = ContentAlignment.MiddleCenter, Text = "Lighting the lantern\u2026" };
@@ -39,7 +39,7 @@ namespace LanternfallPC {
 
     async Task Begin() {
       try { await Updater.Run(Program.Site, Program.Game, t => { try { BeginInvoke((Action)(() => word.Text = t)); } catch { /* closing */ } }); } catch (Exception x) { Program.Log(x); }      // no internet: play with what is here
-      if (!File.Exists(Path.Combine(Program.Game, "index.html"))) { word.Text = "The game files are missing.\nConnect to the internet and open Lanternfall again."; return; }
+      if (!File.Exists(Path.Combine(Program.Game, "play.html"))) { word.Text = "The game files are missing.\nConnect to the internet and open Lanternfall again."; return; }
       word.Text = "Lighting the lantern\u2026";
       /* The game goes on in the background, and a hiccup of the graphics driver must not switch off the bigger mind for good. */
       var o = new CoreWebView2EnvironmentOptions("--disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-domain-blocking-for-3d-apis --disable-features=CalculateNativeWinOcclusion");

@@ -1,4 +1,4 @@
-/* file-note.js - shown when index.html is opened as a file. */
+/* file-note.js - shown when play.html is opened as a file. */
 // Browsers block ES modules on file:// pages, so explain instead of showing a blank screen.
 if (location.protocol === 'file:') {
   var b = document.getElementById('boot');

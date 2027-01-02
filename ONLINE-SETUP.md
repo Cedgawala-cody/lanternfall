@@ -170,9 +170,32 @@ service cloud.firestore {
       }
     },
     "news": {
-      ".read": "auth != null",
-      ".write": "auth != null && auth.uid === 'YOUR-PLAYER-ID'",
-      ".validate": "newData.hasChildren(['uid', 'name', 'text', 'at']) && newData.child('text').isString() && newData.child('text').val().length <= 200 && newData.child('at').val() === now"
+      ".read": true,
+      ".indexOn": [
+        "at"
+      ],
+      "$id": {
+        ".write": "auth != null && auth.uid === 'YOUR-PLAYER-ID'",
+        ".validate": "newData.hasChildren(['at','title','text']) && newData.child('at').isNumber()",
+        "at": {
+          ".validate": "newData.isNumber()"
+        },
+        "tag": {
+          ".validate": "newData.isString() && newData.val().length <= 12"
+        },
+        "title": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 90"
+        },
+        "text": {
+          ".validate": "newData.isString() && newData.val().length <= 8000"
+        },
+        "cover": {
+          ".validate": "newData.isString() && newData.val().length <= 200000 && newData.val().beginsWith('data:image/')"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     },
     "muted": {
       "$uid": {
@@ -844,6 +867,15 @@ service cloud.firestore {
         },
         "$other": {
           ".validate": false
+        }
+      }
+    },
+    "newsart": {
+      "$id": {
+        ".read": true,
+        ".write": "auth != null && auth.uid === 'YOUR-PLAYER-ID'",
+        "$n": {
+          ".validate": "newData.isString() && newData.val().length <= 600000 && newData.val().beginsWith('data:image/')"
         }
       }
     }

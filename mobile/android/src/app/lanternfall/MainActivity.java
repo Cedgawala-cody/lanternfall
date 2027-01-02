@@ -27,7 +27,7 @@ import java.util.Map;
 
 /** Lanternfall for Android: one window that shows the game, whose files are inside the app. */
 public class MainActivity extends Activity {
-  private static final String HOST = "appassets.androidplatform.net", HOME = "https://" + HOST + "/index.html";
+  private static final String HOST = "appassets.androidplatform.net", HOME = "https://" + HOST + "/play.html";
   private static final int PICK = 1, SAVE = 2;
   private WebView web;
   private ValueCallback<Uri[]> picked;
@@ -61,7 +61,7 @@ public class MainActivity extends Activity {
       Uri u = r.getUrl();
       if (!HOST.equals(u.getHost())) return null;
       String path = u.getPath() == null ? "" : u.getPath().substring(1);
-      if (path.isEmpty()) path = "index.html";
+      if (path.isEmpty()) path = "play.html";
       Map<String, String> head = new HashMap<String, String>();
       head.put("Cache-Control", "no-store");
       try {
