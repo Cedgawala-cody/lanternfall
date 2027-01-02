@@ -40,5 +40,5 @@ export function createTalk(root, g) {
     show(orders, list.length > 0); orders.replaceChildren(h('h3', {}, 'What you told me'), ...list);
   }
   const ruleText = (r) => { const c = r.when, t = r.todo.map(phrase).join(', then '); return c.k === 'every' ? `${t}, every ${c.n >= 3600 ? `${Math.round(c.n / 360) / 10} h` : `${Math.round(c.n / 60)} min`}` : c.k === 'floor' ? `Floor ${fmt(c.n)}: ${t}` : c.k === 'res' ? `${fmt(c.n)} ${c.r}: ${t}` : c.k === 'level' ? `Level ${fmt(c.n)}: ${t}` : c.k === 'in' ? `Later: ${t}` : `When stuck: ${t}`; };
-  root.append(head, logBox, chips, form, orders); return { open() { drawn = ''; draw(true); }, update() { if (Date.now() - at > 400) { at = Date.now(); draw(); } }, focus: () => inp.focus() };
+  root.append(head, logBox, chips, form, orders); return { open() { drawn = ''; draw(true); requestAnimationFrame(() => draw(true)); }, update() { if (Date.now() - at > 400) { at = Date.now(); draw(); } }, focus: () => inp.focus() };
 }

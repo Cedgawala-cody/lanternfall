@@ -13,7 +13,7 @@ import { dialog } from './overlay.js';
 import * as Goals from '../features/goals.js';
 import { HABITS } from '../features/mind.js';
 import { drill, practise, may } from './practise.js';
-import { MINDS, mind, look, use, forget, kept, train, teach, stopTraining, lately } from './deepmind.js';
+import { MINDS, mind, look, use, forget, kept, train, teach, stopTraining, lately, SHUT } from './deepmind.js';
 
 export const SKINS = [['Brass', 0], ['Frost', 165], ['Rose', 290], ['Moss', 75], ['Dusk', 215], ['Ember', -28]];
 /** Its face: a small lantern that looks at you, and thinks when it works. mood: '', 'glad', 'worried' or 'asleep'. */
@@ -80,7 +80,7 @@ export function createMinds(root, g) {
   const view = page(root, g, { stamp: () => JSON.stringify([mind, have, train, lately.length, lately[0]?.at, g.s.auto.mind.deep.n, g.s.auto.mind.deep.own.length]), draw: () => {
     const c = mind.can; return [h('section.sect', {}, h('h2', {}, `How ${called(g.s)} thinks`), h('p', {}, `The quick mind is always there. It knows every order in the game and answers at once. A bigger mind adds real conversation: long, tangled or unusual sentences, in English or Taglish. It is an AI model that runs on your own device, free of charge.`)),
       h('div.minds', {}, h('article.mindcard.on.quick', {}, h('div.mindhead', {}, h('b', {}, 'Quick mind'), h('span.mindtag', {}, 'Always awake')), h('p', {}, 'Trained for this game. Knows the wiki, your things and every fight.'), h('p.dim.small', {}, 'Nothing to download. Works on every phone, and offline.')),
-        !c ? h('p.dim', {}, 'Looking at what this device can do\u2026') : [c.chrome !== 'unavailable' && card('chrome', MINDS.chrome, true), card('small', MINDS.small, c.gpu, 'Needs a computer with a graphics card and a new Chrome or Edge. This device does not offer it.'), card('big', MINDS.big, c.gpu, 'Needs a strong graphics card.'), card('huge', MINDS.huge, c.gpu, 'Needs a very strong graphics card.')]),
+        !c ? h('p.dim', {}, 'Looking at what this device can do\u2026') : [c.chrome !== 'unavailable' && card('chrome', MINDS.chrome, true), card('small', MINDS.small, c.gpu, c.shut ? SHUT : 'Needs a computer with a graphics card and a new Chrome or Edge. This device does not offer it.'), card('big', MINDS.big, c.gpu, c.shut ? SHUT : 'Needs a strong graphics card.'), card('huge', MINDS.huge, c.gpu, c.shut ? SHUT : 'Needs a very strong graphics card.')]),
       school(),
       h('p.dim.small', { style: { 'margin-top': '14px' } }, 'A bigger mind is smarter with words, but it can still misunderstand you. It can only give orders the game knows, it shows what it is about to do, and it asks before it ascends or spends your gems.')];
   } });

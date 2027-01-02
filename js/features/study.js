@@ -36,6 +36,11 @@ const diff = (a, b) => ({ goals: b.goals.filter((x) => !a.goals.includes(x)).sor
 /** What a plan would change. Two plans with the same answer mean the same. */
 export function outcome(sim, plan, text = '') { const c = copy(sim), a = state(c.s); let r = null; try { r = aside(() => obey(c, plan, JSON.stringify(plan), '')); } catch { return null; } return { did: diff(a, state(c.s)), asks: r?.q ? r.list.map((x) => x.i).sort() : [], t: r?.t || '' }; }
 
+/** Is it a question, wherever in the message that shows? */
+export const asks = (text) => { const t = tidy(text); return (QUERY.test(t) || /\?\s*$/.test(text.trim()) || /\b(?:who is right|what do you think|which is better|why)\b/.test(t)) && !/^(?:(?:hey|hi|wick|ok|please|bro) )*(?:can|could|will|would) (?:you|u)\b/.test(t); };
+/** Would the quick mind change anything because of these words? */
+export const acts = (sim, text) => { const c = copy(sim), a = state(c.s), lv = (s) => JSON.stringify([s.cls, s.heroes.line, s.gems]), x = lv(c.s); aside(() => Pilot.quietly(c, text)); return x !== lv(c.s) || JSON.stringify(a) !== JSON.stringify(state(c.s)); };
+
 /* ---------- What the message asks for ---------- */
 const NUMW = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, twenty: 20, thirty: 30, fifty: 50, hundred: 100 };
 /* Things that are named, and how they look in a plan. */
@@ -50,7 +55,7 @@ function numbers(text) {
 /** Everything that speaks against a plan, in words the model can use. Empty when it holds up. */
 export function examine(sim, text, reply) {
   const o = parse(reply), bad = []; if (!o || typeof o !== 'object') return { plan: null, bad: ['That was not the JSON form. Reply with the JSON object only.'], score: 0 };
-  text = text.replace(/[, ]*\b(?:ok|okay|k|alright|right|deal|ha|please)\?\s*$/i, ''); const plan = { say: typeof o.say === 'string' ? o.say : '', look: typeof o.look === 'string' ? o.look : 'none', do: (Array.isArray(o.do) ? o.do : o.do ? [o.do] : []).filter((x) => x && typeof x === 'object'), rules: (Array.isArray(o.rules) ? o.rules : []).filter((x) => x && typeof x === 'object') }, t = tidy(text), q = (QUERY.test(t) || /\?\s*$/.test(text.trim())) && !/^(?:can|could|will|would) (?:you|u)\b/.test(t), acts = [...plan.do, ...plan.rules.flatMap((r) => (Array.isArray(r.do) ? r.do : []))], all = JSON.stringify([plan.do, plan.rules]).toLowerCase();
+  text = text.replace(/[, ]*\b(?:ok|okay|k|alright|right|deal|ha|please)\?\s*$/i, ''); const plan = { say: typeof o.say === 'string' ? o.say : '', look: typeof o.look === 'string' ? o.look : 'none', do: (Array.isArray(o.do) ? o.do : o.do ? [o.do] : []).filter((x) => x && typeof x === 'object'), rules: (Array.isArray(o.rules) ? o.rules : []).filter((x) => x && typeof x === 'object') }, t = tidy(text), q = asks(text), acts = [...plan.do, ...plan.rules.flatMap((r) => (Array.isArray(r.do) ? r.do : []))], all = JSON.stringify([plan.do, plan.rules]).toLowerCase();
   /* Orders the game cannot follow. */
   const fits = (x) => { if (x.act === TELL) { if (!x.thing) return false; const c = copy(sim), r = aside(() => Pilot.quietly(c, String(x.thing))); return !!r?.t && !Pilot.lost(r); } if (Object.hasOwn(HANDS, x.act || '')) return !!x.thing; return !!aside(() => step_(x, sim)); };
   for (const x of acts) if (!fits(x)) bad.push(`The order ${JSON.stringify(x)} does not exist in the game. Use one of the listed orders, or "command" with a plain sentence.`);

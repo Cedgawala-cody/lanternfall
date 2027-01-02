@@ -3,10 +3,10 @@
    The model writes freely: WebLLM's own way of forcing a form breaks with these models, so the form is checked afterwards. */
 import { MLCEngine, prebuiltAppConfig } from '../vendor/webllm/web-llm.min.js';
 let engine = null, had = null;
-async function start({ id: model, pin }, tell) {
-  const list = prebuiltAppConfig.model_list.filter((m) => m.model_id === model).map((m) => ({ ...m, model: pin ? `${m.model}/resolve/${pin}/` : m.model })); had = { id: model, pin };
+async function start({ id: model, pin, room: most = 8192 }, tell) {
+  const list = prebuiltAppConfig.model_list.filter((m) => m.model_id === model).map((m) => ({ ...m, model: pin ? `${m.model}/resolve/${pin}/` : m.model })); had = { id: model, pin, room: most };
   /* First with room for a long message and its examples, then with the usual room. */
-  for (const room of [8192, 4096]) { try { engine?.unload?.(); engine = new MLCEngine({ appConfig: { ...prebuiltAppConfig, model_list: list }, initProgressCallback: tell }); await engine.reload(model, { context_window_size: room }); return room; } catch (e) { if (room === 4096 || /fetch|network|Cache/i.test(String(e?.message))) throw e; } }
+  for (const room of most > 4096 ? [most, 4096] : [4096]) { try { engine?.unload?.(); engine = new MLCEngine({ appConfig: { ...prebuiltAppConfig, model_list: list }, initProgressCallback: tell }); await engine.reload(model, { context_window_size: room }); return room; } catch (e) { if (room === 4096 || /fetch|network|Cache/i.test(String(e?.message))) throw e; } }
 }
 /** Is the JSON object closed? Then there is nothing left to wait for. */
 function closed(t) { let d = 0, s = false, on = false; for (let i = t.indexOf('{'); i >= 0 && i < t.length; i++) { const c = t[i]; if (s) { if (c === '\\') i++; else if (c === '"') s = false; } else if (c === '"') s = true; else if (c === '{') { d++; on = true; } else if (c === '}' && --d === 0 && on) return true; } return false; }
