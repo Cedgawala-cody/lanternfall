@@ -13,7 +13,7 @@ import { dialog } from './overlay.js';
 import * as Goals from '../features/goals.js';
 import { HABITS } from '../features/mind.js';
 import { drill, practise, may } from './practise.js';
-import { MINDS, mind, look, use, forget, kept } from './deepmind.js';
+import { MINDS, mind, look, use, forget, kept, train, teach, stopTraining, lately } from './deepmind.js';
 
 export const SKINS = [['Brass', 0], ['Frost', 165], ['Rose', 290], ['Moss', 75], ['Dusk', 215], ['Ember', -28]];
 /** Its face: a small lantern that looks at you, and thinks when it works. mood: '', 'glad', 'worried' or 'asleep'. */
@@ -64,15 +64,24 @@ export function createOverview(root, g, open) {
 
 /** Which mind it thinks with. */
 export function createMinds(root, g) {
-  let have = {}; const check = () => { look(); for (const k of ['small', 'big']) kept(k).then((v) => { if (have[k] !== v) { have[k] = v; view.redo(); } }); }; g.bus.on('mind', () => { if (mind.state !== 'loading') check(); });
+  let have = {}; const check = () => { look(); for (const k of ['small', 'big', 'huge']) kept(k).then((v) => { if (have[k] !== v) { have[k] = v; view.redo(); } }); }; g.bus.on('mind', () => { if (mind.state !== 'loading') check(); });
   const ask = (k) => { const M = MINDS[k]; if (have[k] || k === 'chrome' && mind.can?.chrome === 'available') return use(g, k); dialog(`Download the ${M.name.toLowerCase()}?`, [h('p', {}, k === 'chrome' ? 'Chrome downloads its own model and keeps it up to date. It is several gigabytes, so better not on mobile data.' : `${M.size}. The files come from Hugging Face and stay in this browser, so it happens only once. Better not on mobile data.`), h('p.dim.small', { style: { 'margin-top': '8px' } }, 'It is free, and what you type stays on this device.')], [{ label: 'Not now' }, { label: 'Download', kind: 'go', run: () => { use(g, k); } }]); };
   const card = (k, M, ok, why) => { const on = mind.choice === k && mind.state !== 'off', st = mind.state; return h(`article.mindcard${on ? '.on' : ''}${ok ? '' : '.no'}`, {}, h('div.mindhead', {}, h('b', {}, M.name), on && h('span.mindtag', {}, { loading: mind.words, ready: 'Awake', asleep: 'Ready when needed', failed: 'Not running' }[st])), h('p', {}, M.line), h('p.dim.small', {}, ok ? M.size : why),
     on && st === 'loading' && h('div.mindbar', {}, h('i', { style: { width: `${Math.round(mind.progress * 100)}%` } })), on && st === 'failed' && h('p.small.bad', {}, mind.words), on && st === 'ready' && mind.speed > 0 && h('p.dim.small', {}, `Writes about ${Math.round(mind.speed)} words a second here.`),
     ok && h('div.row.gap', {}, on && st !== 'failed' ? btn(st === 'loading' ? 'Stop' : 'Use the quick mind only', () => use(g, ''), '.slim') : btn(have[k] || k === 'chrome' && mind.can?.chrome === 'available' ? 'Use it' : 'Download and use', () => ask(k), '.slim.go'), have[k] && st !== 'loading' && btn('Delete the files', () => forget(g, k).then(check), '.slim.quiet'))); };
-  const view = page(root, g, { stamp: () => JSON.stringify([mind, have]), draw: () => {
+  /** Exams and practice for the bigger mind, and a look over its shoulder. */
+  const school = () => { if (!mind.choice || mind.state === 'off' || mind.state === 'failed') return null; const k = g.s.auto.mind.deep, avg = (l) => `${Math.round(l.reduce((a, b) => a + b, 0) / l.length * 100)}%`, first = k.marks.slice(0, 10), last = k.marks.slice(-10);
+    return h('section.sect', {}, h('div.row.spread', {}, h('h2', {}, `Train ${mind.choice === 'chrome' ? MINDS.chrome.name : `the ${MINDS[mind.choice].name.toLowerCase()}`}`), train.on ? btn('Stop after this one', stopTraining, '.slim') : h('div.row.gap', {}, btn('Train on 10 messages', () => teach(g, 10), '.slim.go'), btn('Keep training', () => teach(g, 500), '.slim'))),
+      h('p.dim.small', {}, 'It gets messages nobody has written before, with several wishes, limits and second thoughts, and works on them in a copy of your game. Whatever it gets wrong is kept with the right answer, and laid in front of it when something similar comes. Your real game is never touched.'),
+      train.on && h('p', {}, h('b', {}, `${train.note}. `), mind.doing ? `${mind.doing}\u2026` : ''), train.on && train.text && h('p.small', {}, `\u201c${train.text}\u201d`), !train.on && train.note && train.note !== 'Done' && h('p.small.bad', {}, train.note), train.marks.length > 0 && h('p', {}, `This session: ${train.marks.map((x) => `${Math.round(x * 100)}%`).join(', ')}.`),
+      k.n > 0 ? h('p.small', {}, `${k.n} message${k.n === 1 ? '' : 's'} in all. ${k.marks.length > 15 ? `First ten: ${avg(first)}. Last ten: ${avg(last)}.` : `Right so far: ${avg(k.marks)}.`} ${k.own.length} example${k.own.length === 1 ? '' : 's'} of its own.`) : h('p.small', {}, 'Not trained yet.'),
+      lately.length > 0 && h('details.small', { open: peek, ontoggle: (e) => { peek = e.target.open; } }, h('summary', {}, 'What it was thinking'), lately.slice(0, 8).map((x) => h('div.thought', {}, h('b', {}, `${x.at} ${({ read: 'Understood', plan: 'First plan', fix: 'Corrected plan' })[x.label] || ''}`), h('pre', {}, String(x.out).slice(0, 1600)))))); };
+  let peek = false;
+  const view = page(root, g, { stamp: () => JSON.stringify([mind, have, train, lately.length, lately[0]?.at, g.s.auto.mind.deep.n, g.s.auto.mind.deep.own.length]), draw: () => {
     const c = mind.can; return [h('section.sect', {}, h('h2', {}, `How ${called(g.s)} thinks`), h('p', {}, `The quick mind is always there. It knows every order in the game and answers at once. A bigger mind adds real conversation: long, tangled or unusual sentences, in English or Taglish. It is an AI model that runs on your own device, free of charge.`)),
       h('div.minds', {}, h('article.mindcard.on.quick', {}, h('div.mindhead', {}, h('b', {}, 'Quick mind'), h('span.mindtag', {}, 'Always awake')), h('p', {}, 'Trained for this game. Knows the wiki, your things and every fight.'), h('p.dim.small', {}, 'Nothing to download. Works on every phone, and offline.')),
-        !c ? h('p.dim', {}, 'Looking at what this device can do\u2026') : [c.chrome !== 'unavailable' && card('chrome', MINDS.chrome, true), card('small', MINDS.small, c.gpu, 'Needs a computer with a graphics card and a new Chrome or Edge. This device does not offer it.'), card('big', MINDS.big, c.gpu, 'Needs a strong graphics card.')]),
+        !c ? h('p.dim', {}, 'Looking at what this device can do\u2026') : [c.chrome !== 'unavailable' && card('chrome', MINDS.chrome, true), card('small', MINDS.small, c.gpu, 'Needs a computer with a graphics card and a new Chrome or Edge. This device does not offer it.'), card('big', MINDS.big, c.gpu, 'Needs a strong graphics card.'), card('huge', MINDS.huge, c.gpu, 'Needs a very strong graphics card.')]),
+      school(),
       h('p.dim.small', { style: { 'margin-top': '14px' } }, 'A bigger mind is smarter with words, but it can still misunderstand you. It can only give orders the game knows, it shows what it is about to do, and it asks before it ascends or spends your gems.')];
   } });
   return { open() { check(); view.open(); }, update: () => view.update() };

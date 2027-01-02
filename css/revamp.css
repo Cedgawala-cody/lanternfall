@@ -323,3 +323,5 @@ body.dark { background: #000; } body.dark > :not(.blackout) { display: none !imp
 /* What party members say stands under them, clear of the floors and the event clocks. On a phone one title is enough. */
 #arena-scene:not(.in-town) .ally .bubble { bottom: auto; top: calc(100% + 4px); z-index: 12; } #arena-scene:not(.in-town) .ally:has(.bubble:not([hidden])) { z-index: 5; }
 @media (max-width: 700px) { #arena-scene:not(.in-town) .platestack .sub { display: none; } }
+
+.thought { margin-top: 10px; } .thought pre { margin: 4px 0 0; padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere; font: 400 13px/1.4 monospace; background: #0e0d3a99; max-height: 260px; overflow: auto; user-select: text; }

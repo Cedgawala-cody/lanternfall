@@ -358,6 +358,8 @@ let deeper = null; export const setDeeper = (fn) => { deeper = fn; }; const deep
 export const answer = (sim, i, a = {}) => ANSWER[i](sim, a), order = task;
 export const itemIn = (t) => (t ? exact(t) || thing(t) : '');
 /** Puts an answer that came later into the talk. */
+/** Runs something beside the real talk, with the quick mind alone, and leaves no trace here. */
+export function aside(fn) { const was = [pending, deeper, puzzled, here]; deeper = null; pending = null; try { return fn(); } finally { [pending, deeper, puzzled, here] = was; } }
 export function late(sim, o) { if (o.q) pending = o.list; return reply(sim, o); }
 /** Answers with the quick mind alone, after the bigger one had nothing to say. */
 /** The quick mind carries out a sentence without writing it into the talk. */
@@ -388,7 +390,7 @@ function hear(sim, text) {
   const first = read(words, p.taught);
   if (pending) { const q = pending; pending = null; if (first.i === 'yes' || Deeds.agrees(words)) return reply(sim, start(sim, q)); if (first.i === 'no') return reply(sim, 'All right, I leave it.'); }
   /* A long or winding message is for the bigger mind, when there is one. Gear and \u201cequip it\u201d are quicker and surer here. */
-  const size = tidy(whole).split(' ').length, winding = deep_() && !first.known && (size > 16 || size > 8 && (/\b(?:but|because|although|unless|except|instead|while|whenever|kasi|pero|dahil|habang|kaso|kahit)\b/i.test(whole) || /[.!?;]\s+\S/.test(whole.trim())) || size > 4 && /\b(?:or|vs|versus|o)\b.*\?\s*$/i.test(words));
+  const size = tidy(whole).split(' ').length, winding = deep_() && !first.known && (size > 13 || size > 8 && (/\b(?:and|then|also|plus|tapos|at saka|oh)\b|,/i.test(whole) || /\b(?:but|because|although|unless|except|instead|while|whenever|kasi|pero|dahil|habang|kaso|kahit)\b/i.test(whole) || /[.!?;]\s+\S/.test(whole.trim())) || size > 4 && /\b(?:or|vs|versus|o)\b.*\?\s*$/i.test(words));
   if (winding) return { deep: true };
   if (!p.taught.some(([x]) => x === first.t)) { const M = Deeds.ask(sim, words, { act: (i, a = {}) => { const r = ACT[i](sim, a); return typeof r === 'string' ? { t: r } : r; }, answer: (i, a = {}) => ANSWER[i](sim, a), forge: () => ACT.forge(sim) }); if (M?.chips) { const r = carry(sim, M.chips); if (M.pre && r?.t) { r.t = M.pre + r.t; const e = p.log.at(-1); if (e?.w === 'it') e.t = M.pre + e.t; } return r; } if (M?.say) { const r = say_(sim, M.say); if (M.add && r?.t) { r.t += M.add; const e = p.log.at(-1); if (e?.w === 'it') e.t += M.add; } return r; } if (M) return reply(sim, M); }
   const Z = Resets.ask(sim, words, Grind.clock(sim)); if (Z) return reply(sim, Z); const HB = !/\b(?:button|tab|switch)\b/i.test(words) && !p.taught.some(([x]) => x === first.t) && Handbook.ask(sim, words); if (HB) return reply(sim, HB); const B = !p.taught.some(([x]) => x === first.t) && Buttons.hearAll(s, words); if (B) return reply(sim, B); const Q = Equip.show(sim, words); if (Q) return reply(sim, Q); const T = goalTalk(sim, words); if (T) return reply(sim, T); if (first.p < 0.8 && !first.known) { const U = Buttons.unknown(words); if (U && !Lore.named(sim, words)) return reply(sim, U); }

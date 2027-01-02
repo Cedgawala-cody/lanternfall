@@ -21,9 +21,9 @@ import { heroInfo, starsOf } from './heroes.js';
 import { quietly, lost, QUERY, called, answer, cond, itemIn, order, phrase, tidy, inWords } from './pilot.js';
 
 /* The words the model uses for orders, and the pilot's own. */
-const ACTS = { get: 'goal', first: 'goal', climb: 'push', farm: 'farm', stay: 'hold', go_to_floor: 'goto', play_normally: 'resume', ascend: 'ascend', never_ascend: 'noascend', may_ascend: 'yesascend', transcend: 'transcend', save: 'save', may_spend: 'spendfree', summon_heroes: 'summon', stop_summoning: 'nosummon', pull_relics: 'relics', call_mounts: 'mounts', fish: 'fish', mine: 'mine', garden: 'garden', tavern: 'town', rest: 'rest', back_to_stairs: 'stairs', world_boss: 'worldboss', weekly_dungeon: 'dungeon', dailies: 'dailies', make: 'grind', enhance: 'enhance', tower_and_arena: 'trials', raid: 'raids', forge: 'forge', best_setup: 'gear', best_weapon: 'wield', level_squad: 'squad', better_class: 'class', job_on: 'jobon', job_off: 'joboff', brave: 'brave', careful: 'careful', balanced: 'balanced', cancel_all: 'cancel' };
+export const ACTS = { get: 'goal', first: 'goal', climb: 'push', farm: 'farm', stay: 'hold', go_to_floor: 'goto', play_normally: 'resume', ascend: 'ascend', never_ascend: 'noascend', may_ascend: 'yesascend', transcend: 'transcend', save: 'save', may_spend: 'spendfree', summon_heroes: 'summon', stop_summoning: 'nosummon', pull_relics: 'relics', call_mounts: 'mounts', fish: 'fish', mine: 'mine', garden: 'garden', tavern: 'town', rest: 'rest', back_to_stairs: 'stairs', world_boss: 'worldboss', weekly_dungeon: 'dungeon', dailies: 'dailies', make: 'grind', enhance: 'enhance', tower_and_arena: 'trials', raid: 'raids', forge: 'forge', best_setup: 'gear', best_weapon: 'wield', level_squad: 'squad', better_class: 'class', job_on: 'jobon', job_off: 'joboff', brave: 'brave', careful: 'careful', balanced: 'balanced', cancel_all: 'cancel' };
 /* Pages, buttons and switches of the game. The words go through the same list as when the player says them. */
-const TELL = 'command', HANDS = { open: 'open', press: 'press', turn_on: 'turn on', turn_off: 'turn off' };
+export const TELL = 'command', HANDS = { open: 'open', press: 'press', turn_on: 'turn on', turn_off: 'turn off' };
 const THINGS = ['gold', 'gems', 'xp', 'comets', 'shards', 'embers', 'curios', 'treats'];
 const WHENS = ['floor', 'level', 'have', 'stuck', 'time_of_day', 'every_minutes', 'in_minutes'], LOOK = ['none', 'status', 'helps', 'road', 'plan', 'weapon', 'best', 'boss', 'stuck', 'have', 'rate', 'eta', 'did', 'rules', 'worth', 'strong'];
 const when = { type: 'object', properties: { if: { type: 'string', enum: WHENS }, number: { type: 'number' }, thing: { type: 'string' }, daily: { type: 'boolean' } }, required: ['if'], additionalProperties: false };
@@ -49,17 +49,14 @@ thing for make: the name of a weapon, class or material. thing for enhance: a sl
 thing for job_on, job_off: ${Object.keys(SWITCHES).join(', ')}.
 Condition: {"if": ${WHENS.join(' | ')}, "number": n, "thing": what for have}. time_of_day: number is minutes after midnight (8 pm = 1200), "daily": true for every day.
 
-Examples:
-Player: bro get me sss or higher gear and wear it i hate low rarity weapon
-{"say":"On it. I wear the SSS pieces we have and look for the rest, and nothing below SSS goes into your hand.","look":"none","do":[{"act":"command","thing":"get me SSS gear"},{"act":"command","thing":"nothing below SSS weapon"}],"rules":[]}
-Player: I'm off to work until six, so fish for an hour, dig a bit after that, and whatever you do don't touch my gems
-{"say":"Have a good day at work! I fish for an hour, then mine, and your gems stay where they are.","look":"none","do":[{"act":"save","thing":"gems"},{"act":"fish","minutes":60},{"act":"mine","minutes":30}],"rules":[]}
-Player: pag di na tayo makausad mag farm ka muna ng gold mga 20 mins tapos subukan mo ulit
-{"say":"Sige! Kapag na-stuck tayo, magfa-farm ako ng gold ng 20 minutes, tapos aakyat ulit.","look":"none","do":[],"rules":[{"when":{"if":"stuck"},"do":[{"act":"farm","thing":"gold","minutes":20},{"act":"climb"}]}]}
-Player: everything feels weak, what now
-{"say":"Here is what I worked out. The top line helps us most.","look":"helps","do":[],"rules":[]}
-Player: get 300 curios but stop at 9 at night no matter what, and once we have 40 tickets open the vault
-{"say":"I fish until we have 300 Curios, and I am back on the stairs at 9 pm at the latest.","look":"none","do":[{"act":"fish","until":{"if":"have","thing":"curios","number":300}}],"rules":[{"when":{"if":"time_of_day","number":1260},"do":[{"act":"back_to_stairs"}]},{"when":{"if":"have","thing":"comets","number":40},"do":[{"act":"pull_relics"}]}]}`;
+How to read a message:
+- It can hold several wishes, limits, reasons and small talk. Give one order for EACH wish and EACH limit. Reasons and small talk need no order.
+- "no wait", "actually", "I mean": only the last version counts.
+- "don't touch my gems" is save gems. "don't ascend" is never_ascend. "stop summoning" is stop_summoning.
+- "when", "if", "once", "pag", "every", "at 9 pm" belong in rules, or in until when they end an order. "for 20 minutes" is minutes.
+- Copy every number exactly as the player gave it. 2 hours is 120 minutes.
+- A question gets an answer, not an order.
+- EXAMPLES in the message show how such sentences become orders. Follow them closely, with the player's own numbers and things.`;
 
 const short = (t, n) => (t.length > n ? `${t.slice(0, n).replace(/\s+\S*$/, '')}\u2026` : t), flat = (o) => (typeof o === 'string' ? o : o?.t || '').replace(/\s*\n\s*/g, ' ');
 /** How things stand, and what the wiki knows about what was asked. */
@@ -73,6 +70,8 @@ export function facts(sim, text) {
   if (p.goals.length) add('Goals, first one first', p.goals.map((o) => `${Goals.words(o)} (${Goals.count(s, o)})`).join('; ')); add('Standing orders', p.rules.length ? p.rules.map((r) => `when ${inWords(r.when)}: ${r.todo.map(phrase).join(', then ')}`).join('; ') : 'none'); if (p.queue.length) add('After that', p.queue.map(phrase).join(', then ')); if (p.notes.length) add('The player told me', p.notes.slice(0, 6).join('; ')); if (p.words.length) add('Their words', p.words.slice(0, 8).map(([x, y]) => `"${x}" means "${y}"`).join('; '));
   const own = Lore.named(sim, text); if (own) add('Ours', short(flat(own.say()), 260)); const H = Handbook.near(sim, text, 3); for (const x of H) add('Guide', short(flat(x), 300)); const f = H.length > 1 || !QUERY.test(t) ? null : Lore.find(text); if (f) for (const x of [f.d, ...f.more].slice(0, 3)) add('Wiki', short(Lore.tellOf(x), 330)); return l.join('\n');
 }
+/** The last few things that were said. */
+export function before(sim, n = 4) { const log = sim.s.auto.pilot.log, l = log.slice(0, log.at(-1)?.w === 'me' ? -1 : undefined).slice(-n).filter((x) => Date.now() - x.at < 6 * 36e5); return l.length ? `BEFORE THIS\n${l.map((x) => `${x.w === 'me' ? 'Player' : 'You'}: ${short(x.t.replace(/\s*\n\s*/g, ' '), 150)}`).join('\n')}\n\n` : ''; }
 /** Everything to send: [{ role, content }] */
 export function messages(sim, text, brief = false) {
   const log = sim.s.auto.pilot.log, past = log.slice(0, log.at(-1)?.w === 'me' ? -1 : undefined).slice(-6).map((x) => `${x.w === 'me' ? 'Player' : 'You'}: ${short(x.t.replace(/\s*\n\s*/g, ' '), 180)}`).join('\n');
@@ -80,16 +79,18 @@ export function messages(sim, text, brief = false) {
 }
 
 /* ---------- Reading the reply ---------- */
-const parse = (t) => { if (t && typeof t === 'object') return t; const x = String(t).replace(/<think>[\s\S]*?<\/think>/g, ''), a = x.indexOf('{'), b = x.lastIndexOf('}'); if (a < 0 || b <= a && !/"say"/.test(x)) return null; try { return JSON.parse(x.slice(a, b + 1)); } catch { const say = /"say"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(x); return say ? { say: say[1].replace(/\\n/g, ' ').replace(/\\(.)/g, '$1'), look: 'none', do: [], rules: [] } : null; } };
+/* Small mistakes in the form are mended: a missing bracket at the end, a comma too many, words without quotes. */
+function mended(x) { let t = x.replace(/,\s*([}\]])/g, '$1').replace(/([{,]\s*)([a-z_]+)\s*:/gi, '$1"$2":').replace(/[\u201c\u201d]/g, '"'), deep = [], str = false; for (let i = 0; i < t.length; i++) { const c = t[i]; if (str) { if (c === '\\') i++; else if (c === '"') str = false; } else if (c === '"') str = true; else if (c === '{' || c === '[') deep.push(c === '{' ? '}' : ']'); else if (c === '}' || c === ']') { deep.pop(); if (!deep.length) { t = t.slice(0, i + 1); break; } } } if (str) t += '"'; return (t + deep.reverse().join('')).replace(/,\s*([}\]])/g, '$1'); }
+export const parse = (t) => { if (t && typeof t === 'object') return t; const x = String(t).replace(/<think>[\s\S]*?<\/think>/g, '').replace(/```(?:json)?/g, ''), a = x.indexOf('{'), b = x.lastIndexOf('}'); if (a < 0 || b <= a && !/"say"/.test(x)) return null; try { return JSON.parse(x.slice(a, b + 1)); } catch { /* not quite right */ } try { const y = JSON.parse(mended(x.slice(a))); if (y && typeof y === 'object') return y; } catch { const say = /"say"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(x); return say ? { say: say[1].replace(/\\n/g, ' ').replace(/\\(.)/g, '$1'), look: 'none', do: [], rules: [] } : null; } };
 const thingOf = (t) => { const k = tidy(t || ''); return THINGS.find((x) => x === k) || THINGS.find((x) => k.includes(x.replace(/s$/, ''))) || ({ clovers: 'curios', pearls: 'curios', quartz: 'curios', keys: 'comets', chimes: 'comets', 'vault keys': 'comets', tickets: 'comets', 'comet tickets': 'comets', horseshoes: 'comets', dust: 'gold', experience: 'xp', diamonds: 'gems' })[k]; };
 const pos = (n) => (Number.isFinite(Number(n)) && Number(n) > 0 ? Number(n) : 0);
-function when_(w) {
+export function when_(w) {
   if (!w || typeof w !== 'object') return null; const n = pos(w.number);
   switch (w.if) { case 'floor': case 'level': return n ? cond({ k: w.if, n: Math.round(n) }) : null; case 'stuck': return cond({ k: 'stuck' }); case 'in_minutes': return n ? cond({ k: 'in', n: n * 60 }) : null; case 'every_minutes': return n ? cond({ k: 'every', n: Math.max(300, n * 60) }) : null; case 'time_of_day': return cond({ k: 'clock', n: Math.min(1439, Math.round(n)), ...(w.daily ? { d: 1 } : {}) });
     case 'have': { const r = thingOf(w.thing); if (r) return n ? cond({ k: 'res', r, n }) : null; const id = itemIn(tidy(w.thing || '')); return id && n ? cond({ k: 'mat', id, n }) : null; } } return null;
 }
 /** One order of the model, turned into one of the pilot's. null when it makes no sense in the game. */
-function step_(x, sim) {
+export function step_(x, sim) {
   const i = Object.hasOwn(ACTS, x?.act || '') && ACTS[x.act]; if (!i) return null; if (i === 'goal') { const what = String(x.thing || '').slice(0, 80), g = Goals.read(`get ${pos(x.amount) || ''} ${what}`) || Goals.topic(what); return g ? order({ i: 'goal', goal: { ...g, ...(x.act === 'first' ? { first: true } : {}) } }) : null; } const a = { i }, n = pos(x.amount), sec = pos(x.minutes) * 60;
   if (['push', 'goto'].includes(i) && pos(x.floor)) a.floor = Math.round(pos(x.floor)); if (i === 'goto' && !a.floor) return null; if (sec && ['farm', 'hold', 'goto', 'fish', 'mine', 'garden', 'town', 'rest', 'resume'].includes(i)) a.sec = sec;
   if (['farm', 'save', 'spendfree'].includes(i)) { const r = thingOf(x.thing); if (r) a.res = r; else if (x.thing && i === 'farm') { const id = itemIn(tidy(x.thing)); if (id) return { i: 'grind', id, n: n || 100 }; } if (i === 'save') { a.res ??= 'gems'; if (n) a.n = n; } }

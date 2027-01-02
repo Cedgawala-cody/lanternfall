@@ -1,6 +1,7 @@
 /* mind.js - Autopilot+. It works out fights before they happen, finds what is holding you back, tries every idea on paper
    first and only then does it. It also learns: each boss tells it whether it was too brave or too careful.
    It never does a job whose switch is off; it only says what that job would bring. */
+import { slotStrongest } from '../engine/gacha.js';
 import { D, Decimal, curve } from '../core/bignum.js';
 import { CURVE, COMBAT, BIOMES, FLOORS_PER_BIOME, SLOT_KEYS, SLOTS, HERO, CONSTELLATION, ASCEND } from '../config/balance.js';
 import { bossFor } from '../config/bosses.js';
@@ -22,9 +23,11 @@ import { itemName } from '../engine/items.js';
 export const HABITS = { armour: ['armour and life', 0.2, 5], squad: ['the squad\u2019s levels', 0.2, 5], daring: ['close bosses', 0.3, 3], restless: ['starting over', 0.3, 4], leap: ['a big leap before starting over', 0.3, 6], riches: ['stars that bring gold', 0.2, 5] };
 export const BORN = { armour: 0.6, squad: 1, daring: 1, restless: 1.5, leap: 1, riches: 1 };
 const habitsOf = (r) => Object.fromEntries(Object.entries(HABITS).map(([k, [, lo, hi]]) => [k, num(r?.[k], BORN[k], lo, hi)]));
-export const fresh = () => ({ habits: { ...BORN }, tries: 0, wins: 0, better: 0, news: '', bias: 0, seen: 0, right: 0, from: 0, arm: 1, runs: [[0, 0], [0, 0], [0, 0]], school: { n: 0, ok: 0, got: 0, last: 0, words: {} } });
+export const fresh = () => ({ habits: { ...BORN }, tries: 0, wins: 0, better: 0, news: '', bias: 0, seen: 0, right: 0, from: 0, arm: 1, runs: [[0, 0], [0, 0], [0, 0]], school: { n: 0, ok: 0, got: 0, last: 0, words: {} }, deep: { n: 0, sum: 0, marks: [], own: [] } });
+const ownOf = (l) => (Array.isArray(l) ? l : []).filter((x) => Array.isArray(x) && typeof x[0] === 'string' && x[1] && Array.isArray(x[1].do) && Array.isArray(x[1].rules) && JSON.stringify(x).length < 2400).slice(0, 30).map(([t, p]) => [t.slice(0, 300), { say: String(p.say || '').slice(0, 200), look: String(p.look || 'none').slice(0, 12), do: p.do.slice(0, 8), rules: p.rules.slice(0, 5) }]);
+const deepOf = (r) => ({ n: int(r?.n), sum: num(r?.sum, 0, 0, 1e9), marks: (Array.isArray(r?.marks) ? r.marks : []).slice(-60).map((x) => num(x, 0, 0, 1)), own: ownOf(r?.own) });
 const schoolOf = (r) => ({ n: int(r?.n), ok: int(r?.ok), got: int(r?.got), last: num(r?.last, 0, 0, 100), words: Object.fromEntries(Object.entries(r?.words && typeof r.words === 'object' ? r.words : {}).filter(([a, b]) => /^[a-z]{4,24}$/.test(a) && typeof b === 'string' && /^[a-z]{4,24}$/.test(b)).slice(0, 160)) });
-export const clean = (r) => (r && typeof r === 'object' ? { habits: habitsOf(r.habits), tries: int(r.tries), wins: int(r.wins), better: num(r.better, 0, 0, 1000), news: typeof r.news === 'string' ? r.news.slice(0, 160) : '', bias: num(r.bias, 0, -0.5, 0.5), seen: int(r.seen), right: int(r.right), from: num(r.from, 0), arm: int(r.arm, 1, 0, 2), runs: [0, 1, 2].map((i) => [num(r.runs?.[i]?.[0], 0, 0, 1e6), num(r.runs?.[i]?.[1], 0, 0, 1e6)]), school: schoolOf(r.school) } : fresh());
+export const clean = (r) => (r && typeof r === 'object' ? { habits: habitsOf(r.habits), tries: int(r.tries), wins: int(r.wins), better: num(r.better, 0, 0, 1000), news: typeof r.news === 'string' ? r.news.slice(0, 160) : '', bias: num(r.bias, 0, -0.5, 0.5), seen: int(r.seen), right: int(r.right), from: num(r.from, 0), arm: int(r.arm, 1, 0, 2), runs: [0, 1, 2].map((i) => [num(r.runs?.[i]?.[0], 0, 0, 1e6), num(r.runs?.[i]?.[1], 0, 0, 1e6)]), school: schoolOf(r.school), deep: deepOf(r.deep) } : fresh());
 export const thinks = (sim) => !!sim.plus && sim.s.auto.on && sim.s.auto.think;
 
 /* ---------- Seeing a fight before it happens ---------- */
