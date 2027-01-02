@@ -10,7 +10,7 @@ import { CURRENCIES } from '../config/shops.js';
 
 const STAY_ = 4500, REST = 15e3, SOON = 6e3, TILES = 5;
 const PURSE = { gems: (s) => s.gems, comets: (s) => s.wish.comets };
-const NAME = (k) => CURRENCIES[k].name;
+const NAME = (k) => CURRENCIES[k]?.name || ({ shards: 'Soul Shards', embers: 'Embers', curios: 'Curios', treats: 'Pet Treats', xp: 'Experience' })[k] || k;
 export function setupLoot(g) {
   let STAY = STAY_; let found = [], extra = [], from = null, state = null, card = null, off = 0, rest = 0, foe = null, wait = 0;
   const purse = () => Object.fromEntries(Object.entries(PURSE).map(([k, f]) => [k, f(g.s)])), mode = () => (g.s.settings.notices ? g.s.settings.lootPops : 'off');
