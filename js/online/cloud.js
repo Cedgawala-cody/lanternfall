@@ -2,6 +2,7 @@
    The browser copy stays the working copy; it is sent up every few minutes and whenever the game is left.
    Each online save has a number. A device may only write on top of the number it last saw, so two devices
    can never quietly overwrite each other. */
+import { onWindows } from './where.js';
 import { createTill } from './till.js';
 import { createVigils } from './vigils.js';
 import { createAuctions } from './auctions.js';
@@ -62,6 +63,7 @@ const choose = (cloud, here, title = 'Which game do you want to keep?') => new P
 /** Before the game loads: sign in, and put the right save in place. Returns the live link, or null when offline-only. */
 export async function enter(save) {
   if (!ONLINE || window.LanternApp) return null;
+  if (onWindows()) { document.body.replaceChildren(h('p.boot', {}, 'On a Windows computer you play in the app. ', h('a', { href: 'download#pc' }, 'Get it here'))); location.replace('download#pc'); await new Promise(() => {}); }
   if (window.top !== window.self) { document.body.replaceChildren(h('p.boot', {}, 'Open Lanternfall in its own tab: ', h('a', { href: location.href, target: '_blank' }, 'open'))); await new Promise(() => {}); }      // never inside somebody else's page
   const time = trustTime(); let api; try { api = shield((await import('./firebase.js')).connect(ONLINE), ['live', 'read', 'who', 'signIn', 'write']); } catch (e) { console.error(e); return { off: 'Could not reach the sign-in service' }; }
   const me = await door(api), m = meta(), link = { me, api, owner: OWNERS.includes(me.uid), rev: 0, sent: 0, state: 'saved' };

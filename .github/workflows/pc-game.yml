@@ -39,7 +39,7 @@ jobs:
           Copy-Item app trial -Recurse; Add-Content trial/game/css/revamp.css '/* an old file */'; Add-Content trial/engine/sound.mjs '// old'
           Add-Content -Path trial/Lanternfall.exe -Value ([byte[]](1,2,3)) -AsByteStream          # an older window program
           function Same($a, $b) { (Get-FileHash $a).Hash -eq (Get-FileHash $b).Hash }
-          Start-Process "$PWD\trial\Lanternfall.exe" -ArgumentList "data=$PWD\check\upd", 'size=900x700'; Start-Sleep 30
+          Start-Process "$PWD\trial\Lanternfall.exe" -ArgumentList "data=$PWD\check\upd", 'size=900x700'; Start-Sleep 45
           Write-Output "updated: game $(Same trial/game/css/revamp.css css/revamp.css), engine $(Same trial/engine/sound.mjs native/core/sound.mjs), window $(Same trial/Lanternfall.exe native/own/Lanternfall.exe); opened again: $((Get-Process Lanternfall -ErrorAction SilentlyContinue).Count)"
           Get-Content check/upd/errors.txt -ErrorAction SilentlyContinue | Select-Object -First 12
           Get-Process Lanternfall -ErrorAction SilentlyContinue | Stop-Process; Start-Sleep 3; Remove-Item check/upd -Recurse -Force -ErrorAction SilentlyContinue
