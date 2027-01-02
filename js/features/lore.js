@@ -50,6 +50,7 @@ export function find(text) {
 const dot = (t) => (/[.!?]$/.test(t) ? t : `${t}.`);
 /** What to say about it. */
 export const tellOf = (d) => `${d.name}${d.own && d.name !== PAGES[d.p][1] ? ` (${PAGES[d.p][1]})` : ''}: ${dot(d.text)}`;
+export const texts = () => LORE.flatMap((d) => [d[1], d[2], d[3]].filter((x) => typeof x === 'string'));
 export const size = () => LORE.length, pageCount = () => PAGES.length;
 
 /* ---------- Names around the player ---------- */

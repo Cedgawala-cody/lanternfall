@@ -338,3 +338,6 @@ export function near(sim, text, n = 3) { const a = ask(sim, text), l = close(tex
 export const line = (sim, i) => { const e = open()[i]; return e ? give(e, sim) : null; };
 export const count = () => ({ answers: BOOK.length, ways: BOOK.reduce((x, [k]) => x + k.split(';').length, 0) });
 export const pageNames = () => [...new Set(BOOK.map((b) => b[2]).filter(Boolean))];
+
+/** Every key word in the book, for mending typing mistakes. */
+export const words = () => BOOK.map(([k]) => k);

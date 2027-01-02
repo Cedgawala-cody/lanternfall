@@ -26,6 +26,7 @@ import * as Lore from './lore.js';
 import * as Grind from './grind.js';
 import * as Goals from './goals.js';
 import * as Wishes from './wishes.js';
+import * as Hear from './hear.js';
 import * as Equip from './equip.js';
 import * as Buttons from './buttons.js';
 import * as Resets from './resets.js';
@@ -382,12 +383,14 @@ function say_(sim, text) { here = sim; try { return hear(sim, text); } finally {
 function hear(sim, text) {
   const s = sim.s, p = P(s); let words = text.replace(/\b(dailies|daily)\s*(?:and|&|\+|,|at)\s*(?:the |my )?(weeklies|weekly)\b/gi, 'dailies/weeklies').replace(/\b(weeklies|weekly)\s*(?:and|&|\+|,|at)\s*(?:the |my )?(dailies|daily)\b/gi, 'dailies/weeklies');
   const L = lesson(sim, words); if (L?.t) return reply(sim, L.t); words = speak(p, L?.words || words); const cut = /^(?:(?:stop|cancel|forget) (?:that|it|this|everything)|(?:no|nope|wait|hindi),|wait)[ ,.]*(\S+ .+)$/i.exec(words); if (cut && split(cut[1]).some(sure)) words = cut[1];
+  /* A long message keeps its words for the bigger mind; here the wrapping comes off. */
+  const whole = words; Hear.learned(s.auto.mind.school?.words); if (!read(words, p.taught).known) words = Hear.wish(words);
   const first = read(words, p.taught);
   if (pending) { const q = pending; pending = null; if (first.i === 'yes' || Deeds.agrees(words)) return reply(sim, start(sim, q)); if (first.i === 'no') return reply(sim, 'All right, I leave it.'); }
   /* A long or winding message is for the bigger mind, when there is one. Gear and \u201cequip it\u201d are quicker and surer here. */
-  const size = tidy(words).split(' ').length, winding = deep_() && !first.known && (size > 16 || size > 8 && (/\b(?:but|because|although|unless|except|instead|while|whenever|kasi|pero|dahil|habang|kaso|kahit)\b/i.test(words) || /[.!?;]\s+\S/.test(words.trim())) || size > 4 && /\b(?:or|vs|versus|o)\b.*\?\s*$/i.test(words));
+  const size = tidy(whole).split(' ').length, winding = deep_() && !first.known && (size > 16 || size > 8 && (/\b(?:but|because|although|unless|except|instead|while|whenever|kasi|pero|dahil|habang|kaso|kahit)\b/i.test(whole) || /[.!?;]\s+\S/.test(whole.trim())) || size > 4 && /\b(?:or|vs|versus|o)\b.*\?\s*$/i.test(words));
   if (winding) return { deep: true };
-  if (!p.taught.some(([x]) => x === first.t)) { const M = Deeds.ask(sim, words, { act: (i, a = {}) => { const r = ACT[i](sim, a); return typeof r === 'string' ? { t: r } : r; }, answer: (i, a = {}) => ANSWER[i](sim, a), forge: () => ACT.forge(sim) }); if (M?.chips) return carry(sim, M.chips); if (M?.say) { const r = say_(sim, M.say); if (M.add && r?.t) { r.t += M.add; const e = p.log.at(-1); if (e?.w === 'it') e.t += M.add; } return r; } if (M) return reply(sim, M); }
+  if (!p.taught.some(([x]) => x === first.t)) { const M = Deeds.ask(sim, words, { act: (i, a = {}) => { const r = ACT[i](sim, a); return typeof r === 'string' ? { t: r } : r; }, answer: (i, a = {}) => ANSWER[i](sim, a), forge: () => ACT.forge(sim) }); if (M?.chips) { const r = carry(sim, M.chips); if (M.pre && r?.t) { r.t = M.pre + r.t; const e = p.log.at(-1); if (e?.w === 'it') e.t = M.pre + e.t; } return r; } if (M?.say) { const r = say_(sim, M.say); if (M.add && r?.t) { r.t += M.add; const e = p.log.at(-1); if (e?.w === 'it') e.t += M.add; } return r; } if (M) return reply(sim, M); }
   const Z = Resets.ask(sim, words, Grind.clock(sim)); if (Z) return reply(sim, Z); const HB = !/\b(?:button|tab|switch)\b/i.test(words) && !p.taught.some(([x]) => x === first.t) && Handbook.ask(sim, words); if (HB) return reply(sim, HB); const B = !p.taught.some(([x]) => x === first.t) && Buttons.hearAll(s, words); if (B) return reply(sim, B); const Q = Equip.show(sim, words); if (Q) return reply(sim, Q); const T = goalTalk(sim, words); if (T) return reply(sim, T); if (first.p < 0.8 && !first.known) { const U = Buttons.unknown(words); if (U && !Lore.named(sim, words)) return reply(sim, U); }
   const F = follow(sim, words, first); if (F) return F.say ? say_(sim, F.say) : F.list ? risky(sim, F.list, words) : reply(sim, F);
   const K = quick(first); if (K) { p.asked = K; const x = ANSWER[K.i](sim, K); if (x) return reply(sim, x); }

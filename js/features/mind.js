@@ -22,8 +22,9 @@ import { itemName } from '../engine/items.js';
 export const HABITS = { armour: ['armour and life', 0.2, 5], squad: ['the squad\u2019s levels', 0.2, 5], daring: ['close bosses', 0.3, 3], restless: ['starting over', 0.3, 4], leap: ['a big leap before starting over', 0.3, 6], riches: ['stars that bring gold', 0.2, 5] };
 export const BORN = { armour: 0.6, squad: 1, daring: 1, restless: 1.5, leap: 1, riches: 1 };
 const habitsOf = (r) => Object.fromEntries(Object.entries(HABITS).map(([k, [, lo, hi]]) => [k, num(r?.[k], BORN[k], lo, hi)]));
-export const fresh = () => ({ habits: { ...BORN }, tries: 0, wins: 0, better: 0, news: '', bias: 0, seen: 0, right: 0, from: 0, arm: 1, runs: [[0, 0], [0, 0], [0, 0]] });
-export const clean = (r) => (r && typeof r === 'object' ? { habits: habitsOf(r.habits), tries: int(r.tries), wins: int(r.wins), better: num(r.better, 0, 0, 1000), news: typeof r.news === 'string' ? r.news.slice(0, 160) : '', bias: num(r.bias, 0, -0.5, 0.5), seen: int(r.seen), right: int(r.right), from: num(r.from, 0), arm: int(r.arm, 1, 0, 2), runs: [0, 1, 2].map((i) => [num(r.runs?.[i]?.[0], 0, 0, 1e6), num(r.runs?.[i]?.[1], 0, 0, 1e6)]) } : fresh());
+export const fresh = () => ({ habits: { ...BORN }, tries: 0, wins: 0, better: 0, news: '', bias: 0, seen: 0, right: 0, from: 0, arm: 1, runs: [[0, 0], [0, 0], [0, 0]], school: { n: 0, ok: 0, got: 0, last: 0, words: {} } });
+const schoolOf = (r) => ({ n: int(r?.n), ok: int(r?.ok), got: int(r?.got), last: num(r?.last, 0, 0, 100), words: Object.fromEntries(Object.entries(r?.words && typeof r.words === 'object' ? r.words : {}).filter(([a, b]) => /^[a-z]{4,24}$/.test(a) && typeof b === 'string' && /^[a-z]{4,24}$/.test(b)).slice(0, 160)) });
+export const clean = (r) => (r && typeof r === 'object' ? { habits: habitsOf(r.habits), tries: int(r.tries), wins: int(r.wins), better: num(r.better, 0, 0, 1000), news: typeof r.news === 'string' ? r.news.slice(0, 160) : '', bias: num(r.bias, 0, -0.5, 0.5), seen: int(r.seen), right: int(r.right), from: num(r.from, 0), arm: int(r.arm, 1, 0, 2), runs: [0, 1, 2].map((i) => [num(r.runs?.[i]?.[0], 0, 0, 1e6), num(r.runs?.[i]?.[1], 0, 0, 1e6)]), school: schoolOf(r.school) } : fresh());
 export const thinks = (sim) => !!sim.plus && sim.s.auto.on && sim.s.auto.think;
 
 /* ---------- Seeing a fight before it happens ---------- */
