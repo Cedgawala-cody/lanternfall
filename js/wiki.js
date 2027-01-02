@@ -301,6 +301,7 @@ let lastId = '';
 /* ---------- Shell: menu, routes and search ---------- */
 const main = document.getElementById('main'), nav = document.getElementById('nav'), q = document.getElementById('q'), results = document.getElementById('results');
 for (const gr of GROUPS) nav.append(h('b', {}, gr), ...PAGES.filter((x) => x.group === gr).map((x) => h('a', { href: `#${x.id}`, 'data-id': x.id }, icon(x.icon), x.title)));
+const site = document.querySelector('.sitehome'); if (site) nav.prepend(h('a.sitehome.only', { href: site.getAttribute('href') }, icon('home'), site.textContent));
 let goTo = null;
 /** Every page opens on a scene: its own picture with a few people from the stairs. */
 function banner(page) {

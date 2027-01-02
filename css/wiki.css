@@ -31,3 +31,4 @@ ol.steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; cou
 @media (max-width: 860px) { .banner { height: 220px; } .banner .words { left: 16px; right: 16px; top: 18px; } .banner h1 { font-size: 42px; } .banner .lead { font-size: 17px; } .banner .cast { right: 12px; transform: scale(.66); transform-origin: 100% 100%; } .hero-view { height: 330px; } }
 .big .plate { --k: 1.25; } .big .plate .pw b { font-size: 26px; } .out { overflow-x: clip; }
 @media (max-width: 480px) { .big .plate { --k: .85; } .big .plate .pw b { font-size: 18px; } }
+.sitehome { white-space: nowrap; } #nav .only { display: none; } @media (max-width: 860px) { #top .sitehome { display: none; } #nav .only { display: flex; } }
