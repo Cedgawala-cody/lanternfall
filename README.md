@@ -134,7 +134,7 @@ checks every one and carries it out with the same code as the quick mind. `js/fe
 
 **The pilot you can talk to** (part of Autopilot+): `js/features/pilot.js` reads what a player types with a small neural network of its own
 (`js/config/brain.js`, trained on sentences written for this game in English and Taglish), picks out floors, amounts, times and currencies,
-and turns them into orders, goals and standing rules ("when we reach floor 500, ascend"). It runs on the player's device, needs no
+and turns them into orders, goals and standing rules ("when we reach floor 500, ascend"). What can be wished for is listed in `js/features/wishes.js`: one line per counter or answer. It runs on the player's device, needs no
 internet and costs nothing. When it is corrected it remembers the sentence. `js/ui/pilot.js` is the window.
 `js/features/buttons.js` lists every page, button and switch by the names players use, with what each does; `js/ui/press.js` opens and presses
 them. A new button in the game gets one line there. `js/features/equip.js` reads orders such as "equip 5 star squad mates".

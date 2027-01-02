@@ -3,7 +3,12 @@
 import { D, fmt } from '../core/bignum.js';
 import { SLOTS, SLOT_KEYS, RARITIES, ELEMENTS } from '../config/balance.js';
 import { itemName, gradeOf, gradeScore, mainStat } from '../engine/items.js';
+import { CLASS, SPECIAL, classFor, classChance, classPrice, classLetter } from '../config/classes.js';
+import { LINES, FINAL } from '../config/grind.js';
+import { altarFree, altarPrice, rollAltar, switchClass } from '../engine/kit.js';
+import * as Grind from './grind.js';
 import * as Goals from './goals.js';
+import * as Wishes from './wishes.js';
 import * as Equip from './equip.js';
 import * as Handbook from './handbook.js';
 
@@ -100,6 +105,41 @@ function versus(sim, t) {
 }
 const WHYWEAK = /\b(?:weaker|weak|worse|stronger|better|lower|less|mahina|mas malakas|left (?:it|them)|leave (?:it|them)|not (?:equip|wear|use|put)\w*|didnt (?:you )?(?:equip|wear|use|put)|dont you (?:equip|wear|use))\b/, ASKWHY = /^(?:(?:but|and|so|ok|wick|can you|please) )*(?:why|how(?! (?:do|can|to)\b)|how come|explain|tell me|show me|bakit|paano|pano|what makes|in what way|compare|whats the difference|what is the difference|prove)\b/;
 
+/* ---------- Classes ---------- */
+const oneIn = (p) => { const n = 1 / p, r = n < 100 ? Math.round(n) : Number(n.toPrecision(2)); return r >= 1e6 ? `${fmt(D(r))}` : r.toLocaleString('en-US'); }, gems = (n) => (n >= 1e6 ? fmt(D(n)) : n.toLocaleString('en-US'));
+/** The chance that one class at the altar is this good or better. */
+const atLeast = (floor, letter) => { let p = 0; for (let l = letter; l < letter + 8; l++) p += classChance(floor, l); return p; };
+const wearing = (s) => `${classFor(s.cls).name}, grade ${gradeOf(s.cls.score).text}`;
+function owned(s) { return s.roster.map((c, i) => ({ c, i })).sort((a, b) => b.c.score - a.c.score); }
+function classList(s, lead) { const l = owned(s); return { t: `${lead}${l.length ? ` We also own: ${l.slice(0, 8).map(({ c }) => `${classFor(c).name} (${gradeOf(c.score).text})`).join(', ')}. Changing is free.` : ' It is the only one we own.'}`, c: [...l.slice(0, 2).map(({ c }) => [`Use ${classFor(c).name}`, 'tellme', { say: `use class ${classFor(c).name}` }]), ['Get me a better class', 'tellme', { say: 'get me a better class' }]] }; }
+function classTalk(sim, t) {
+  const s = sim.s, u = limit(t).u.replace(/\b(?:higher|better|above|more) than (?=(?:an? )?[sabcdefxz]{1,3}\+{0,2}\b)/, 'over '), g0 = gradeIn(u.replace(/\bclass(?:es)?\b/g, 'grade').replace(/\bgrade (?:an? )?([a-z]{1,3})\b(?! ?grade)/, 'grade $1')), m = /\b(zzz\d{0,2}|zz|sss|ssx|sxx|ss|xxx|xx|exx|ex|[sz])(?![a-z])/.exec(u), g1 = g0 >= 0 ? g0 : m ? LETTERS.get(m[1]) ?? -1 : -1, g = g1 >= 0 && /\bover\b/.test(u) ? Math.floor(g1) + 1 : g1;
+  if (/^(?:what|which|show|list|see|ano|anong)\b/.test(t) && /\b(?:my|our|i|we|current)\b/.test(t) && !/\b(?:best|should|better)\b/.test(t)) return classList(s, `We are a ${wearing(s)}.`);
+  const only = g >= 0 && /^(?:how (?:do|can|to|hard|rare)|can (?:i|we)|is it|what(?:s| is| are)? (?:the )?(?:chance|odds))\b/.test(t) || /^(?:is|are) there (?:an?y? )?(?:better|stronger|higher)\b/.test(t); if (!only && /^(?:how|what|which|why|who|where|when|is|are|does|can)\b|^(?:the )?best class(?:es)?$/.test(t)) return null; const named = s.roster.some((c) => t.includes(plain(classFor(c).name))); if (named && !/\b(?:dont|not|hate)\b/.test(t)) return null;
+  const seek = only || wants.test(t) || BAD.test(t) || GOOD.test(t) || g >= 0; if (/\b(?:change|switch|swap|another|different|other|palit\w*)\b/.test(t) && g < 0 && !/\b(?:better|best|stronger|higher)\b/.test(t) || /\b(?:dont|do not|hate|ayoko)\b.*\bclass\b/.test(t)) return classList(s, `We are a ${wearing(s)} now.`); if (!seek || puts.test(t) && g < 0 && !wants.test(t)) return null;
+  const want = Math.max(0, Math.floor(g >= 0 ? g : classLetter(s.cls.score) + 1)), name = Goals.gradeName(want), best = owned(s)[0], said = [], c = [];
+  if (!only && best && best.c.score > s.cls.score + 1e-6) { switchClass(s, best.i); sim.dirty.collection = true; sim.recompute(); said.push(`I switched to the best we own: ${wearing(s)}.`); }
+  if (s.cls.score >= want) { said.push(`${said.length ? 'That is' : `We are a ${wearing(s)} already. That is`} ${name} or better.`); c.push([`Look for ${Goals.gradeName(classLetter(s.cls.score) + 1)}`, 'tellme', { say: `get me a ${Goals.gradeName(classLetter(s.cls.score) + 1)} class` }]); return { t: said.join(' '), c }; }
+  if (!said.length) said.push(`We are a ${wearing(s)}, the best we own.`);
+  const free = !only && altarFree(s); if (free) { rollAltar(s, Date.now(), sim.rng); sim.dirty.collection = true; } const offer = [...s.altar.offers].sort((a, b) => b.score - a.score)[0]; if (offer) said.push(`${free ? 'I took the free roll. The' : 'The'} best at the altar right now is ${classFor(offer).name}, ${gradeOf(offer.score).text}, for ${gems(classPrice(offer.score))} gems${offer.score > s.cls.score ? (s.gems >= classPrice(offer.score) ? '. That would be better than ours!' : `. That would be better than ours, but we have ${gems(Math.floor(s.gems))}.`) : ', which is not better than ours.'}`.replace(/\.\.$/, '.'));
+  if (offer && offer.score > s.cls.score && s.gems >= classPrice(offer.score)) c.push(['Show me the altar', 'screen', { at: 'class altar' }]);
+  const p = atLeast(s.bestFloor, want), days = 1 / (3 * p), dream = days > 2000, next = Math.floor(s.cls.score) + 1, real = dream ? Math.min(want, next) : want;
+  said.push(`\nThe altar: ${name} or better is 1 in ${oneIn(p)} for each class, and costs at least ${gems(classPrice(want))} gems. We have ${gems(Math.floor(s.gems))}.${dream ? ` Honestly, that will not happen by rolling.${real < want ? ` ${Goals.gradeName(real)} is 1 in ${oneIn(atLeast(s.bestFloor, real))}.` : ''}` : ` With the free roll alone that is about ${days < 1.5 ? 'a day' : `${Math.round(days).toLocaleString('en-US')} days`}. Another roll now costs ${gems(altarPrice(s))} gems.`}`);
+  const r = only ? null : Goals.add(s, { g: 'class', t: real, n: 1, to: 1 }); if (r) s.auto.on = s.auto.think = true; if (r && !r.full) said.push(`I take the free roll every day and tell you when one of grade ${Goals.gradeName(real)} is there.`);
+  /* Earned classes grow for ever, one fifth of a letter with every rank. */
+  const keys = Object.keys(LINES).sort((a, b) => Grind.classRank(s, b) - Grind.classRank(s, a) || Grind.have(s, `seal:${b}`) - Grind.have(s, `seal:${a}`)), k = keys[0], rank = Grind.classRank(s, k), line = classFor(SPECIAL[k]).name, need = Math.max(1, Math.round((want - SPECIAL[k].score) * 5) + 1);
+  said.push(`\nThe sure way: ${rank ? `our ${line} is rank ${rank}` : `an earned class such as ${line}. It starts at ${gradeOf(SPECIAL[k].score).text}`}, and every rank makes it stronger, without an end. ${want > SPECIAL[k].score ? `Rank ${need} is ${name}.` : ''} It takes Seals from the dailies and weeklies, and no gems. ${classFor(SPECIAL[FINAL.key]).name} even starts at ${gradeOf(SPECIAL[FINAL.key].score).text}.`.replace(/ {2,}/g, ' '));
+  if (only) c.unshift([`Look for ${Goals.gradeName(real)} for me`, 'tellme', { say: `get me a ${Goals.gradeName(real)} class` }]); c.unshift([`Work toward ${line}`, 'grind', { id: k }], ['Do dailies and weeklies', 'dailies', {}]); return { t: said.join(' ').replace(/ ?\n ?/g, '\n'), c: c.slice(0, 4) };
+}
+/* ---------- Better relics, companions, mounts and heroes ---------- */
+function others(sim, t, tools) {
+  if (/^(?:how|what|which|why|who|where|when|is|are|does|show)\b|\d|\b(?:when|if|until|every|dont|stop|never|pull|summon|call)\b/.test(t) && !/\b(?:sss|zzz)\d*\b/.test(t)) return null; const s = sim.s, bad = BAD.test(t), good = /\b(?:better|best|stronger|good|strong|higher|op|top|new|sss|ss|zzz\d*|zz|malakas|maganda)\b/.test(t) && wants.test(t); if (!bad && !good || /\b(?:mythic|legendary|epic|stars?|featured|dragon|level)\b/.test(t)) return null;
+  const k = [['relics', /\brelics?\b/], ['companions', /\bcompanions?\b/], ['mounts', /\bmounts?\b/], ['heroes', /\b(?:hero(?:es)?|squad|team|squad ?mates?)\b/], ['titles', /\btitles?\b/], ['cards', /\bcards?\b/], ['skills', /\bskills?\b/]].find(([, re]) => re.test(t))?.[0]; if (!k) return null;
+  if (k === 'titles') return { say: 'equip best titles' }; if (k === 'cards') return { say: 'equip best cards' }; if (k === 'skills') return { say: 'spend skill points' };
+  const now = tools.act('equip', { eq: { k, n: 0 } }), letter = gradeIn(t.replace(/\b(?:relics?|companions?|mounts?|heroes|hero|squad)\b/g, 'gear')) >= 0, tier = k === 'heroes' ? 5 : 3, goal = tools.act('goal', { goal: k === 'heroes' ? { g: 'hero', t: 5, n: 1, to: 1 } : { g: k, t: tier, n: 1, to: 1 } });
+  return { t: `${now.t}${letter ? ` ${k === 'heroes' ? 'Heroes have stars instead of letters, and five is the most.' : `${k[0].toUpperCase()}${k.slice(1)} have no letter grades. Mythic is the top, and duplicates raise their stars.`}` : ''}\n${goal.t}`, ...(goal.c?.length ? { c: goal.c } : {}) };
+}
+
 /* ---------- Everything together ---------- */
 const STRONG = new RegExp(`${LEAD}(?:make (?:me|us|my (?:character|hero|team|squad|account)|everything|it all|all)(?: \\w+)? (?:stronger|strong|better|op)|(?:get|be|become)(?: me| us)? (?:much |way )?stronger|(?:max(?: out)?|upgrade|improve|boost|optimi[sz]e|level up|power up|strengthen) (?:me|us|everything|all|it all|my (?:character|hero|account|build|stats|power))|increase my (?:power|strength|stats|damage)|(?:i am|im|we are|were) (?:too |so )?weak|power up|palakasin mo (?:ako|kami|tayo)|palakas)(?: (?:now|please|pls|fast|asap|for me|na|po))*$`);
 function stronger(sim, act, answer) {
@@ -128,10 +168,13 @@ export function ask(sim, words, tools) {
   if (STRONG.test(t) && !/^level up all$/.test(t)) return stronger(sim, tools.act, tools.answer);
   if (new RegExp(`${LEAD}(?:use|spend|burn|ubusin(?: mo)?|gamitin(?: mo)?)(?: up)? (?:all|lahat|everything|every)(?: (?:of|ng|ang|my|our|the|yung))* (?:comet |summon )?(?:tickets?|comets?)(?: (?:on|for) hero(?:es)?)?(?: (?:now|please|pls))*$`).test(t)) { const n = Math.floor(s.wish.comets / 3); return n ? { say: `summon ${Math.min(100, n)} heroes` } : { t: `We have ${fmt(D(s.wish.comets))} Comet Tickets, and one hero summon takes 3.`, c: [['How do I get more?', 'tellme', { say: 'how do i get comet tickets' }]] }; }
   if (new RegExp(`${LEAD}(?:use|spend|burn|ubusin(?: mo)?|gamitin(?: mo)?)(?: up)? (?:all|lahat|everything|every)(?: (?:of|ng|ang|my|our|the|yung))* gold(?: (?:now|please|pls))*$`).test(t)) return { say: 'forge my gear and level the squad' };
-  if (/\b(?:top|number|rank|no) ?(?:1|one|10|ten)\b/.test(t) && /\b(?:be|become|get|reach|want|make|hit)\b/.test(t) && !/\bhow\b/.test(t)) return Handbook.ask(sim, 'how do i get top 1');
+  if (/\b(?:top|number|rank|no) ?(?:1|one|10|ten)\b/.test(t) && /\b(?:be|become|get|reach|want|make|hit)\b/.test(t) && !/\bhow\b|\barena\b|\b(?:legendary|mythic|epic)\b/.test(t)) return Handbook.ask(sim, 'how do i get top 1');
   if (/\bpets?\b/.test(t) && /\b(?:strong|stronger|good|better|best|op|malakas)\b/.test(t) && wants.test(t) && !/^(?:how|what|which|where)\b|\d/.test(t)) { const r = s.pets.own.length ? tools.act('equip', { eq: { k: 'pets', n: 0 } }) : null, top = Math.max(0, ...s.pets.own.map((p) => p.score)), up = Math.floor(top) + 1, a = Goals.add(s, { g: 'pets', t: up, n: 1, to: 1 }); return { t: `${r ? `${r.t} ` : ''}${a && !a.full ? `For a stronger one I hatch every egg we find, until we have a pet of grade ${Goals.gradeName(up)}.` : ''}`.trim(), c: [['How do I get eggs?', 'tellme', { say: 'how do i get eggs' }]] }; }
   /* "I said SSS", "no, SS+": a correction that only names the grade. */
   { const u = limit(t).u, g = gradeIn(u); if (g >= 6 && u.split(' ').length <= 7 && !OTHER.test(t) && !GEAR.test(t) && !SLOT.some(([, re]) => re.test(t)) && !/^(?:how|what|why|which|who|where|when|is|ano)\b|\b(?:mean|floor)\b/.test(t)) { const x = subject(s); if (x?.k === 'gear') return gear(sim, { slots: x.slots, g, r: -1, seek: true, strict: limit(t).strict, forge: tools.forge }); } }
+  { const c = Wishes.count(sim, t); if (c) return c; } { const g = () => { const x = !/ (?:and|then|tapos) /.test(t) && Goals.read(words); return x?.g === 'num' ? x : null; }, C = Wishes.ask(sim, t, { ...tools, read: g, say: (w) => ({ say: w }) }); if (C) return C; const x = g(); if (x) return tools.act('goal', { goal: x }); }
+  if (/\bclass(?:es)?\b/.test(t) && !/\b(?:enhanc\w*|seals?|altar|when|if|until|special|earned|skills?)\b/.test(t)) { const K = classTalk(sim, t); if (K) return K; }
+  { const O = others(sim, t, tools); if (O) return O; }
   const G = gearTalk(sim, t, tools.forge); if (G) return G;
   /* "Get me two mythic relics and equip them": the second half comes by itself once the first is there. */
   if ((m = /^(.+?),? (?:and|then|tapos|at) (?:then )?(?:equip|wear|use|put|ride|i ?equip)(?: mo)? ?(?:it|them|that|him|her)?(?: on| in)?(?: now| for me| too)*$/i.exec(words.trim())) && wants.test(t) && OTHER.test(t) && !/^(?:how|what|which|where|who)\b/.test(t)) return { say: m[1], add: ' I put it to use as soon as it is here.' };

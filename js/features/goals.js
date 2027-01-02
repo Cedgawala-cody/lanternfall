@@ -17,8 +17,9 @@ import { wish, bannerOf, chance5, pityOf, WISH, paid } from './wish.js';
 import { call, mountInfo, RULES as STABLE } from './mounts.js';
 import { int, num, list } from './clean.js';
 import * as Grind from './grind.js';
+import * as Wishes from './wishes.js';
 
-export const MOST = 12, KINDS = ['hero', 'who', 'relics', 'companions', 'mounts', 'stars', 'pets', 'class', 'item', 'forge', 'squad', 'level', 'tower', 'res', 'week', 'day', 'lean', 'body'];
+export const MOST = 12, KINDS = ['hero', 'who', 'relics', 'companions', 'mounts', 'stars', 'pets', 'class', 'item', 'forge', 'squad', 'level', 'tower', 'res', 'week', 'day', 'lean', 'body', 'num'];
 const POOL = ['relics', 'companions', 'mounts'], LEAN = { heroes: 'all tickets for heroes', relics: 'all tickets for relics', companions: 'all tickets for companions', mounts: 'all tickets for mounts', squad: 'gold for squad levels first', forge: 'gold for forging first' }, BODY = { climb: 'climbing', gold: 'farming gold', xp: 'farming experience', curios: 'fishing and mining' };
 /** The name of a grade. A whole number means the letter with any sign, 8.8 means SSS++. */
 export const gradeName = (t) => gradeOf(Number.isInteger(t) ? t + 0.4 : t + 0.01).text;
@@ -26,7 +27,7 @@ const RES = { gems: ['Gems', (s) => s.gems], gold: ['gold', (s) => s.gold], come
 export const listOf = (s) => s.auto.pilot.goals;
 export function cleanOne(x) {
   if (!x || !KINDS.includes(x.g)) return null; const o = { id: int(x.id, 1, 1), g: x.g, n: num(x.n, 1, 0, 1e300), to: num(x.to, 1, 0, 1e300), t: num(x.t, 0, 0, 200), k: typeof x.k === 'string' ? x.k.slice(0, 40) : '' };
-  if ((x.g === 'lean' && !LEAN[o.k]) || (x.g === 'body' && !BODY[o.k]) || (x.g === 'res' && !RES[o.k]) || (x.g === 'stars' && !['relics', 'companions'].includes(o.k)) || (['item', 'forge'].includes(x.g) && o.k && !SLOTS[o.k]) || (x.g === 'who' && !isHero(o.k))) return null;
+  if ((x.g === 'lean' && !LEAN[o.k]) || (x.g === 'body' && !BODY[o.k]) || (x.g === 'res' && !RES[o.k]) || (x.g === 'stars' && !['relics', 'companions'].includes(o.k)) || (['item', 'forge'].includes(x.g) && o.k && !SLOTS[o.k]) || (x.g === 'who' && !isHero(o.k)) || (x.g === 'num' && !Wishes.isMeter(o.k))) return null;
   for (const k of ['gems', 'free', 'rep', 'rar', 'total', 'each', 'first']) if (x[k]) o[k] = true; return o;
 }
 export const clean = (raw) => list(raw, cleanOne, MOST);
@@ -40,12 +41,13 @@ const VERB = /\b(?:get|gets|getting|give|want|wants|need|needs|find|summon|pull|
 const ASKS = /^(?:why|what|whats|how|is|are|should|does|did|when|which|who|whos|where|do we|do i|do you|tell me|explain|bakit|paano|ano|sino|saan|ilan|magkano)\b/, NOT = /\b(?:dont|do not|never|stop|wag|huwag|no more|without|not)\b/;
 const RESW = [['comets', /\b(?:comet tickets?|comets?|tickets?|keys?)\b/], ['gems', /\b(?:gems?|diamonds?|dias)\b/], ['curios', /\bcurios?\b/], ['treats', /\btreats?\b/], ['shards', /\b(?:soul )?shards?\b/], ['embers', /\bembers?\b/], ['gold', /\b(?:gold|ginto|coins?)\b/]];
 /** The same clean-up as the pilot's, but the stars in "5*" and "\u2605\u2605\u2605\u2605\u2605" stay. */
-export const plain = (t) => String(t).toLowerCase().replace(/[\u2605\u2b50*]{3,6}/g, (m) => ` ${m.length} star `).replace(/(\d)\s*[\u2605\u2b50*]/g, '$1 star ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2018\u2019'`]/g, '').replace(/(\d),(?=\d{3})/g, '$1').replace(/[^a-z0-9.%+ ]+/g, ' ').replace(/\.(?!\d)/g, ' ').replace(/\s+/g, ' ').trim();
+export const plain = (t) => String(t).toLowerCase().replace(/(\d)\s*(thousand|million|billion|trillion|milyon|libo)\b/g, (_, d, w) => `${d}${{ thousand: 'k', libo: 'k', million: 'm', milyon: 'm', billion: 'b', trillion: 't' }[w]}`).replace(/[\u2605\u2b50*]{3,6}/g, (m) => ` ${m.length} star `).replace(/(\d)\s*[\u2605\u2b50*]/g, '$1 star ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2018\u2019'`]/g, '').replace(/(\d),(?=\d{3})/g, '$1').replace(/[^a-z0-9.%+ ]+/g, ' ').replace(/\.(?!\d)/g, ' ').replace(/\s+/g, ' ').trim();
 const tierOf = (t) => (/\bmythics?\b/.test(t) ? 3 : /\blegend(?:ary|aries|s)?\b/.test(t) ? 2 : /\bepics?\b/.test(t) ? 1 : -1);
 const gradeIn = (t) => { const m = /\b(?:grade|rank|tier) (sss|ss|xxx|xx|x|[sabcdef])(?=\s|\+|$)/.exec(t) || /\b(sss|ss|xxx|xx)\b/.exec(t) || /\b([sabcdefx])(\+*) (?:grade|rank|tier|class|weapons?|swords?|blades?|pets?|helm(?:et)?s?|hats?|armou?rs?|coats?|rings?|gloves|gauntlets|boots|shoes|amulets?|necklaces?|charms?|gear)\b/.exec(t); const i = m ? GRADES.indexOf(m[1]) : -1; return i; };
 /** One goal in a clause, or null. It never guesses: every part of it has to be there. */
 export function read(text) {
   let t = plain(text); if (!t || ASKS.test(t) || /\b(?:when|whenever|if|once|as soon as|unless|kapag|pagka|pag|kung|before|after)\b/.test(t.replace(/\b(?:if|when) (?:needed|necessary|you (?:have|need) to)\b/, '')) || NOT.test(t.replace(/\b(?:dont|do not) (?:stop|quit)\b/, '')) || /\bfor (?:\d+|an?|one|\w+) (?:min|minute|hour|hr|second)/.test(t) || /\bmeans\b/.test(t)) return null;
+  const wish = Wishes.read(t, (x) => { const m = new RegExp(`\\b(${Object.keys(NUM).join('|')})\\b`).exec(x.replace(/\b(?:no|number|rank|top|this|that|which|any|some|the) one\b/g, ' ')); return m ? NUM[m[1]] : 0; });
   const first = /^(?:please |pls )?(?:prioriti[sz]e|priority|focus(?: more)?(?: on)?|unahin|una|concentrate on)\b/.test(t) || /\b(?:first|above all|top priority|as (?:the )?priority|muna)$/.test(t), gems = /\b(?:use|using|with|spend|spending|gamitin)\b(?: \w+){0,3} (?:gems?|diamonds?)\b|\bwhatever it (?:takes|costs)\b|\bat (?:any|all) costs?\b/.test(t) && !/\bspend(?:ing)? .*\bgems?\b.*\b(?:unless|until)\b/.test(t), mark = (o) => ({ ...o, ...(gems ? { gems: true } : {}), ...(first ? { first: true } : {}) });
   t = t.replace(/\b(?:and |by )?(?:use|using|with|spend|spending|gamitin) (?:\w+ ){0,3}(?:gems?|diamonds?)(?: (?:if|when) (?:needed|necessary|you (?:have|need) to))?\b/, ' ').replace(/\s+/g, ' ').trim();
   const rep = /\b(?:every|each|always|tuwing|kada)\b/.test(t); if (/\b(?:weekl(?:y|ies)(?: (?:quests?|tasks?|missions?|stuff|things?|ones|grinds?|chores))?)\b/.test(t) && !/\b(?:dail(?:y|ies)|dungeon|contests?|store|shop)\b/.test(t) && !/\bevery (?:week|monday)\b.*\b(?:fish|mine|pull|summon)/.test(t)) return mark({ g: 'week', n: 6, to: 6, ...(rep ? { rep: true } : {}) });
@@ -54,7 +56,7 @@ export function read(text) {
   const kind = KIND.find(([, re]) => re.test(t))?.[0], slot = SLOT.find(([, re]) => re.test(t))?.[0], tier = tierOf(t), grade = gradeIn(t), verb = VERB.test(t) || first || /^(?:an?|one|another|some|the best|\d+|two|three|four|five|six|seven|ten|mythic|legendary|epic|sss?|full)\b/.test(t), hero = HERO.test(t);
   const sets = new RegExp(`\\b(\\d+|${W}) sets? of (\\d+|${W})\\b`).exec(t), val = (x) => NUM[x] || Number(x); let m = sets ? null : new RegExp(`(?:^|[^a-z0-9+.])\\+?(\\d+(?:\\.\\d+)?)([kmbt])?(?=\\s|$)|\\b(${W})\\b`).exec(t), n = sets ? val(sets[1]) * val(sets[2]) : m ? (m[3] ? NUM[m[3]] : Number(m[1]) * (MANY[m[2]] || 1)) : 0;
   const full = /\b(?:full|whole|entire|complete|all|buong|puro|lahat)\b/.test(t), total = full || /\b(?:have|has|own|reach|total|at least|in all)\b/.test(t);
-  if (/\benhanc|\bcraft\b/.test(t)) return null;
+  if (wish) return mark(wish); if (/\benhanc|\bcraft\b/.test(t)) return null;
   if (/\btower\b/.test(t) && n > 1 && verb) return mark({ g: 'tower', to: Math.round(n), n });
   if (/\b(?:level|lvl|levels)\b/.test(t) && n > 1) {
     if (hero) return mark(/\b(?:more )?levels? (?:on|for|to|each|in)\b|\bby\b/.test(t) && !/\b(?:to|at) (?:level |lvl )?\+?\d/.test(t) ? { g: 'squad', n, each: true } : { g: 'squad', to: Math.round(n), n });
@@ -86,28 +88,29 @@ export function priorities(text) {
 }
 
 /* ---------- How far we are ---------- */
+let live = null; export const look = (sim) => { live = sim; };   // whose power a wish for power looks at
 const memo = new WeakMap(), HAVE = {
   hero: (s, o) => Object.keys(s.heroes.own).filter((id) => starsOf(id) >= o.t).length, who: (s, o) => (s.heroes.own[o.k] ? 1 : 0),
   relics: (s, o) => Object.keys(s.relics).filter((id) => info('relics', id).tier >= o.t).length, companions: (s, o) => Object.keys(s.companions).filter((id) => info('companions', id).tier >= o.t).length, mounts: (s, o) => Object.keys(s.mounts.own).filter((id) => mountInfo(id)?.tier >= o.t).length,
   stars: (s, o) => Object.values(s[o.k]).filter((x) => x.stars >= o.t).length, pets: (s, o) => s.pets.own.filter((p) => p.score >= o.t).length, class: (s, o) => ([s.cls, ...s.roster].some((c) => c.score >= o.t) ? 1 : 0),
   item: (s, o) => (!o.k ? SLOT_KEYS.filter((k) => HAVE.item(s, { ...o, k })).length : [s.equipped[o.k], ...s.inventory].some((x) => x?.slot === o.k && (o.rar ? x.rar >= o.t : gradeScore(x) >= o.t)) ? 1 : 0), forge: (s, o) => (o.k ? s.forge[o.k] : Math.min(...SLOT_KEYS.map((k) => s.forge[k]))), squad: (s) => Math.min(...s.heroes.line.map((id) => s.heroes.own[id].lv)), level: (s) => D(s.level).toNumber(), tower: (s) => s.tower.best,
-  res: (s, o) => D(RES[o.k][1](s)).min(1e300).toNumber(), week: (s) => Grind.quests(s, true).filter((q) => q.done || q.ready).length, day: (s) => Grind.quests(s, false).filter((q) => q.done || q.ready).length, lean: () => 0, body: () => 0,
+  res: (s, o) => D(RES[o.k][1](s)).min(1e300).toNumber(), week: (s) => Grind.quests(s, true).filter((q) => q.done || q.ready).length, day: (s) => Grind.quests(s, false).filter((q) => q.done || q.ready).length, lean: () => 0, body: () => 0, num: (s, o) => Wishes.value(s, o, live),
 };
 const HEAVY = new Set(['relics', 'companions', 'mounts', 'hero', 'stars']), sizeOf = (s, o) => `${s.stats.pulls}|${s.mounts.pulls}|${Object.keys(s.relics).length}|${Object.keys(s.companions).length}|${Object.keys(s.mounts.own).length}|${o.t}|${o.k}`;
 export function have(s, o) { if (!HEAVY.has(o.g) || !o.id) return HAVE[o.g](s, o); const key = sizeOf(s, o), m = memo.get(o); if (m?.key === key) return m.v; const v = HAVE[o.g](s, o); memo.set(o, { key, v }); return v; }
 export const done = (s, o) => (o.free && !o.rep ? false : have(s, o) >= o.to);
 /** From 0 to 1, counted from where it began. */
-export const share = (s, o) => (o.free && !o.rep ? 0 : Math.max(0, Math.min(1, ['hero', 'relics', 'companions', 'mounts', 'stars', 'pets', 'res'].includes(o.g) && !o.total ? (have(s, o) - (o.to - o.n)) / o.n : have(s, o) / o.to)));
+export const share = (s, o) => (o.free && !o.rep ? 0 : Math.max(0, Math.min(1, ['hero', 'relics', 'companions', 'mounts', 'stars', 'pets', 'res', 'num'].includes(o.g) && !o.total ? (have(s, o) - (o.to - o.n)) / o.n : have(s, o) / o.to)));
 const tierName = (t) => GACHA_TIERS[t]?.name || 'Rare', one = { relics: 'relic', companions: 'companion', mounts: 'mount' };
 export function words(o) {
   const many = o.n > 1, N = many ? fmt(D(o.n)) : o.total ? 'one' : o.g === 'res' ? '1' : /^(?:relics|companions|mounts)$/.test(o.g) && o.t === 1 && o.total ? 'an' : 'a'; switch (o.g) {
-    case 'hero': return o.total ? `${N} heroes with ${o.t} stars in all` : `${N} new ${o.t}-star hero${many ? 'es' : ''}`; case 'who': return `${heroInfo(o.k).name}, the featured hero`; case 'relics': case 'companions': case 'mounts': return `${N} ${o.total ? '' : 'new '}${tierName(o.t)} ${many ? o.g : one[o.g]}${o.total ? ' in all' : ''}`; case 'stars': return `${N} ${many ? o.k : one[o.k]} with ${o.t} stars`;
+    case 'num': return Wishes.words(o); case 'hero': return o.total ? `${N} heroes with ${o.t} stars in all` : `${N} new ${o.t}-star hero${many ? 'es' : ''}`; case 'who': return `${heroInfo(o.k).name}, the featured hero`; case 'relics': case 'companions': case 'mounts': return `${N} ${o.total ? '' : 'new '}${tierName(o.t)} ${many ? o.g : one[o.g]}${o.total ? ' in all' : ''}`; case 'stars': return `${N} ${many ? o.k : one[o.k]} with ${o.t} stars`;
     case 'pets': return `${N} ${o.total ? '' : 'new '}pet${many ? 's' : ''}${o.t ? `, grade ${gradeName(o.t)} or better` : ''}${o.total ? ' in all' : ''}`; case 'class': return `a class of grade ${gradeName(o.t)}`; case 'item': return `${o.k ? SLOTS[o.k].name : 'All gear'}: ${o.rar ? `${RARITIES[o.t].name} or better` : `grade ${gradeName(o.t)}`}`; case 'forge': return `${o.k ? SLOTS[o.k].name : 'all gear'} forged to +${fmt(D(o.to))}`; case 'squad': return `the whole squad at level ${fmt(D(o.to))}`; case 'level': return `level ${fmt(D(o.to))}`; case 'tower': return `Tower floor ${fmt(D(o.to))}`;
     case 'res': return `${N} ${o.total ? '' : 'more '}${RES[o.k][0]}${o.total ? ' in the purse' : ''}`; case 'week': return o.rep ? 'the weeklies, every week' : 'this week\u2019s weeklies'; case 'day': return 'the dailies, every day'; case 'lean': return LEAN[o.k]; case 'body': return BODY[o.k]; } return 'a goal';
 }
 export const cap = (t) => t[0].toUpperCase() + t.slice(1);
-export const count = (s, o) => { if (o.free && !o.rep) return 'Always'; const h = have(s, o), n = (x) => fmt(D(Math.floor(x))); return ['hero', 'relics', 'companions', 'mounts', 'stars', 'pets', 'res'].includes(o.g) && !o.total ? `${n(Math.max(0, h - (o.to - o.n)))} of ${n(o.n)}` : `${n(h)} of ${n(o.to)}`; };
-export const ICON = (o) => ({ hero: 'star', who: 'star', relics: 'keys', companions: 'bell', mounts: 'paw', stars: 'star', pets: 'egg', class: 'hat', item: 'sword', forge: 'hammer', squad: 'star', level: 'star', tower: 'tower', week: 'chest', day: 'scroll', res: { gems: 'gems', gold: 'gold', comets: 'comets', curios: 'curios', treats: 'treat', shards: 'shards', embers: 'embers' }[o.k], lean: 'comets', body: 'flag' })[o.g] || 'flag';
+export const count = (s, o) => { if (o.free && !o.rep) return 'Always'; const h = have(s, o), n = (x) => fmt(D(Math.floor(x))); return ['hero', 'relics', 'companions', 'mounts', 'stars', 'pets', 'res', 'num'].includes(o.g) && !o.total ? `${n(Math.max(0, h - (o.to - o.n)))} of ${n(o.n)}` : `${n(h)} of ${n(o.to)}`; };
+export const ICON = (o) => (o.g === 'num' ? Wishes.meter(o.k).icon : '') || ({ hero: 'star', who: 'star', relics: 'keys', companions: 'bell', mounts: 'paw', stars: 'star', pets: 'egg', class: 'hat', item: 'sword', forge: 'hammer', squad: 'star', level: 'star', tower: 'tower', week: 'chest', day: 'scroll', res: { gems: 'gems', gold: 'gold', comets: 'comets', curios: 'curios', treats: 'treat', shards: 'shards', embers: 'embers' }[o.k], lean: 'comets', body: 'flag' })[o.g] || 'flag';
 
 /* ---------- What it will take ---------- */
 /** How many summons it takes on average until something with a changing chance happens. p(i): the chance of summon i. */
@@ -119,7 +122,7 @@ export function cost(s, o) {
   if (o.g === 'relics' || o.g === 'companions') { const P = s.pity[o.g], q = (a) => average((i) => { const r = odds({ epic: (a.epic || 0) + i, legend: (a.legend || 0) + i, mythic: (a.mythic || 0) + i }); return r.slice(Math.max(1, o.t)).reduce((x, y) => x + y, 0); }); return round((q(P) + (miss - 1) * q({})) * 1.25); }
   if (o.g === 'mounts') { const P = s.mounts.pity, key = ['epic', 'epic', 'legend', 'mythic'][o.t], p = STABLE.rates.slice(Math.max(1, o.t)).reduce((x, y) => x + y, 0), q = (from) => average((i) => (from + i + 1 >= STABLE[key] ? 1 : p)); return round((q(P[key]) + (miss - 1) * q(0)) * STABLE.tickets * 1.1); } return 0;
 }
-const TICKETS = new Set(['hero', 'who', 'relics', 'companions', 'mounts', 'stars']), GOLD = new Set(['forge', 'squad']), usesTickets = (o) => TICKETS.has(o.g) || (o.g === 'lean' && ['heroes', 'relics', 'companions', 'mounts'].includes(o.k)), usesGold = (o) => GOLD.has(o.g) || (o.g === 'lean' && ['squad', 'forge'].includes(o.k)), usesTime = (o) => ['week', 'day', 'body'].includes(o.g) || (o.g === 'res' && ['curios', 'gold'].includes(o.k));
+const TICKETS = new Set(['hero', 'who', 'relics', 'companions', 'mounts', 'stars']), GOLD = new Set(['forge', 'squad']), usesTickets = (o) => TICKETS.has(o.g) || (o.g === 'lean' && ['heroes', 'relics', 'companions', 'mounts'].includes(o.k)), usesGold = (o) => GOLD.has(o.g) || (o.g === 'lean' && ['squad', 'forge'].includes(o.k)), usesTime = (o) => !!Wishes.place(o) || ['week', 'day', 'body'].includes(o.g) || (o.g === 'res' && ['curios', 'gold'].includes(o.k));
 /** Is anything on the list waiting for tickets? Then nobody else spends them. */
 export const claims = (s, what) => listOf(s).some((o) => !done(s, o) && (what === 'tickets' ? usesTickets(o) || (o.g === 'res' && o.k === 'comets') : what === 'gold' ? usesGold(o) || (o.g === 'res' && o.k === 'gold') : what === 'chores' ? o.g === 'week' || o.g === 'day' : false));
 /** Gems nobody may touch: what the player keeps, and what a goal saves up. */
@@ -133,6 +136,7 @@ const howLong = (h) => (h < 1.5 ? 'an hour' : h < 36 ? `${Math.round(h)} hours` 
 /** In one or two sentences: how this one will go. */
 export function outlook(s, o) {
   if (usesTickets(o)) { if (o.g === 'lean') return 'All Comet Tickets go there, ten summons at a time.'; const c = cost(s, o), t = s.wish.comets, e = income(s); return `${c ? `That takes about ${fmt(D(c))} Comet Tickets on average, and we have ${fmt(D(t))}.${e && c > t ? ` At our pace that is about ${howLong((c - t) / e)}.` : ''} ` : ''}${o.gems ? `I also use gems, down to the ${s.auto.reserve >= 1e14 ? 'ones you want to keep, which is all of them' : `${fmt(D(s.auto.reserve))} I keep`}.` : 'I use every ticket we earn for it, and no gems.'}`; }
+  if (o.g === 'num') return Wishes.meter(o.k).how;
   switch (o.g) { case 'week': case 'day': { const l = Grind.quests(s, o.g === 'week').filter((q) => !q.done && !q.ready); return l.length ? `Left: ${l.map((q) => `${q.text} (${fmt(D(q.got))})`).join(', ')}.` : 'All six are done already.'; } case 'forge': case 'squad': return 'Gold goes there before anything else.'; case 'pets': return 'Elites and bosses drop the eggs, so I climb and hatch them.'; case 'class': return o.gems ? 'I roll the altar every day for free, and buy the first one that fits.' : 'I roll the altar every day for free. Buying a class takes gems, so I tell you when one is there.'; case 'item': return `I look through every drop and every shop${o.gems ? '' : ', and pay with gold only'}. Better ones come the deeper we get.`; case 'level': return 'Levels come by themselves while we climb.'; case 'tower': return 'I try the next floors whenever we get stronger.'; case 'res': return { gems: 'I spend no gems until then.', comets: 'I keep every ticket until then.', curios: 'I fish and mine for them.', gold: 'I farm it on the floor that pays best, and spend none of it.' }[o.k] || 'They come while we climb.'; case 'lean': return `Gold goes ${o.k === 'squad' ? 'into the squad' : 'into forging'} first, and what is left to the rest.`; case 'body': return o.k === 'climb' ? 'Nothing below it on the list takes me off the stairs.' : 'I keep doing that, so we do not climb meanwhile. Say \u201ccontinue\u201d when it is enough.'; } return '';
 }
 
@@ -140,7 +144,7 @@ export function outlook(s, o) {
 const same = (a, b) => a.g === b.g && a.k === b.k && (['lean', 'body', 'week', 'day', 'level', 'tower', 'squad'].includes(a.g) || a.t === b.t);
 /** Puts a goal on the list. Returns { o, was }: was is true when it was there already. */
 export function add(s, spec, front = !!spec.first) {
-  const L = listOf(s), p = s.auto.pilot, o = cleanOne({ ...spec, id: p.id }); if (!o) return null; delete o.first; const h = HAVE[o.g](s, o); if (['hero', 'relics', 'companions', 'mounts', 'stars', 'pets', 'res'].includes(o.g)) o.to = o.total ? o.n : h + o.n; if (o.each) { o.to = h + o.n; delete o.each; } const i = L.findIndex((x) => same(x, o)), was = i >= 0; if (was) { const old = L[i]; if (o.free && !old.free) { L.splice(i, 1); L.unshift(old); return { o: old, was }; } o.id = old.id; L.splice(i, 1); if (!front && !spec.first) { L.splice(i, 0, o); return { o, was }; } } else { if (L.length >= MOST) return { full: true }; p.id++; }
+  const L = listOf(s), p = s.auto.pilot, o = cleanOne({ ...Wishes.settle(s, spec), id: p.id }); if (!o) return null; Wishes.begin(s, o); delete o.first; const h = HAVE[o.g](s, o); if (['hero', 'relics', 'companions', 'mounts', 'stars', 'pets', 'res', 'num'].includes(o.g)) o.to = o.total ? o.n : h + o.n; if (o.each) { o.to = h + o.n; delete o.each; } const i = L.findIndex((x) => same(x, o)), was = i >= 0; if (was) { const old = L[i]; if (o.free && !old.free) { L.splice(i, 1); L.unshift(old); return { o: old, was }; } o.id = old.id; L.splice(i, 1); if (!front && !spec.first) { L.splice(i, 0, o); return { o, was }; } } else { if (L.length >= MOST) return { full: true }; p.id++; }
   if (front) L.unshift(o); else { const k = L.findLastIndex((x) => !x.free || x.rep); if (k < 0 || o.free) L.push(o); else L.splice(k + 1, 0, o); } return { o, was };
 }
 export function move(s, id, by) { const L = listOf(s), i = L.findIndex((o) => o.id === id), j = Math.max(0, Math.min(L.length - 1, i + by)); if (i < 0 || i === j) return false; L.splice(j, 0, ...L.splice(i, 1)); return true; }
