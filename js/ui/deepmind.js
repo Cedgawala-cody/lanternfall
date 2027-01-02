@@ -27,8 +27,12 @@ export const SHUT = `${BROWSER === 'the browser' ? 'The browser' : BROWSER} has 
 const gentle = () => { try { return localStorage.getItem(`${KEY}-gentle`) === '1'; } catch { return false; } }, spare = (e) => { if (/lost|device|memory/i.test(e.message)) try { localStorage.setItem(`${KEY}-gentle`, '1'); } catch { /* no storage */ } };
 const why_ = (e, other) => (spare(e), mind.can?.shut ? SHUT : /memory|device|lost|adapter/i.test(e.message) ? 'The graphics card could not hold it. Try the smaller one.' : /fetch|network|load/i.test(e.message) ? 'The download did not get through. Check your internet and try again.' : other);
 /** What this device can run: { chrome, gpu, f16, why } */
-export async function look() {
-  if (mind.can?.gpu) return mind.can; const c = { chrome: 'unavailable', gpu: false, f16: false, shut: false };
+/* Looked at once. Again only when a mind is about to wake, never because a page is drawn: each look costs graphics memory. */
+const PHONE = /iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let looking = null;
+export function look(again = false) { if (mind.can && (!again || mind.can.gpu || PHONE)) return Promise.resolve(mind.can); return looking ||= look_().finally(() => { looking = null; }); }
+async function look_() {
+  const c = { chrome: 'unavailable', gpu: false, f16: false, shut: false, phone: PHONE }; if (PHONE) { mind.can = c; tell(); return c; }
   try { if ('LanguageModel' in self) c.chrome = await LanguageModel.availability({ expectedInputs: [{ type: 'text', languages: ['en'] }], expectedOutputs: [{ type: 'text', languages: ['en'] }] }); } catch { /* not here */ }
   try { const a = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' }); c.gpu = !!a && !a.info?.isFallbackAdapter; c.f16 = !!a?.features.has('shader-f16'); c.shut = !a && !!navigator.gpu && realCard(); } catch { /* not here */ }
   mind.can = c; tell(); return c;
@@ -42,7 +46,7 @@ async function wake(g) {
   const k = mind.choice, M = MINDS[k]; if (!M) return; if (mind.state !== 'asleep') { mind.progress = 0; } set('loading', 'Getting ready');
   if (k === 'chrome') session = await LanguageModel.create({ expectedInputs: [{ type: 'text', languages: ['en'] }], expectedOutputs: [{ type: 'text', languages: ['en'] }], initialPrompts: [{ role: 'system', content: system(called(g.s)) }], monitor(m) { m.addEventListener('downloadprogress', (e) => { mind.progress = e.loaded; tell(); }); } });
   else {
-    const c = await look(); if (!c.gpu) throw new Error('no graphics card'); worker = new Worker(new URL('./deepworker.js', import.meta.url), { type: 'module' }); worker.onmessage = hear; worker.onerror = () => { for (const x of Object.values(calls)) x.no(new Error('could not start')); calls = {}; };
+    const c = await look(true); if (!c.gpu) throw new Error('no graphics card'); worker = new Worker(new URL('./deepworker.js', import.meta.url), { type: 'module' }); worker.onmessage = hear; worker.onerror = () => { for (const x of Object.values(calls)) x.no(new Error('could not start')); calls = {}; };
     const got = await call({ load: { id: c.f16 ? M.f16 : M.f32, pin: c.f16 ? M.pin : '', room: gentle() ? 4096 : 8192 } }, (m) => { mind.progress = m.progress || 0; mind.words = /cache/i.test(m.text) ? 'Waking up' : 'Downloading'; tell(); }); mind.room = got.room || 0;
   }
   set('ready'); later();
@@ -95,7 +99,7 @@ export async function ponder(g, text) {
 }
 export function setupDeep(g) {
   tell = () => g.bus.emit('mind'); setDeeper(() => ['ready', 'asleep'].includes(mind.state) || (loading_ && mind.state === 'loading'));
-  let k = ''; try { k = localStorage.getItem(KEY) || ''; } catch { /* none */ } if (!MINDS[k] || k === 'chrome' && !('LanguageModel' in self) || k !== 'chrome' && !navigator.gpu) return;
+  let k = ''; try { k = localStorage.getItem(KEY) || ''; } catch { /* none */ } if (PHONE || !MINDS[k] || k === 'chrome' && !('LanguageModel' in self) || k !== 'chrome' && !navigator.gpu) return;
   /* It wakes up when it is first needed, not with the game. */
   mind.choice = k; if (k === 'chrome') LanguageModel.availability().then((a) => set(a === 'available' ? 'asleep' : 'off')).catch(() => {}); else kept(k).then((yes) => set(yes ? 'asleep' : 'off'));
 }
