@@ -18,7 +18,8 @@ jobs:
         shell: bash
         run: |
           mkdir -p tools app/engine check
-          P= sh native/own/build.sh "$PWD/app/Lanternfall.exe"
+          P= sh native/own/build.sh "$PWD/tools/fresh.exe"          # does it build here too?
+          cp native/own/Lanternfall.exe app/
           curl -sSfL -o tools/n.zip https://nodejs.org/dist/v$NODEV/node-v$NODEV-win-x64.zip && 7z e -oapp/engine tools/n.zip node-v$NODEV-win-x64/node.exe > /dev/null
       - name: Game
         shell: pwsh
@@ -35,9 +36,14 @@ jobs:
             $p = Start-Process "$PWD\trial\Lanternfall.exe" -ArgumentList (@('size=1280x800', "check=$d", "data=$d\data") + $more) -PassThru
             if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Output "$name did not close by itself" }
             Write-Output "== $name"; Get-Content "$d\report.txt", "$d\window.txt", "$d\data\errors.txt" -ErrorAction SilentlyContinue | Select-Object -First 40; Remove-Item "$d\data" -Recurse -Force -ErrorAction SilentlyContinue }
-          Copy-Item app trial -Recurse; Add-Content trial/game/css/revamp.css '/* an old file */'
+          Copy-Item app trial -Recurse; Add-Content trial/game/css/revamp.css '/* an old file */'; Add-Content trial/engine/sound.mjs '// old'
+          Add-Content -Path trial/Lanternfall.exe -Value ([byte[]](1,2,3)) -AsByteStream          # an older window program
+          function Same($a, $b) { (Get-FileHash $a).Hash -eq (Get-FileHash $b).Hash }
+          Start-Process "$PWD\trial\Lanternfall.exe" -ArgumentList "data=$PWD\check\upd", 'size=900x700'; Start-Sleep 30
+          Write-Output "updated: game $(Same trial/game/css/revamp.css css/revamp.css), engine $(Same trial/engine/sound.mjs native/core/sound.mjs), window $(Same trial/Lanternfall.exe native/own/Lanternfall.exe); opened again: $((Get-Process Lanternfall -ErrorAction SilentlyContinue).Count)"
+          Get-Content check/upd/errors.txt -ErrorAction SilentlyContinue | Select-Object -First 12
+          Get-Process Lanternfall -ErrorAction SilentlyContinue | Stop-Process; Start-Sleep 3; Remove-Item check/upd -Recurse -Force -ErrorAction SilentlyContinue
           Try-It 'online' @()
-          Write-Output "old file renewed: $((Get-FileHash trial/game/css/revamp.css).Hash -eq (Get-FileHash css/revamp.css).Hash)"
           (Get-Content trial/game/js/config/online.js -Raw) -replace 'export const ONLINE = \{', 'export const ONLINE = null; const unused = {' | Set-Content trial/game/js/config/online.js
           Try-It 'game' @('stay=1')
           Write-Output "left running: $((Get-Process node -ErrorAction SilentlyContinue | Where-Object Path -like '*trial*').Count)"
