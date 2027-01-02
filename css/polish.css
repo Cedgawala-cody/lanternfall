@@ -236,3 +236,4 @@ body.toastSpot-bl:not(.phone) #toasts, body.toastSpot-tl:not(.phone) #toasts { r
 .pointed { position: relative; z-index: 3; outline: 3px solid var(--gold) !important; outline-offset: 3px; animation: pointed .7s ease-in-out infinite alternate; }
 @keyframes pointed { from { box-shadow: 0 0 0 0 rgba(255, 210, 87, .7); } to { box-shadow: 0 0 0 12px rgba(255, 210, 87, 0); } }
 @media (prefers-reduced-motion: reduce) { .pointed { animation: none; } }
+.pbrain { font-size: .8rem; opacity: .8; margin-top: .15rem; }

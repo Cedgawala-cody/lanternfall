@@ -11,7 +11,7 @@ export const MINDS = {
 };
 const KEY = 'lanternfall.mind', REST = 10 * 60e3, PATIENCE = 90e3;
 export const mind = { choice: '', state: 'off', progress: 0, words: '', can: null, speed: 0, asked: 0 };
-let worker = null, session = null, calls = {}, n = 0, idle = 0, loading = null, tell = () => {};
+let loading_ = false, worker = null, session = null, calls = {}, n = 0, idle = 0, loading = null, tell = () => {};
 const save = () => { try { localStorage.setItem(KEY, mind.choice); } catch { /* only for this visit then */ } };
 const set = (state, words = '') => { mind.state = state; mind.words = words; tell(); };
 
@@ -46,17 +46,25 @@ export async function forget(g, k) { if (mind.choice === k) await use(g, ''); co
 export async function kept(k) { const M = MINDS[k]; if (!M?.f16) return false; try { for (const c of await caches.keys()) if (/webllm\/model/.test(c)) if ((await (await caches.open(c)).keys()).some((r) => r.url.includes(M.f16) || r.url.includes(M.f32))) return true; } catch { /* no storage */ } return false; }
 
 async function think(g, text) {
-  if (mind.state === 'asleep') { const me = loading = wake(g); await me; } const m = messages(g.sim, text); let out;
-  if (session) { const one = await session.clone(); try { out = await one.prompt(m[1].content, { responseConstraint: SCHEMA, omitResponseConstraintInput: true }); } finally { one.destroy?.(); } }
-  else { const r = await call({ ask: m, schema: JSON.stringify(SCHEMA) }); mind.speed = r.speed || 0; out = r.text; } mind.asked++; later(); return obey(g.sim, out, `${m[1].content} ${g.sim.s.auto.pilot.notes.join(' ')}`);
+  if (mind.state === 'asleep') { const me = loading = wake(g); await me; } else if (mind.state === 'loading') await loading; const t0 = performance.now();
+  for (const brief of [false, true]) { try { const r = await once(g, text, brief); if (r) return { ...r, by: `${MINDS[mind.choice]?.name || 'Big mind'}, ${Math.max(1, Math.round((performance.now() - t0) / 1000))} s` }; } catch (e) { if (brief || /lost|stopped|device/i.test(e.message)) throw e; console.warn('Once more, with less to read', e); } } throw new Error('made no sense');
 }
+async function once(g, text, brief) {
+  const m = messages(g.sim, text, brief); let out;
+  if (session) { const one = await session.clone(); try { out = await one.prompt(m[1].content, { responseConstraint: SCHEMA, omitResponseConstraintInput: true }); } finally { one.destroy?.(); } }
+  else { const r = await call({ ask: m, schema: JSON.stringify(SCHEMA) }); mind.speed = r.speed || 0; out = r.text; } mind.asked++; later(); return obey(g.sim, out, `${m[1].content} ${g.sim.s.auto.pilot.notes.join(' ')}`, text);
+}
+/** Wakes it while the player is still typing. */
+export function warm(g) { if (mind.state !== 'asleep' || loading_) return; loading_ = true; const me = loading = wake(g).catch((e) => { console.warn('The bigger mind did not wake up', e); rest(); set('failed', /memory|device|lost|adapter/i.test(e.message) ? 'The graphics card could not hold it.' : 'It did not start this time.'); }).finally(() => { loading_ = false; }); return me; }
+/** One line about who is thinking, or ''. */
+export const status = () => { const N = MINDS[mind.choice]?.name; return !N ? '' : mind.state === 'ready' ? `${N} is awake` : mind.state === 'asleep' ? `${N} wakes up when you write` : mind.state === 'loading' ? `${N} is waking up${mind.progress > 0 && mind.progress < 1 ? `, ${Math.round(mind.progress * 100)}%` : ''}. Your message waits for it.` : mind.state === 'failed' ? `${N} is not running: ${mind.words} The quick mind answers.` : `${N} is not on this device yet. See Mind.`; };
 /** Lets the bigger mind answer. Always comes back with something: the quick mind steps in when it takes too long or makes no sense. */
 export async function ponder(g, text) {
-  let timer; try { const r = await Promise.race([think(g, text), new Promise((_, no) => { timer = setTimeout(() => no(new Error('too slow')), PATIENCE); })]); if (r) return late(g.sim, r); } catch (e) { console.warn('The quick mind answers instead', e); if (/lost|stopped|too slow/i.test(e.message)) { rest(); set('asleep'); } } finally { clearTimeout(timer); }
-  return plainly(g.sim, text);
+  let timer, why = 'it gave no useful answer'; try { const r = await Promise.race([think(g, text), new Promise((_, no) => { timer = setTimeout(() => no(new Error('too slow')), PATIENCE); })]); if (r) return late(g.sim, r); } catch (e) { why = /slow/.test(e.message) ? 'the big one took too long' : /lost|device|memory/i.test(e.message) ? 'the graphics card stopped' : /made no sense/.test(e.message) ? 'the big one made no sense' : 'the big one did not start'; console.warn('The quick mind answers instead', e); if (/lost|stopped|too slow/i.test(e.message)) { rest(); set('asleep'); } } finally { clearTimeout(timer); }
+  const r = plainly(g.sim, text), last = g.s.auto.pilot.log.at(-1); if (last?.w === 'it') last.by = `Quick mind, because ${why}`; return r;
 }
 export function setupDeep(g) {
-  tell = () => g.bus.emit('mind'); setDeeper(() => ['ready', 'asleep'].includes(mind.state));
+  tell = () => g.bus.emit('mind'); setDeeper(() => ['ready', 'asleep'].includes(mind.state) || (loading_ && mind.state === 'loading'));
   let k = ''; try { k = localStorage.getItem(KEY) || ''; } catch { /* none */ } if (!MINDS[k] || k === 'chrome' && !('LanguageModel' in self) || k !== 'chrome' && !navigator.gpu) return;
   /* It wakes up when it is first needed, not with the game. */
   mind.choice = k; if (k === 'chrome') LanguageModel.availability().then((a) => set(a === 'available' ? 'asleep' : 'off')).catch(() => {}); else kept(k).then((yes) => set(yes ? 'asleep' : 'off'));

@@ -6,7 +6,7 @@ import { bossFor } from '../config/bosses.js';
 import { classFor } from '../config/classes.js';
 import { TYPES, ENH } from '../config/grind.js';
 import { derive } from '../engine/stats.js';
-import { itemName, gradeOf } from '../engine/items.js';
+import { itemName, gradeOf, gradeScore } from '../engine/items.js';
 import { switchClass } from '../engine/kit.js';
 import { canAscend, shardGain } from '../engine/progress.js';
 import { forecast, gain, ripe } from './mind.js';
@@ -42,7 +42,7 @@ export function helps(sim) {
 /** The weapon from the bag that does best against the boss in the way. */
 export function bestWeapon(sim) {
   const s = sim.s, now = s.equipped.weapon; if (!now || now.lock) return null; let best = null;
-  for (const it of s.inventory.filter((x) => x.slot === 'weapon').sort((a, b) => b.ilvl - a.ilvl || b.rar - a.rar).slice(0, 14)) { const r = whatIf(sim, () => { s.equipped.weapon = it; }, () => { s.equipped.weapon = now; }); if (!best || r.floors > best.floors) best = { ...r, item: it }; } return best;
+  for (const it of s.inventory.filter((x) => x.slot === 'weapon' && gradeScore(x) >= Math.min(s.auto.pilot?.want?.floor?.weapon || 0, gradeScore(now))).sort((a, b) => b.ilvl - a.ilvl || b.rar - a.rar).slice(0, 14)) { const r = whatIf(sim, () => { s.equipped.weapon = it; }, () => { s.equipped.weapon = now; }); if (!best || r.floors > best.floors) best = { ...r, item: it }; } return best;
 }
 export function bestClass(sim) { const s = sim.s; let best = null; s.roster.forEach((c, i) => { const r = whatIf(sim, () => switchClass(s, i), () => switchClass(s, i)); if (!best || r.floors > best.floors) best = { ...r, i, name: classFor(c).name, grade: gradeOf(c.score).text }; }); return best; }
 

@@ -561,6 +561,8 @@ export class Sim {
     const cur = this.s.equipped[it.slot];
     if (!cur) return true;
     if (cur.lock) return false;
+    const low = this.s.auto.pilot?.want?.floor?.[it.slot];           // the player wants nothing below this grade
+    if (low) { const a = gradeScore(it) >= low, b = gradeScore(cur) >= low; if (a !== b) return a; if (!a && gradeScore(it) < gradeScore(cur)) return false; }
     return this.compare(it) > 0.002;
   }
   /** Change in log10 power if this item replaced what is worn. */

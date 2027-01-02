@@ -13,9 +13,9 @@ import { plain, SLOT } from './goals.js';
 import { list, int } from './clean.js';
 import * as Lore from './lore.js';
 
-export const fresh = () => ({ stars: 0, pin: [], out: [], relics: 0, companions: 0 });
+export const fresh = () => ({ stars: 0, pin: [], out: [], relics: 0, companions: 0, floor: {} });
 const ids = (l) => list(l, (x) => (typeof x === 'string' && /^h[345]-\d+$/.test(x) ? x : null), 5);
-export const clean = (r) => ({ stars: int(r?.stars, 0, 0, 5), pin: ids(r?.pin), out: ids(r?.out), relics: int(r?.relics, 0, 0, 3), companions: int(r?.companions, 0, 0, 3) });
+export const clean = (r) => ({ stars: int(r?.stars, 0, 0, 5), pin: ids(r?.pin), out: ids(r?.out), relics: int(r?.relics, 0, 0, 3), companions: int(r?.companions, 0, 0, 3), floor: Object.fromEntries(SLOT_KEYS.map((k) => [k, Number(r?.floor?.[k])]).filter(([, v]) => v > 0 && v < 200)) });
 const WHAT = ['heroes', 'relics', 'companions', 'mounts', 'pets', 'gear', 'class', 'all', 'name'];
 export const cleanOrder = (x) => (x && WHAT.includes(x.k) ? { k: x.k, n: int(x.n, 0, 0, 5), ...(x.slot && SLOTS[x.slot] ? { slot: x.slot } : {}), ...(x.off ? { off: true } : {}), ...(x.lift ? { lift: true } : {}), ...(typeof x.name === 'string' ? { name: x.name.slice(0, 80) } : {}) } : null);
 

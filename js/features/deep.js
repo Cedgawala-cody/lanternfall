@@ -13,16 +13,21 @@ import * as Grind from './grind.js';
 import { carry } from './instruct.js';
 import * as Goals from './goals.js';
 import * as Buttons from './buttons.js';
-import { called, answer, cond, itemIn, order, phrase, tidy, inWords } from './pilot.js';
+import * as Handbook from './handbook.js';
+import * as Resets from './resets.js';
+import { SLOTS, SLOT_KEYS } from '../config/balance.js';
+import { itemName, gradeOf, gradeScore } from '../engine/items.js';
+import { heroInfo, starsOf } from './heroes.js';
+import { quietly, lost, QUERY, called, answer, cond, itemIn, order, phrase, tidy, inWords } from './pilot.js';
 
 /* The words the model uses for orders, and the pilot's own. */
 const ACTS = { get: 'goal', first: 'goal', climb: 'push', farm: 'farm', stay: 'hold', go_to_floor: 'goto', play_normally: 'resume', ascend: 'ascend', never_ascend: 'noascend', may_ascend: 'yesascend', transcend: 'transcend', save: 'save', may_spend: 'spendfree', summon_heroes: 'summon', stop_summoning: 'nosummon', pull_relics: 'relics', call_mounts: 'mounts', fish: 'fish', mine: 'mine', garden: 'garden', tavern: 'town', rest: 'rest', back_to_stairs: 'stairs', world_boss: 'worldboss', weekly_dungeon: 'dungeon', dailies: 'dailies', make: 'grind', enhance: 'enhance', tower_and_arena: 'trials', raid: 'raids', forge: 'forge', best_setup: 'gear', best_weapon: 'wield', level_squad: 'squad', better_class: 'class', job_on: 'jobon', job_off: 'joboff', brave: 'brave', careful: 'careful', balanced: 'balanced', cancel_all: 'cancel' };
 /* Pages, buttons and switches of the game. The words go through the same list as when the player says them. */
-const HANDS = { open: 'open', press: 'press', turn_on: 'turn on', turn_off: 'turn off' };
+const TELL = 'command', HANDS = { open: 'open', press: 'press', turn_on: 'turn on', turn_off: 'turn off' };
 const THINGS = ['gold', 'gems', 'xp', 'comets', 'shards', 'embers', 'curios', 'treats'];
 const WHENS = ['floor', 'level', 'have', 'stuck', 'time_of_day', 'every_minutes', 'in_minutes'], LOOK = ['none', 'status', 'helps', 'road', 'plan', 'weapon', 'best', 'boss', 'stuck', 'have', 'rate', 'eta', 'did', 'rules', 'worth', 'strong'];
 const when = { type: 'object', properties: { if: { type: 'string', enum: WHENS }, number: { type: 'number' }, thing: { type: 'string' }, daily: { type: 'boolean' } }, required: ['if'], additionalProperties: false };
-const step = { type: 'object', properties: { act: { type: 'string', enum: [...Object.keys(ACTS), ...Object.keys(HANDS)] }, floor: { type: 'integer' }, amount: { type: 'number' }, minutes: { type: 'number' }, thing: { type: 'string' }, until: when }, required: ['act'], additionalProperties: false };
+const step = { type: 'object', properties: { act: { type: 'string', enum: [...Object.keys(ACTS), ...Object.keys(HANDS), TELL] }, floor: { type: 'integer' }, amount: { type: 'number' }, minutes: { type: 'number' }, thing: { type: 'string' }, until: when }, required: ['act'], additionalProperties: false };
 export const SCHEMA = { type: 'object', properties: { say: { type: 'string' }, look: { type: 'string', enum: LOOK }, do: { type: 'array', items: step, maxItems: 8 }, rules: { type: 'array', maxItems: 5, items: { type: 'object', properties: { when, do: { type: 'array', items: step, maxItems: 5 } }, required: ['when', 'do'], additionalProperties: false } } }, required: ['say', 'look', 'do', 'rules'], additionalProperties: false };
 
 /** The part that never changes. */
@@ -34,6 +39,8 @@ look: a report the game shows under your answer. One of: status, helps (what upg
 do: only what the player really asks for. Empty for questions and small talk. Never add orders of your own.
 Orders: ${Object.keys(ACTS).join(', ')}.
 For the game itself: open (a page, in "thing"), press (a button), turn_on and turn_off (a setting such as music, weather, notifications).
+command: anything about gear, the squad, relics, pets, mounts, titles or cards. Put one short plain English sentence in "thing", such as: equip best gear; get me SSS++ gear; nothing below SSS++ weapon; equip 5 star heroes; equip Oryna; use my best relics; ride the best mount; get me better boots; make me stronger; salvage all; claim all; spend skill points; feed pets; equip best titles; show my gear. Use several commands for several wishes. When the player names a lowest grade or refuses lower ones, always add a "nothing below ..." command.
+Never say that you did something unless there is an order for it in do or rules.
 Fields of an order: floor (climb, go_to_floor), minutes (how long), amount, thing, until (a condition that ends it).
 thing for farm, save, may_spend: ${THINGS.join(', ')}. "save" with amount keeps that much and spends the rest.
 get: something the player wants to have; it stays on the list until we have it. thing: five-star heroes, mythic relics, legendary mounts, SSS weapon, pets, curios, weeklies, level, tower; amount: how many.
@@ -43,12 +50,14 @@ thing for job_on, job_off: ${Object.keys(SWITCHES).join(', ')}.
 Condition: {"if": ${WHENS.join(' | ')}, "number": n, "thing": what for have}. time_of_day: number is minutes after midnight (8 pm = 1200), "daily": true for every day.
 
 Examples:
+Player: bro get me sss or higher gear and wear it i hate low rarity weapon
+{"say":"On it. I wear the SSS pieces we have and look for the rest, and nothing below SSS goes into your hand.","look":"none","do":[{"act":"command","thing":"get me SSS gear"},{"act":"command","thing":"nothing below SSS weapon"}],"rules":[]}
 Player: I'm off to work until six, so fish for an hour, dig a bit after that, and whatever you do don't touch my gems
 {"say":"Have a good day at work! I fish for an hour, then mine, and your gems stay where they are.","look":"none","do":[{"act":"save","thing":"gems"},{"act":"fish","minutes":60},{"act":"mine","minutes":30}],"rules":[]}
 Player: pag di na tayo makausad mag farm ka muna ng gold mga 20 mins tapos subukan mo ulit
 {"say":"Sige! Kapag na-stuck tayo, magfa-farm ako ng gold ng 20 minutes, tapos aakyat ulit.","look":"none","do":[],"rules":[{"when":{"if":"stuck"},"do":[{"act":"farm","thing":"gold","minutes":20},{"act":"climb"}]}]}
-Player: honestly I have no idea what I should spend my time on, everything feels weak
-{"say":"Let me show you what I worked out. The top line helps us most right now.","look":"helps","do":[],"rules":[]}
+Player: everything feels weak, what now
+{"say":"Here is what I worked out. The top line helps us most.","look":"helps","do":[],"rules":[]}
 Player: get 300 curios but stop at 9 at night no matter what, and once we have 40 tickets open the vault
 {"say":"I fish until we have 300 Curios, and I am back on the stairs at 9 pm at the latest.","look":"none","do":[{"act":"fish","until":{"if":"have","thing":"curios","number":300}}],"rules":[{"when":{"if":"time_of_day","number":1260},"do":[{"act":"back_to_stairs"}]},{"when":{"if":"have","thing":"comets","number":40},"do":[{"act":"pull_relics"}]}]}`;
 
@@ -59,17 +68,19 @@ export function facts(sim, text) {
   add('Time', `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}, ${d.getHours() * 60 + d.getMinutes()} minutes after midnight`); add('Now', flat(answer(sim, 'status'))); add('We', `level ${fmt(s.level)}, floor ${fmt(s.floor)}, deepest ever ${fmt(s.bestFloor)}, class ${classFor(s.cls).name}, ${fmt(s.stats.ascensions)} ascensions`); add('We have', flat(answer(sim, 'have')).replace(/^We have /, ''));
   add('Next boss', flat(answer(sim, 'boss'))); if (!s.place) add('What holds us back', flat(answer(sim, 'stuck'))); add('Ascending', flat(answer(sim, 'worth')));
   if (/strong|weak|upgrade|help|better|improve|focus|next|advice|lakas|spend|best/.test(t)) add('What helps most, tried on paper', short(flat(answer(sim, 'helps')), 420)); if (/far|deep|ahead|wall|floor/.test(t)) add('Road ahead', short(flat(answer(sim, 'road')), 360));
+  if (/gear|weapon|sword|armou?r|helm|ring|gloves?|boots|amulet|rarity|grade|equip|wear|\bs{2,3}\b|suot|item/.test(t)) { add('We wear', SLOT_KEYS.map((k) => `${SLOTS[k].name} ${s.equipped[k] ? `${itemName(s.equipped[k])} (${gradeOf(gradeScore(s.equipped[k])).text})` : 'empty'}`).join(', ')); const F = Object.entries(p.want.floor); if (F.length) add('Lowest grade allowed', F.map(([k, v]) => `${SLOTS[k].name} ${Goals.gradeName(v)}`).join(', ')); }
+  if (/hero|squad|team|star|mate|line ?up/.test(t)) add('Squad', s.heroes.line.map((id) => `${heroInfo(id).name} (${starsOf(id)} stars)`).join(', ')); if (/reset|when|kailan|oras/.test(t)) add('Resets', short(flat(Resets.all(s, Grind.clock(sim))), 420));
   if (p.goals.length) add('Goals, first one first', p.goals.map((o) => `${Goals.words(o)} (${Goals.count(s, o)})`).join('; ')); add('Standing orders', p.rules.length ? p.rules.map((r) => `when ${inWords(r.when)}: ${r.todo.map(phrase).join(', then ')}`).join('; ') : 'none'); if (p.queue.length) add('After that', p.queue.map(phrase).join(', then ')); if (p.notes.length) add('The player told me', p.notes.slice(0, 6).join('; ')); if (p.words.length) add('Their words', p.words.slice(0, 8).map(([x, y]) => `"${x}" means "${y}"`).join('; '));
-  const own = Lore.named(sim, text); if (own) add('Ours', short(flat(own.say()), 260)); const f = Lore.find(text); if (f) for (const x of [f.d, ...f.more].slice(0, 3)) add('Wiki', short(Lore.tellOf(x), 330)); return l.join('\n');
+  const own = Lore.named(sim, text); if (own) add('Ours', short(flat(own.say()), 260)); const H = Handbook.near(sim, text, 3); for (const x of H) add('Guide', short(flat(x), 300)); const f = H.length > 1 || !QUERY.test(t) ? null : Lore.find(text); if (f) for (const x of [f.d, ...f.more].slice(0, 3)) add('Wiki', short(Lore.tellOf(x), 330)); return l.join('\n');
 }
 /** Everything to send: [{ role, content }] */
-export function messages(sim, text) {
-  const log = sim.s.auto.pilot.log, past = log.slice(0, log.at(-1)?.w === 'me' ? -1 : undefined).slice(-4).map((x) => `${x.w === 'me' ? 'Player' : 'You'}: ${short(x.t.replace(/\s*\n\s*/g, ' '), 180)}`).join('\n');
-  return [{ role: 'system', content: system(called(sim.s)) }, { role: 'user', content: `FACTS\n${facts(sim, text)}${past ? `\n\nBEFORE THIS\n${past}` : ''}\n\nPlayer: ${short(text, 700)}` }];
+export function messages(sim, text, brief = false) {
+  const log = sim.s.auto.pilot.log, past = log.slice(0, log.at(-1)?.w === 'me' ? -1 : undefined).slice(-6).map((x) => `${x.w === 'me' ? 'Player' : 'You'}: ${short(x.t.replace(/\s*\n\s*/g, ' '), 180)}`).join('\n');
+  return [{ role: 'system', content: system(called(sim.s)) }, { role: 'user', content: `FACTS\n${short(facts(sim, text), brief ? 1500 : 3400)}${past && !brief ? `\n\nBEFORE THIS\n${past}` : ''}\n\nPlayer: ${short(text, 700)}` }];
 }
 
 /* ---------- Reading the reply ---------- */
-const parse = (t) => { if (t && typeof t === 'object') return t; const x = String(t).replace(/<think>[\s\S]*?<\/think>/g, ''), a = x.indexOf('{'), b = x.lastIndexOf('}'); if (a < 0 || b <= a) return null; try { return JSON.parse(x.slice(a, b + 1)); } catch { return null; } };
+const parse = (t) => { if (t && typeof t === 'object') return t; const x = String(t).replace(/<think>[\s\S]*?<\/think>/g, ''), a = x.indexOf('{'), b = x.lastIndexOf('}'); if (a < 0 || b <= a && !/"say"/.test(x)) return null; try { return JSON.parse(x.slice(a, b + 1)); } catch { const say = /"say"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(x); return say ? { say: say[1].replace(/\\n/g, ' ').replace(/\\(.)/g, '$1'), look: 'none', do: [], rules: [] } : null; } };
 const thingOf = (t) => { const k = tidy(t || ''); return THINGS.find((x) => x === k) || THINGS.find((x) => k.includes(x.replace(/s$/, ''))) || ({ clovers: 'curios', pearls: 'curios', quartz: 'curios', keys: 'comets', chimes: 'comets', 'vault keys': 'comets', tickets: 'comets', 'comet tickets': 'comets', horseshoes: 'comets', dust: 'gold', experience: 'xp', diamonds: 'gems' })[k]; };
 const pos = (n) => (Number.isFinite(Number(n)) && Number(n) > 0 ? Number(n) : 0);
 function when_(w) {
@@ -91,12 +102,18 @@ function step_(x, sim) {
 const digits = (t) => (String(t).replace(/(\d)[,\s](?=\d{3}\b)/g, '$1').match(/\d+(?:\.\d+)?/g) || []).map(Number);
 export function honest(say, known) { const ok = new Set(digits(known)); return String(say).split(/(?<=[.!?])\s+/).filter((x) => digits(x).every((n) => n < 13 || ok.has(n) || [...ok].some((k) => Math.abs(k - n) <= 0.51))).join(' ').trim(); }
 /** Takes the model's reply and does it. Returns what to say, or null when it was no use. */
-export function obey(sim, reply, sent) {
+export function obey(sim, reply, sent, text = '') {
   const o = parse(reply); if (!o) return null; const list = (l) => (Array.isArray(l) ? l.slice(0, 8).map((x) => step_(x, sim)).filter(Boolean) : []), steps = list(o.do), rules = (Array.isArray(o.rules) ? o.rules : []).slice(0, 5).map((r) => ({ when: when_(r?.when), todo: list(r?.do) })).filter((r) => r.when && r.todo.length);
   const lead = honest(o.say || '', sent).slice(0, 700), stop = Array.isArray(o.do) && o.do.some((x) => x?.act === 'cancel_all'); let r = null; if (stop) r = answer(sim, 'cancel', { t: 'all' });
   if (steps.length || rules.length) { const c = carry(sim, steps, rules); r = r ? { ...c, t: `${flat(r)}\n${c.t}` } : c; }
   const hand = (Array.isArray(o.do) ? o.do : []).filter((x) => Object.hasOwn(HANDS, x?.act || '')).slice(0, 4).map((x) => Buttons.hear(sim.s, `${HANDS[x.act]} ${String(x.thing || '').slice(0, 60)}`)).filter((x) => x && !x.c); if (hand.length) { const screens = hand.map((x) => x.screen).filter(Boolean); r = { ...(r && typeof r === 'object' ? r : { t: r || '' }), set: Object.assign({}, ...hand.map((x) => x.set || {})), ...(screens.length ? { screen: screens } : {}) }; r.t = [r.t, ...hand.map((x) => x.t)].filter(Boolean).join('\n'); }
-  const look = LOOK.includes(o.look) && o.look !== 'none' && !steps.length ? answer(sim, o.look) : null, tail = r || look; if (!lead && !tail) return null; const t = typeof tail === 'string' ? { t: tail } : tail || {}; return { ...t, t: [lead, t.t].filter(Boolean).join('\n\n') };
+  /* Plain commands go to the quick mind, which knows gear, squad and buttons by heart. */
+  const said = []; let did = steps.length + rules.length + hand.length + (stop ? 1 : 0); const obeyed = (t) => { const x = quietly(sim, t); if (!x?.t || lost(x)) return false; did++; if (said.includes(x.t)) return true; said.push(x.t); r = { ...(r && typeof r === 'object' ? r : { t: r || '' }), ...(x.c ? { c: [...(r?.c || []), ...x.c].slice(0, 4) } : {}), ...(x.set ? { set: { ...(r?.set || {}), ...x.set } } : {}), ...(x.screen ? { screen: x.screen } : {}) }; return true; };
+  for (const x of (Array.isArray(o.do) ? o.do : []).filter((y) => y?.act === TELL && y.thing).slice(0, 5)) obeyed(String(x.thing).slice(0, 120));
+  /* It talked about an order, and gave none. Then the words of the player count. */
+  const order_ = text && !QUERY.test(tidy(text)) && /\b(?:get|give|equip|wear|use|put|make|forge|enhance|summon|pull|farm|fish|mine|push|climb|find|open|turn|stop|start|do|upgrade|level|ride|sell|salvage|claim|suot\w*|kuha\w*|bigyan|gawin|dont|nothing|only)\b/i.test(text); let alone = false; if (!did && order_ && o.look !== 'rules') alone = obeyed(text);
+  if (said.length) r.t = [r.t, ...said].filter(Boolean).join('\n');
+  const look = LOOK.includes(o.look) && o.look !== 'none' && !did ? answer(sim, o.look) : null, tail = r || look; if (!lead && !tail) return null; const t = typeof tail === 'string' ? { t: tail } : tail || {}; return { ...t, t: [alone ? '' : lead, t.t].filter(Boolean).join('\n\n') };
 }
 /** Is the pilot's own quick mind enough for this? */
 export const ready = (sim) => Mind.thinks(sim);

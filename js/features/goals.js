@@ -20,6 +20,8 @@ import * as Grind from './grind.js';
 
 export const MOST = 12, KINDS = ['hero', 'who', 'relics', 'companions', 'mounts', 'stars', 'pets', 'class', 'item', 'forge', 'squad', 'level', 'tower', 'res', 'week', 'day', 'lean', 'body'];
 const POOL = ['relics', 'companions', 'mounts'], LEAN = { heroes: 'all tickets for heroes', relics: 'all tickets for relics', companions: 'all tickets for companions', mounts: 'all tickets for mounts', squad: 'gold for squad levels first', forge: 'gold for forging first' }, BODY = { climb: 'climbing', gold: 'farming gold', xp: 'farming experience', curios: 'fishing and mining' };
+/** The name of a grade. A whole number means the letter with any sign, 8.8 means SSS++. */
+export const gradeName = (t) => gradeOf(Number.isInteger(t) ? t + 0.4 : t + 0.01).text;
 const RES = { gems: ['Gems', (s) => s.gems], gold: ['gold', (s) => s.gold], comets: ['Comet Tickets', (s) => s.wish.comets], curios: ['Curios', (s) => s.curios], treats: ['Pet Treats', (s) => s.pets.treats], shards: ['Soul Shards', (s) => s.shards], embers: ['Embers', (s) => s.embers] };
 export const listOf = (s) => s.auto.pilot.goals;
 export function cleanOne(x) {
@@ -100,7 +102,7 @@ const tierName = (t) => GACHA_TIERS[t]?.name || 'Rare', one = { relics: 'relic',
 export function words(o) {
   const many = o.n > 1, N = many ? fmt(D(o.n)) : o.total ? 'one' : o.g === 'res' ? '1' : /^(?:relics|companions|mounts)$/.test(o.g) && o.t === 1 && o.total ? 'an' : 'a'; switch (o.g) {
     case 'hero': return o.total ? `${N} heroes with ${o.t} stars in all` : `${N} new ${o.t}-star hero${many ? 'es' : ''}`; case 'who': return `${heroInfo(o.k).name}, the featured hero`; case 'relics': case 'companions': case 'mounts': return `${N} ${o.total ? '' : 'new '}${tierName(o.t)} ${many ? o.g : one[o.g]}${o.total ? ' in all' : ''}`; case 'stars': return `${N} ${many ? o.k : one[o.k]} with ${o.t} stars`;
-    case 'pets': return `${N} ${o.total ? '' : 'new '}pet${many ? 's' : ''}${o.t ? `, grade ${gradeOf(o.t + 0.4).text} or better` : ''}${o.total ? ' in all' : ''}`; case 'class': return `a class of grade ${gradeOf(o.t + 0.4).text}`; case 'item': return `${o.k ? SLOTS[o.k].name : 'All gear'}: ${o.rar ? `${RARITIES[o.t].name} or better` : `grade ${gradeOf(o.t + 0.4).text}`}`; case 'forge': return `${o.k ? SLOTS[o.k].name : 'all gear'} forged to +${fmt(D(o.to))}`; case 'squad': return `the whole squad at level ${fmt(D(o.to))}`; case 'level': return `level ${fmt(D(o.to))}`; case 'tower': return `Tower floor ${fmt(D(o.to))}`;
+    case 'pets': return `${N} ${o.total ? '' : 'new '}pet${many ? 's' : ''}${o.t ? `, grade ${gradeName(o.t)} or better` : ''}${o.total ? ' in all' : ''}`; case 'class': return `a class of grade ${gradeName(o.t)}`; case 'item': return `${o.k ? SLOTS[o.k].name : 'All gear'}: ${o.rar ? `${RARITIES[o.t].name} or better` : `grade ${gradeName(o.t)}`}`; case 'forge': return `${o.k ? SLOTS[o.k].name : 'all gear'} forged to +${fmt(D(o.to))}`; case 'squad': return `the whole squad at level ${fmt(D(o.to))}`; case 'level': return `level ${fmt(D(o.to))}`; case 'tower': return `Tower floor ${fmt(D(o.to))}`;
     case 'res': return `${N} ${o.total ? '' : 'more '}${RES[o.k][0]}${o.total ? ' in the purse' : ''}`; case 'week': return o.rep ? 'the weeklies, every week' : 'this week\u2019s weeklies'; case 'day': return 'the dailies, every day'; case 'lean': return LEAN[o.k]; case 'body': return BODY[o.k]; } return 'a goal';
 }
 export const cap = (t) => t[0].toUpperCase() + t.slice(1);
