@@ -6,7 +6,7 @@ const CURSORS := {"pointer": Input.CURSOR_POINTING_HAND, "text": Input.CURSOR_IB
 const KEYS := {KEY_ENTER: "Enter", KEY_KP_ENTER: "Enter", KEY_ESCAPE: "Escape", KEY_TAB: "Tab", KEY_BACKTAB: "Tab", KEY_BACKSPACE: "Backspace", KEY_DELETE: "Delete", KEY_INSERT: "Insert", KEY_HOME: "Home", KEY_END: "End", KEY_PAGEUP: "PageUp", KEY_PAGEDOWN: "PageDown", KEY_LEFT: "ArrowLeft", KEY_RIGHT: "ArrowRight", KEY_UP: "ArrowUp", KEY_DOWN: "ArrowDown", KEY_SPACE: " ", KEY_SHIFT: "Shift", KEY_CTRL: "Control", KEY_ALT: "Alt", KEY_F1: "F1", KEY_F2: "F2", KEY_F5: "F5", KEY_F11: "F11", KEY_F12: "F12"}
 var ear := TCPServer.new(); var line: StreamPeerTCP; var guest: StreamPeerTCP; var word := ""; var pid := -1; var heard := PackedByteArray()
 var pictures := {}; var sizes := {}; var layers: Array[RID] = []; var glue: CanvasItemMaterial; var note: Label; var voice: AudioStreamPlayer; var waves: AudioStreamGeneratorPlayback
-var asked := false; var scale_ := 1.0; var last := Vector2i.ZERO; var again := 0; var picks: PopupMenu; var closing := 0.0; var wishes := ConfigFile.new(); var full := false; var still := 0.0; var shown := true; var args := {}; var frames := 0; var started := 0.0; var picked := false; var tip: Label; var tip_at := 0.0; var busy := 0; var popped := false; var home := Rect2i()
+var asked := false; var scale_ := 1.0; var last := Vector2i.ZERO; var again := 0; var picks: PopupMenu; var closing := 0.0; var wishes := ConfigFile.new(); var full := false; var still := 0.0; var shown := true; var args := {}; var frames := 0; var started := 0.0; var picked := false; var tip: Label; var tip_at := 0.0; var busy := 0; var popped := false; var docked := false; var home := Rect2i()
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -68,12 +68,28 @@ func _drop() -> void:
 	pictures.clear(); sizes.clear()
 
 func _read() -> void:
-	var n := line.get_available_bytes(); if n > 0: heard.append_array(line.get_data(n)[1])
+	# Windows hands over at most a small piece at a time: keep taking until the whole frame is here, but never hold up the window.
+	var until := Time.get_ticks_usec() + 14000; var want := -1
+	while true:
+		var n := line.get_available_bytes(); if n > 0: heard.append_array(line.get_data(n)[1])
+		if n <= 0 or heard.size() > 24000000:
+			if want < 0: want = _missing()
+			if want <= 0 or heard.size() >= want or Time.get_ticks_usec() > until: break
+			OS.delay_usec(60); line.poll(); if line.get_status() != StreamPeerTCP.STATUS_CONNECTED: break
+		elif want > 0 and heard.size() >= want: want = -1
 	var i := 0; var all := heard.size()
 	while all - i >= 4:
 		var l := heard.decode_u32(i); if all - i - 4 < l: break
 		_take(i + 4, l); i += 4 + l
 	if i > 0: heard = heard.slice(i)
+
+## How many bytes there must be before the last message that has begun is complete; 0 when nothing is half done.
+func _missing() -> int:
+	var i := 0; var all := heard.size()
+	while all - i >= 4:
+		var l := heard.decode_u32(i); i += 4 + l
+		if i > all: return i
+	return 0 if all == i else i + 4
 
 func _take(i: int, l: int) -> void:
 	match heard[i]:
@@ -134,9 +150,25 @@ func _told(m: Variant) -> void:
 		"pop":
 			var w := get_window(); if not popped: _keep(); popped = true; w.mode = Window.MODE_WINDOWED; w.min_size = Vector2i(180, 130); w.always_on_top = true; home = Rect2i(w.position, w.size); var r := DisplayServer.screen_get_usable_rect(w.current_screen); w.size = Vector2i(Vector2(m.w, m.h) * scale_); w.position = r.end - w.size - Vector2i(16, 16)
 			else: var e := w.position + w.size; w.size = Vector2i(Vector2(m.w, m.h) * scale_); w.position = e - w.size
+		"dock": _dock(m)
 		"unpop":
 			if popped: popped = false; var w := get_window(); w.min_size = Vector2i(380, 460); w.always_on_top = wishes.get_value("w", "top", false); w.size = home.size; w.position = home.position; if wishes.get_value("w", "max", false) and not args.has("size"): w.mode = Window.MODE_MAXIMIZED
 		"quit": get_tree().quit()
+
+## The strip just above the taskbar: no frame, always in front, as wide as wished. It remembers where it was put.
+func _dock(m: Dictionary) -> void:
+	var w := get_window(); var r := DisplayServer.screen_get_usable_rect(w.current_screen)
+	if m.get("drag", false): if docked: w.start_drag(); return
+	if m.on:
+		var size := Vector2i(int(r.size.x * float(m.get("wide", 1.0))), int(float(m.h) * scale_)); var at: Vector2i
+		if not docked: _keep(); docked = true; home = Rect2i(w.position, w.size); w.mode = Window.MODE_WINDOWED; w.borderless = true; w.always_on_top = true; w.min_size = Vector2i(200, 40); at = wishes.get_value("dock", "at", Vector2i(r.get_center().x, r.end.y))
+		else: at = Vector2i(w.position.x + w.size.x / 2, w.position.y + w.size.y)
+		var p := Vector2i(at.x - size.x / 2, at.y - size.y); w.size = size; w.position = Vector2i(clampi(p.x, r.position.x, maxi(r.position.x, r.end.x - size.x)), clampi(p.y, r.position.y, r.end.y - size.y))
+	elif docked:
+		_dock_keep(); docked = false; w.borderless = false; w.min_size = Vector2i(380, 460); w.always_on_top = wishes.get_value("w", "top", false); w.size = home.size; w.position = home.position; if wishes.get_value("w", "max", false) and not args.has("size"): w.mode = Window.MODE_MAXIMIZED
+
+func _dock_keep() -> void:
+	var w := get_window(); wishes.set_value("dock", "at", Vector2i(w.position.x + w.size.x / 2, w.position.y + w.size.y)); wishes.save("user://window.cfg")
 
 func _quiet_restart() -> void: say({"k": "bye"}); again = 0
 
@@ -174,7 +206,7 @@ func _full(on: bool) -> void:
 	else: w.mode = Window.MODE_MAXIMIZED if wishes.get_value("w", "max", false) else Window.MODE_WINDOWED; full = false
 
 func _keep() -> void:
-	var w := get_window(); if full or popped or args.has("size"): return
+	var w := get_window(); if full or popped or docked or args.has("size"): return
 	if w.mode != Window.MODE_MINIMIZED: wishes.set_value("w", "max", w.mode == Window.MODE_MAXIMIZED); if w.mode == Window.MODE_WINDOWED: wishes.set_value("w", "w", int(w.size.x / _dpi())); wishes.set_value("w", "h", int(w.size.y / _dpi()))
 	wishes.save("user://window.cfg")
 
@@ -182,5 +214,6 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_MOUSE_EXIT: say({"k": "mouse", "t": "leave", "x": -1, "y": -1, "b": 0})
 	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
 		if popped and line: say({"k": "unpop"}); return
+		if docked: _dock_keep()
 		_keep(); if line: say({"k": "bye"}); get_window().hide(); closing = 3.0
 		else: get_tree().quit()

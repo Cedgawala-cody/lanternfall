@@ -28,15 +28,17 @@ export class Taskbar {
       h('div.info', {}, h('div.where', {}, this.where, this.foe), this.hp, this.xp),
       h('div.purse', {}, Object.entries(this.coins).map(([k, el]) => h('span.coin', { title: k }, icon(k), el))),
       this.ticker,
-      h('div.acts', {}, this.popBtn, h('button.btn.go.slim', { type: 'button', title: 'Back to the full view (M)', onclick: () => this.setMini(false) }, 'Expand'))));
+      h('div.acts', {}, this.pinBtn = h('button.btn.slim', { type: 'button', hidden: !window.LanternPC?.dock, onclick: () => this.pin(!this.g.s.settings.stripLock) }), this.wideBtn = h('button.btn.slim', { type: 'button', hidden: !window.LanternPC?.dock, title: 'Make the strip wider or narrower', onclick: () => { const S = this.g.s.settings; S.stripWide = { 1: 0.66, 0.66: 0.45 }[S.stripWide] || 1; this.g.changed(); this.sendDock(); } }, 'Width'), this.popBtn, h('button.btn.go.slim', { type: 'button', title: 'Back to the full view (M)', onclick: () => this.setMini(false) }, 'Expand'))));
     g.bus.on('drop', ({ item, fate }) => {
       if (item.rar < 2) return;
       const r = rarity(item.rar);
       cssVar(this.ticker, '--c', r.color); setLux(this.ticker, rarityTier(item.rar));
       text(this.ticker, `[${grade(item).text}] ${r.name}: ${itemName(item)}${fate === 'equipped' ? ' (equipped)' : ''}`);
     });
-    this.applyDock();
-    addEventListener('resize', () => this.autoMini()); addEventListener('pagehide', () => this.win?.close());
+    this.applyDock(); this.pin(g.s.settings.stripLock !== false, false);
+    /* In the Windows game the strip is the whole window. Unlocked, it can be dragged by any empty spot. */
+    this.dock.addEventListener('pointerdown', (e) => { if (this.docked && !this.g.s.settings.stripLock && !e.target.closest('button')) window.LanternPC.dock({ drag: true }); });
+    addEventListener('resize', () => { this.autoMini(); if (this.docked) this.sendDock(); }); addEventListener('pagehide', () => this.win?.close());
     this.autoMini();
     if (g.s.settings.mini) this.setMini(true);
   }
@@ -56,6 +58,15 @@ export class Taskbar {
     document.body.classList.toggle('mini', on && !this.popped);
     this.dock.hidden = !on || this.popped;
     this.g.phoneLayout?.(); this.g.renderer?.layoutChanged();
+    if (window.LanternPC?.dock && !this.auto) { const put = on && !this.popped; if (put !== !!this.docked) { this.docked = put; document.body.classList.toggle('docked', put); if (put) this.sendDock(); else { this.high = 0; window.LanternPC.dock({ on: false }); } } }
+  }
+  /** Tells the window how big the strip is: its height follows what is in it. */
+  sendDock() { const S = this.g.s.settings, high = Math.max(60, this.dock.offsetHeight || 78) + 3, key = `${high}|${S.stripWide}`; if (key === this.high) return; this.high = key; window.LanternPC.dock({ on: true, h: high, wide: S.stripWide || 1 }); }
+  /** Locked, the strip stays where it is and lets no click through to the fight. */
+  pin(on, remember = true) {
+    const S = this.g.s.settings; if (remember) { S.stripLock = on; this.g.changed(); } if (!window.LanternPC?.dock) return;
+    this.pinBtn.classList.toggle('on', on); this.pinBtn.setAttribute('aria-pressed', String(on)); this.pinBtn.title = on ? 'Locked in place. Click to move it again' : 'Drag the strip where you want it, then lock it'; this.pinBtn.replaceChildren(icon(on ? 'lock' : 'unlock', 18), h('span', {}, on ? 'Locked' : 'Lock'));
+    this.scene.el.inert = this.kit.el.inert = on; this.dock.classList.toggle('loose', !on);
   }
   toggle() { this.setMini(!this.mini); }
 
