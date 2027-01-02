@@ -63,7 +63,16 @@ const late = (c) => !c._l?.inl && (posed(c._s) || closed(c));
 function gather(el, list) { for (const c of inflow(el)) { if (!c._l) continue; if (late(c)) { list.push(c); if (!closed(c)) gather(c, list); } else gather(c, list); } const t = (e) => { if (e._outs) for (const c of e._outs) if (c._l && !document._top?.includes(c)) { list.push(c); if (!closed(c)) gather(c, list); } }; t(el); }
 function flow(el, rec) { for (const c of inflow(el)) { if (!c._l || late(c)) continue; own(c, rec); flow(c, rec); bars(c, rec); } }
 /** A closed element with all that is in it, in the right order from back to front. */
-function stack(el, rec) { const list = []; gather(el, list); own(el, rec); list.forEach((c, i) => { c._z = zOf(c) ?? 0; c._zi = order(c); }); list.sort((a, b) => a._z - b._z || a._zi - b._zi); let i = 0; for (; i < list.length && list[i]._z < 0; i++) show(list[i], rec); flow(el, rec); for (; i < list.length; i++) show(list[i], rec); bars(el, rec); }
+let touched = 0; /** Something in or on this element looks different now: everything around it has to be recorded again. */
+export function touch(el) { for (let n = el.ps || el.anon ? el.host : el; n?.nodeType === 1 && n._td !== touched; n = n.parentNode || n._lp) n._td = touched; }
+const same = (a, b) => a === b || (a && b && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h && !a.rr && !b.rr);
+/** Parts of the page in which nothing changed are taken over as they were. */
+function stack(el, rec) {
+  if (el.ps || el.anon || rec.own !== undefined || (el._heavy ??= 0) < 0) { stack_(el, rec); return; } const g = place(el), c = el._kept; if (c && c.at === rec.M && el._td !== touched && c.was === touched - 1 && c.x === g.x && c.y === g.y && same(c.c, g.c) && c.W === innerWidth && c.H === innerHeight) { c.was = touched; for (const q of c.seq) if (q.items) for (const i of q.items) rec.add(i); else { rec.layer(q); } for (const h of c.hits) out.hits.push(h); out.stats.kept = (out.stats.kept || 0) + 1; return; }
+  const own_ = new Rec(rec.M, undefined), from = out.hits.length; stack_(el, own_); el._kept = { at: rec.M, was: touched, x: g.x, y: g.y, c: g.c, W: innerWidth, H: innerHeight, seq: own_.seq, hits: out.hits.slice(from) }; for (const q of own_.seq) if (q.items) for (const i of q.items) rec.add(i); else rec.layer(q);
+}
+export const turnOver = () => { touched++; };
+function stack_(el, rec) { const list = []; gather(el, list); own(el, rec); list.forEach((c, i) => { c._z = zOf(c) ?? 0; c._zi = order(c); }); list.sort((a, b) => a._z - b._z || a._zi - b._zi); let i = 0; for (; i < list.length && list[i]._z < 0; i++) show(list[i], rec); flow(el, rec); for (; i < list.length; i++) show(list[i], rec); bars(el, rec); }
 const order = (c) => c._no || 0; export function number(doc) { let n = 0; const go = (el) => { el._no = ++n; for (const c of kidsOf(el)) if (c.nodeType === 1) go(c); if (el._an) for (const a of el._an) if (a) a._no = el._no + 0.5; }; go(doc._face || doc.body); }
 function show(el, rec) { if (!closed(el)) { own(el, rec); flow(el, rec); bars(el, rec); return; } const s = el._s, m = mo(el); if (!special(el, s, m)) { stack(el, rec); return; } group(el, s, m, rec); }
 /** Seen through, turned, coloured or cut out. */

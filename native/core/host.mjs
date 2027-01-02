@@ -1,4 +1,4 @@
-/* host.mjs - the game itself, running next to the window. The window (Godot) shows pictures, plays samples and passes on mouse and keys. */
+/* host.mjs - the game itself, running next to the window. The window (../own) shows pictures, plays samples and passes on mouse and keys. */
 import net from 'node:net'; import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url';
 const arg = Object.fromEntries(process.argv.slice(2).map((a) => a.split(/=(.*)/s).slice(0, 2))), SITE = 'https://playlanternfall.github.io/'; const log = (e) => { try { fs.mkdirSync(arg.data, { recursive: true }); const f = path.join(arg.data, 'errors.txt'); if (fs.existsSync(f) && fs.statSync(f).size > 400000) fs.renameSync(f, `${f}.old`); fs.appendFileSync(f, `${new Date().toISOString()} ${e?.stack || e}\n`); } catch { /* nowhere to write */ } };
 const sock = net.connect(Number(arg.port), '127.0.0.1'); sock.setNoDelay(true); const put = (b) => { const h = Buffer.allocUnsafe(4); h.writeUInt32LE(b.length); sock.write(h); sock.write(b); }, send = (o) => put(Buffer.concat([Buffer.from([1]), Buffer.from(JSON.stringify(o))]));
