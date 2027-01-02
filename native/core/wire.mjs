@@ -1,5 +1,7 @@
 /* wire.mjs - packs pictures and their places for the window. */
-import { mul, spot, out, TILE, thrown } from './paint.mjs';
+import { mul, spot, out, TILE, thrown, sheets } from './paint.mjs';
+/** The window lost its pictures: send them all again. */
+export function again() { for (const t of sheets.values()) { t.parts = null; t.dirty = null; } pics.clear(); }
 let no = 0, trash = []; const pics = new Map(); export const sent = { tex: 0, bytes: 0 };
 const empty = (b) => { const q = new BigUint64Array(b.buffer, b.byteOffset, b.byteLength >> 3); for (let i = 0; i < q.length; i++) if (q[i]) return false; return true; };
 function tex(put, id, w, h, data) { const b = Buffer.allocUnsafe(9 + data.length); b[0] = 2; b.writeUInt32LE(id, 1); b.writeUInt16LE(w, 5); b.writeUInt16LE(h, 7); data.copy(b, 9); sent.tex++; sent.bytes += data.length; put(b); }

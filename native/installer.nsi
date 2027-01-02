@@ -11,8 +11,8 @@ VIAddVersionKey ProductName "Lanternfall"
 VIAddVersionKey FileDescription "Lanternfall Setup"
 VIAddVersionKey FileVersion "${VERSION}"
 VIAddVersionKey LegalCopyright "Lanternfall"
-!define MUI_ICON "window\icon.ico"
-!define MUI_UNICON "window\icon.ico"
+!define MUI_ICON "own\icon.ico"
+!define MUI_UNICON "own\icon.ico"
 !define MUI_WELCOMEPAGE_TITLE "Install Lanternfall"
 !define MUI_WELCOMEPAGE_TEXT "An idle RPG that climbs by itself.$\r$\n$\r$\nThis puts Lanternfall on your computer, with an icon on the desktop and in the Start menu. Your progress is kept online with your Google account, the same one as in the browser."
 !define MUI_FINISHPAGE_RUN "$INSTDIR\Lanternfall.exe"
@@ -28,7 +28,7 @@ Section
   nsExec::Exec 'taskkill /IM Lanternfall.exe'
   Sleep 2500
   nsExec::Exec 'taskkill /F /IM Lanternfall.exe'
-  Sleep 500
+  Sleep 1600
   RMDir /r "$INSTDIR\engine"
   Delete "$INSTDIR\*.dll"
   Delete "$INSTDIR\*.config"
@@ -47,7 +47,7 @@ Section
 SectionEnd
 Section "Uninstall"
   nsExec::Exec 'taskkill /F /IM Lanternfall.exe'
-  Sleep 500
+  Sleep 1600
   Delete "$DESKTOP\Lanternfall.lnk"
   Delete "$SMPROGRAMS\Lanternfall.lnk"
   RMDir /r "$INSTDIR"
