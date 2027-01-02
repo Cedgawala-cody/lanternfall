@@ -3,7 +3,9 @@
 import { ONLINE, OWNERS } from './config/online.js';
 import { EVENTS, eventAt, comingUp } from './config/events.js';
 const $ = (id) => document.getElementById(id), page = document.body.dataset.page, DB = ONLINE?.databaseURL || '';
-function h(tag, props = {}, ...kids) { const [n, ...c] = tag.split('.'), el = document.createElement(n); if (c.length) el.className = c.join(' '); for (const [k, v] of Object.entries(props)) if (v === false || v === null || v === undefined) continue; else if (k.startsWith('on')) el.addEventListener(k.slice(2), v); else if (k === 'style') for (const [a, b] of Object.entries(v)) el.style.setProperty(a, b); else el.setAttribute(k, v === true ? '' : v); el.append(...kids.flat().filter((x) => x !== null && x !== undefined && x !== false)); return el; }
+export function h(tag, props = {}, ...kids) { const [n, ...c] = tag.split('.'), el = document.createElement(n); if (c.length) el.className = c.join(' '); for (const [k, v] of Object.entries(props)) if (v === false || v === null || v === undefined) continue; else if (k.startsWith('on')) el.addEventListener(k.slice(2), v); else if (k === 'style') for (const [a, b] of Object.entries(v)) el.style.setProperty(a, b); else el.setAttribute(k, v === true ? '' : v); el.append(...kids.flat().filter((x) => x !== null && x !== undefined && x !== false)); return el; }
+/* Menus: one open at a time, closed by a press elsewhere. */
+const menus = [...document.querySelectorAll('.menu')]; for (const m of menus) m.addEventListener('toggle', () => { if (m.open) for (const o of menus) if (o !== m) o.open = false; }); addEventListener('click', (e) => { for (const m of menus) if (!m.contains(e.target) || e.target.closest('a')) m.open = false; }); addEventListener('keydown', (e) => { if (e.key === 'Escape') for (const m of menus) m.open = false; });
 document.querySelector(`[data-nav="${page}"]`)?.setAttribute('aria-current', 'page');
 
 /* ---------- News ---------- */

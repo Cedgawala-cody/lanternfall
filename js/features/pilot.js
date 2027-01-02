@@ -386,6 +386,7 @@ function hear(sim, text) {
   const s = sim.s, p = P(s); let words = text.replace(/\b(dailies|daily)\s*(?:and|&|\+|,|at)\s*(?:the |my )?(weeklies|weekly)\b/gi, 'dailies/weeklies').replace(/\b(weeklies|weekly)\s*(?:and|&|\+|,|at)\s*(?:the |my )?(dailies|daily)\b/gi, 'dailies/weeklies');
   const L = lesson(sim, words); if (L?.t) return reply(sim, L.t); words = speak(p, L?.words || words); const cut = /^(?:(?:stop|cancel|forget) (?:that|it|this|everything)|(?:no|nope|wait|hindi),|wait)[ ,.]*(\S+ .+)$/i.exec(words); if (cut && split(cut[1]).some(sure)) words = cut[1];
   /* A long message keeps its words for the bigger mind; here the wrapping comes off. */
+  words = words.replace(/^\s*what(?:.?s| is)? helps?(?: us| me)?(?: the)? most\b/i, 'what would help most').replace(/^\s*do not ascend\s*[.!]*$/i, 'never ascend');
   const whole = words; Hear.learned(s.auto.mind.school?.words); if (!read(words, p.taught).known) words = Hear.wish(words);
   const first = read(words, p.taught);
   if (pending) { const q = pending; pending = null; if (first.i === 'yes' || Deeds.agrees(words)) return reply(sim, start(sim, q)); if (first.i === 'no') return reply(sim, 'All right, I leave it.'); }
