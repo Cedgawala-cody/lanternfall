@@ -93,12 +93,13 @@ export class Taskbar {
     this.lockBtn = h('button.poplock', { type: 'button', onclick: () => this.lock(!this.g.s.settings.popLock) });
     this.shield = h('div.popshield', { 'aria-hidden': 'true' });
     this.sizeBtn = h('button.popsize', { type: 'button', onclick: () => this.shrink() }); this.big = height > 330 ? [width, height] : [500, 580];
-    d.body.append(stage, this.shield, h('div.poptools', {}, this.sizeBtn, this.lockBtn)); this.sizeLabel(); this.lock(this.g.s.settings.popLock);
+    this.backBtn = h('button.popback', { type: 'button', title: 'Back to the full game (Esc)', onclick: () => this.closePop() }, icon('goback', 20), h('span', {}, 'Back'));
+    d.body.append(stage, this.shield, h('div.poptools', {}, this.backBtn, this.sizeBtn, this.lockBtn)); this.sizeLabel(); this.lock(this.g.s.settings.popLock);
     document.body.classList.add('popped'); document.body.classList.remove('mini'); this.dock.hidden = true;
     /* Any size works. The size you leave it at is the size it opens with next time. */
     let born = null; setTimeout(() => { born = [w.innerWidth, w.innerHeight]; }, 700);          // what the browser made of our request; only your own changes are kept
     w.addEventListener('resize', () => { scene.fit(); this.sizeLabel(); clearTimeout(this.sized); this.sized = setTimeout(() => { if (this.win !== w || !w.innerWidth || !born || (born[0] === w.innerWidth && born[1] === w.innerHeight)) return; born = [0, 0]; S.popW = w.innerWidth; S.popH = w.innerHeight; if (w.innerHeight > 330) this.big = [w.innerWidth, w.innerHeight]; this.g.changed(); }, 400); });
-    w.addEventListener('keydown', (e) => { if (e.key === 'Insert' && !e.repeat) { window.focus(); dispatchEvent(new KeyboardEvent('keydown', { key: 'Insert' })); } });
+    w.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.repeat) { e.preventDefault(); this.closePop(); return; } if (e.key === 'Insert' && !e.repeat) { window.focus(); dispatchEvent(new KeyboardEvent('keydown', { key: 'Insert' })); } });
     w.addEventListener('pagehide', () => this.returnHome(), { once: true });
     this.g.renderer.layoutChanged(); this.g.beatRate(); scene.fit();
   }

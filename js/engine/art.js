@@ -519,6 +519,7 @@ const ICON = {
   note(p) { p.rect(4, 1.4, 1.4, 8, '#9fdcff', true).rect(9, 1.4, 1.4, 6.6, '#9fdcff', true).rect(4, 1.4, 6.4, 2, '#9fdcff', true).ell(3.4, 9.4, 2, 1.6, '#9fdcff').ell(8.4, 8, 2, 1.6, '#9fdcff'); },
   window(p) { p.rect(1, 1.6, 10, 8.8, '#6a78d1').rect(2, 4, 8, 5.4, '#1c2146', true).rect(6, 6, 4.4, 3.6, '#ffd257', true); },
   unlock(p) { p.fill((x, y) => { const q = Math.hypot(x - 8, y - 4); return q < 3 && q > 1.5 && (y < 4 || x < 8); }, '#c9d1de', 4, 0, 12, 6).rect(1.6, 5.4, 8, 5.6, '#ffc94d').rect(5, 7.2, 1.4, 2.2, '#6b4630', true); },
+  goback(p) { p.line(3, 6, 10.6, 6, 2, '#ffd257').line(3, 6, 6.4, 2.6, 2, '#ffd257').line(3, 6, 6.4, 9.4, 2, '#ffd257'); },
   shrink(p) { p.rect(1, 1.4, 10, 9.4, '#4a5488', true).rect(5, 6, 5, 4, '#ffd257', true).line(3, 3.2, 5.4, 5, 1.2, '#ffffff'); },
   grow(p) { p.rect(1, 1.4, 10, 9.4, '#ffd257', true).rect(2.2, 6.6, 3.4, 3, '#4a5488', true).line(6, 5.6, 9, 3, 1.2, '#4a3524'); },
   strip(p) { p.rect(1, 1.6, 10, 8.8, '#4a5488', true).rect(1, 7.4, 10, 3, '#5fc0a0', true); },

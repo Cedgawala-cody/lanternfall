@@ -102,7 +102,7 @@ export class Renderer {
   menu(on) { this.menuBox.hidden = !on; this.menuBtn.setAttribute('aria-expanded', String(on)); }
   /** Under the ground: what you are worth, then every skill and burst as a round button. */
   buildHud() {
-    const block = (pic, label, cls) => { const v = h('b'), el = h(`div.under.${cls}`, {}, pic && icon(pic), h('div', {}, v, h('span', {}, label))); el.v = v; return el; };
+    const block = (pic, label, cls) => { const v = h('b'), el = h(`div.under.${cls}`, {}, pic && icon(pic), h('div', {}, v, h('span', {}, label.replace(' per second', ''), label.includes(' per second') && h('i.long', {}, ' per second'), label.includes(' per second') && h('i.short', {}, '/s')))); el.v = v; return el; };
     this.lifeB = block('heart', 'Life', 'red'); this.atkB = block('sword', 'Your attack', 'orange'); this.dpsB = block('bolt', 'Damage per second', 'violet'); this.teamB = block('party', 'Squad per second', 'teal');
     this.hp = bar('var(--hp)', false); this.xp = bar('var(--xp)', true); this.lv = h('div.lv'); this.pow = h('b'); this.sky = h('span.dim'); this.lifeB.append(this.hp);
     document.getElementById('hud').append(this.lifeB, this.dpsB, this.atkB, this.teamB, h('div.levelrow', {}, this.lv, this.xp, h('span', {}, 'Power ', this.pow), this.sky));

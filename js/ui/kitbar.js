@@ -11,10 +11,12 @@ export function createKitBar(g, compact = false) {
   const skills = h('div.skills'), buffs = h('div.buffs');
   const count = h('span'), fold = !compact && h('details.boosts', {}, h('summary', {}, icon('mug', 18), count), buffs);
   const el = h('div.kit' + (compact ? '.compact' : ''), {}, skills, fold || buffs);
+  let many = 0;
   return {
     el,
     update() {
-      const { s, sim } = g;
+      const { s, sim } = g, row = !compact && el.querySelector('.rounds'), n = row ? row.querySelectorAll('.skill, .round:not([hidden])').length : 0;
+      if (n !== many) { many = n; row.style.setProperty('--n', n); }          // the small window sizes the circles so that all of them fit
       keyed(skills, sim.st.skills, (k) => `${s.cls.seed}|${k.name}`, (k) => {
         const im = art.apply(h('img', { alt: '' }), 'skill', k.shape, { color: ELEMENTS[k.el].color }), cool = h('i');
         const n = h('div.skill', { style: { '--e': ELEMENTS[k.el].color }, title: `${k.name}: ${Math.round(k.power * 100)}% attack every ${k.cd}s` }, h('span.ic', {}, im, cool), !compact && h('span', {}, k.name));
