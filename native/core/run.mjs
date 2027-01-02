@@ -1,0 +1,11 @@
+/* run.mjs - one turn of the wheel: looks, layout, movement, picture. */
+import { dirt, view } from './dom.mjs'; import * as css from './css.mjs'; import * as L from './layout.mjs'; import * as A from './anim.mjs'; import * as P from './paint.mjs';
+let env; export const use = (e) => { env = e; }; export const cost = { style: 0, layout: 0, record: 0, sheets: 0, n: 0 };
+export const flush = () => { let n = 0; do { dirt.cq = false; let t = performance.now(); css.restyle(env.doc, (!!n && dirt.cqa) || dirt.fresh); dirt.fresh = false; cost.style += performance.now() - t; if (dirt.texts) { if (!dirt.layout && !dirt.tree) { if (!L.reword(dirt.texts)) dirt.layout = true; else { dirt.paintAll = true; cost.quick = (cost.quick || 0) + 1; } } dirt.texts = null; } if (dirt.layout || dirt.tree) { t = performance.now(); dirt.layout = dirt.tree = false; L.layout(env.doc); P.out.stale = true; dirt.paintAll = true; cost.layout += performance.now() - t; } dirt.cqa = dirt.cq; n++; } while (dirt.cq && n < 3); }; view.flush = flush;
+const watchers = () => { for (const w of view.watch || []) for (const [el, was] of w.l) if (w.kind === 'size') { const b = el._l, k = b ? `${b.w}x${b.h}` : ''; if (k !== was) { w.l.set(el, k); w.f([{ target: el, contentRect: { width: b?.w || 0, height: b?.h || 0 } }], w); } } };
+let last = null; export let list = [];
+/** One moment. Returns the flat list when there is something new to show, otherwise null. */
+export function turn(t, paint = true) {
+  env.tick(t); flush(); watchers(); flush(); const go = A.step(t); if (!paint) return null; const need = dirt.any || dirt.paintAll || dirt.paint.size || dirt.scroll?.size || !last; for (const el of dirt.paint) { let e = el; if (e.svg) while (e.parentNode?.nodeType === 1 && e.localName !== 'svg') e = e.parentNode; e._pv = (e._pv || 0) + 1; } dirt.paint.clear(); dirt.any = dirt.paintAll = false; dirt.scroll?.clear(); dirt.gone.length = 0;
+  if (dirt.canvas) { for (const c of dirt.canvas) { c._cvd = false; c._cvn = (c._cvn || 0) + 1; if (c._cvt && t - c._cvt < 400) c._busy = (c._busy || 0) + 1; c._cvt = t; } dirt.canvas = null; } if (!need && !go) return null; let m = performance.now(); last = P.record(env.doc); cost.record += performance.now() - m; m = performance.now(); list = P.frame(last); cost.sheets += performance.now() - m; cost.n++; return list;
+}

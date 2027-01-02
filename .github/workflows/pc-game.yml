@@ -1,0 +1,73 @@
+name: PC game
+on:
+  push:
+    branches: [main]
+    paths: ['native/**', '.github/workflows/pc-game.yml']
+permissions:
+  contents: write
+jobs:
+  build:
+    if: github.repository == 'playlanternfall/playlanternfall.github.io'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env: { GODOT: 4.5-stable, NODEV: 22.20.0 }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        shell: bash
+        run: |
+          mkdir -p tools app/engine check
+          b=https://github.com/godotengine/godot/releases/download/$GODOT
+          curl -sSfL -o tools/g.zip $b/Godot_v${GODOT}_win64.exe.zip && 7z x -otools tools/g.zip > /dev/null
+          curl -sSfL -o tools/t.tpz $b/Godot_v${GODOT}_export_templates.tpz && 7z e -otools tools/t.tpz templates/windows_release_x86_64.exe -tzip > /dev/null
+          curl -sSfL -o tools/n.zip https://nodejs.org/dist/v$NODEV/node-v$NODEV-win-x64.zip && 7z e -oapp/engine tools/n.zip node-v$NODEV-win-x64/node.exe > /dev/null
+          ls -la tools app/engine
+      - name: Window
+        shell: bash
+        run: |
+          t=$(cygpath -m "$PWD/tools/windows_release_x86_64.exe"); sed -i "s#custom_template/release=\"\"#custom_template/release=\"$t\"#" native/window/export_presets.cfg
+          tools/Godot_v${GODOT}_win64_console.exe --headless --path native/window --import || true
+          tools/Godot_v${GODOT}_win64_console.exe --headless --path native/window --export-release Windows "$(cygpath -m "$PWD/app/Lanternfall.exe")"
+          ls -la app
+      - name: Game
+        shell: pwsh
+        run: |
+          Copy-Item native/core/*.mjs, native/core/package.json, native/core/package-lock.json app/engine
+          Push-Location app/engine; npm ci --omit=dev --no-audit --no-fund; Pop-Location
+          foreach ($f in (Get-Content pc-files.json -Raw | ConvertFrom-Json).PSObject.Properties.Name) { $to = "app/game/$f"; New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null; Copy-Item $f $to }
+          Get-ChildItem app | Select-Object Name, Length
+          "{0:n0} MB" -f ((Get-ChildItem app -Recurse | Measure-Object Length -Sum).Sum / 1MB)
+      - name: Try it out
+        shell: pwsh
+        run: |
+          function Try-It($name, $more) { $d = "$PWD\check\$name"; New-Item -ItemType Directory -Force $d | Out-Null
+            $p = Start-Process "$PWD\trial\Lanternfall.exe" -ArgumentList (@('--', 'size=1280x800', "check=$d", "data=$d\data") + $more) -PassThru
+            if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Output "$name did not close by itself" }
+            Write-Output "== $name"; Get-Content "$d\report.txt", "$d\window.txt", "$d\data\errors.txt" -ErrorAction SilentlyContinue | Select-Object -First 40; Remove-Item "$d\data" -Recurse -Force -ErrorAction SilentlyContinue }
+          Copy-Item app trial -Recurse; Add-Content trial/game/css/revamp.css '/* an old file */'
+          Try-It 'online' @()
+          Write-Output "old file renewed: $((Get-FileHash trial/game/css/revamp.css).Hash -eq (Get-FileHash css/revamp.css).Hash)"
+          (Get-Content trial/game/js/config/online.js -Raw) -replace 'export const ONLINE = \{', 'export const ONLINE = null; const unused = {' | Set-Content trial/game/js/config/online.js
+          Try-It 'game' @('stay=1')
+          Write-Output "left running: $((Get-Process node -ErrorAction SilentlyContinue | Where-Object Path -like '*trial*').Count)"
+      - name: Installer
+        shell: pwsh
+        run: |
+          choco install nsis -y --no-progress | Select-Object -Last 1
+          Push-Location native
+          & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" /V2 /DVERSION=2.0.0 "/DDIR=$PWD\..\app" "/DOUT=$PWD\..\check\Lanternfall-Setup.exe" installer.nsi
+          if ($LASTEXITCODE) { exit 1 }
+          Pop-Location
+          Start-Process check/Lanternfall-Setup.exe -ArgumentList '/S' -Wait
+          $at = "$env:LOCALAPPDATA/Programs/Lanternfall"; Write-Output "installed: $(Test-Path $at/Lanternfall.exe) $(Test-Path $at/engine/node.exe) $(Test-Path $at/game/play.html)"
+          Start-Process $at/Uninstall.exe -ArgumentList '/S' -Wait; Start-Sleep 6; Write-Output "left after uninstalling: $(Test-Path $at/Lanternfall.exe)"
+          Get-Item check/Lanternfall-Setup.exe | Select-Object Name, Length
+      - name: Keep it
+        shell: pwsh
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release view pc-v2.0.0 2>$null | Out-Null
+          if ($LASTEXITCODE) { gh release create pc-v2.0.0 --prerelease --title 'Lanternfall for Windows 2.0.0' --notes 'The Windows game with its own engine, without a browser inside. Same account and same world as everywhere else. Download Lanternfall-Setup.exe and open it. For Windows 10 and 11.' }
+          Get-ChildItem check -Recurse -Filter *.png | ForEach-Object { Copy-Item $_ "check/$($_.Directory.Name)-$($_.Name)" }
+          gh release upload pc-v2.0.0 check/Lanternfall-Setup.exe (Get-ChildItem check -Filter *.png).FullName --clobber
+          exit $LASTEXITCODE
