@@ -53,3 +53,4 @@ body.phone.inmode .chatbtn { display: grid; }
 /* The small window: event cards keep only their picture and time, so the floor stays readable. */
 @media (max-width: 760px) { body.popwin .evchip { left: 8px; top: 8px; padding: 4px 8px 4px 5px; gap: 6px; } body.popwin .evchip b { display: none; } body.popwin .evtime { font-size: 19px; } body.popwin .evpic img { width: 24px; height: 24px; } body.popwin .bosschip { top: 46px !important; } }
 @media (max-width: 440px) { body.popwin .stagedot:first-child, body.popwin .stagedot:last-child, body.popwin .stagedots::before { visibility: hidden; } }
+@media (min-width: 1120px) and (max-width: 1700px) { body:not(.focus):not(.phone) #hud .under i.long { display: none; } body:not(.focus):not(.phone) #hud .under i.short { display: inline; } }
