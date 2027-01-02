@@ -1,6 +1,6 @@
 /* firebase.js - the only file that talks to Firebase. Loaded only when js/config/online.js is filled in. */
 import { initializeApp } from '../vendor/firebase/firebase-app.js';
-import { getAuth, onAuthStateChanged, signInWithPopup, signOut, GoogleAuthProvider } from '../vendor/firebase/firebase-auth.js';
+import { getAuth, onAuthStateChanged, signInWithPopup, signInWithCredential, signOut, GoogleAuthProvider } from '../vendor/firebase/firebase-auth.js';
 import { getFirestore, doc, getDoc, setDoc, deleteDoc, runTransaction, serverTimestamp, collection, query, where, orderBy, limit, getDocs, getCount } from '../vendor/firebase/firebase-firestore-lite.js';
 
 export function connect(config) {
@@ -9,7 +9,9 @@ export function connect(config) {
   return {
     /** Who is signed in on this device already, or null. */
     who: () => new Promise((done) => { const off = onAuthStateChanged(auth, (u) => { off(); done(person(u)); }, () => { off(); done(null); }); }),
-    signIn: async () => { const p = new GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); return person((await signInWithPopup(auth, p)).user); },
+    signIn: async () => {
+      if (window.LanternPC) { const r = await window.LanternPC.signIn(); if (!r?.token) throw Object.assign(new Error('The sign-in did not come back'), { code: { cancelled: 'auth/cancelled-popup-request', late: 'pc/late' }[r?.error] || 'pc/failed' }); return person((await signInWithCredential(auth, GoogleAuthProvider.credential(r.token))).user); }      // the Windows app, see desktop/Door.cs
+      const p = new GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); return person((await signInWithPopup(auth, p)).user); },
     signOut: () => signOut(auth),
     read: async (uid) => { const s = await getDoc(at(uid)); return s.exists() ? s.data() : null; },
     /* Leaderboards: one line for each player who joined. */

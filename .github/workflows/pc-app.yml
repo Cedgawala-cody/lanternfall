@@ -1,0 +1,48 @@
+name: PC app
+on:
+  push:
+    branches: [main]
+    paths: ['desktop/**', '.github/workflows/pc-app.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.repository == 'playlanternfall/playlanternfall.github.io'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        shell: pwsh
+        run: |
+          dotnet build desktop/Lanternfall.csproj -c Release -o out
+          if ($LASTEXITCODE) { exit 1 }
+          New-Item -ItemType Directory app/game | Out-Null
+          foreach ($f in 'Lanternfall.exe', 'Lanternfall.exe.config', 'Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.WinForms.dll') { if (Test-Path out/$f) { Copy-Item out/$f app } }
+          Copy-Item (Get-ChildItem out -Recurse -Filter WebView2Loader.dll | Where-Object FullName -match 'x64' | Select-Object -First 1).FullName app
+          foreach ($f in (Get-Content pc-files.json -Raw | ConvertFrom-Json).PSObject.Properties.Name) { $to = "app/game/$f"; New-Item -ItemType Directory -Force (Split-Path $to) | Out-Null; Copy-Item $f $to }
+          Get-ChildItem app | Select-Object Name, Length
+      - name: Try it out
+        shell: pwsh
+        run: |
+          Copy-Item app trial -Recurse; Add-Content trial/game/css/revamp.css '/* an old file */'
+          $p = Start-Process trial/Lanternfall.exe -ArgumentList '--check', "$PWD/check" -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Output 'It did not close by itself' }
+          Write-Output "old file renewed: $((Get-FileHash trial/game/css/revamp.css).Hash -eq (Get-FileHash css/revamp.css).Hash)"
+          Get-Content check/report.txt, "$env:LOCALAPPDATA/Lanternfall/errors.txt" -ErrorAction SilentlyContinue
+      - name: Installer
+        shell: pwsh
+        run: |
+          choco install nsis -y --no-progress | Select-Object -Last 1
+          New-Item -ItemType Directory -Force check | Out-Null
+          Push-Location desktop
+          & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" /V2 /DVERSION=1.0.0 "/DDIR=$PWD\..\app" "/DOUT=$PWD\..\check\Lanternfall-Setup.exe" installer.nsi
+          if ($LASTEXITCODE) { exit 1 }
+          Pop-Location
+          Start-Process check/Lanternfall-Setup.exe -ArgumentList '/S' -Wait
+          Write-Output "installed: $(Test-Path "$env:LOCALAPPDATA/Programs/Lanternfall/Lanternfall.exe"), desktop icon: $(Test-Path "$([Environment]::GetFolderPath('Desktop'))/Lanternfall.lnk")"
+          Start-Process "$env:LOCALAPPDATA/Programs/Lanternfall/Uninstall.exe" -ArgumentList '/S' -Wait; Start-Sleep 6
+          Write-Output "left after uninstalling: $(Test-Path "$env:LOCALAPPDATA/Programs/Lanternfall/Lanternfall.exe")"
+          Get-Item check/Lanternfall-Setup.exe | Select-Object Name, Length
+      - uses: actions/upload-artifact@v4
+        with: { name: pc-app, path: check }

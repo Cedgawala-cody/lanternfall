@@ -65,7 +65,7 @@ export class Taskbar {
     const S = this.g.s.settings, width = Math.max(240, Math.min(1600, Math.round(S.popW) || 500)), height = Math.max(90, Math.min(1200, Math.round(S.popH) || 580));
     try {
       // Document Picture-in-Picture (Chrome and Edge) floats above every other window.
-      this.win = window.documentPictureInPicture
+      this.win = window.documentPictureInPicture && !window.LanternPC
         ? await documentPictureInPicture.requestWindow({ width, height })
         : window.open('', 'lanternfall-battle', `popup,width=${width},height=${height}`);
     } catch { this.win = null; }
@@ -100,7 +100,7 @@ export class Taskbar {
   }
   get small() { return this.win.innerHeight <= 330; }
   /** One click down to just the fight, one click back up to the size it had. */
-  shrink() { const w = this.win, [W, H] = this.small ? this.big : [300, 170]; try { w.resizeTo(W + (w.outerWidth - w.innerWidth), H + (w.outerHeight - w.innerHeight)); } catch { toast('Drag a corner of the window to change its size.'); } }
+  shrink() { const w = this.win, [W, H] = this.small ? this.big : [300, 170]; if (window.LanternPC?.popSize) { window.LanternPC.popSize(W, H); return; } try { w.resizeTo(W + (w.outerWidth - w.innerWidth), H + (w.outerHeight - w.innerHeight)); } catch { toast('Drag a corner of the window to change its size.'); } }
   sizeLabel() { const s = this.small; this.sizeBtn.title = s ? 'Make it big again' : 'Shrink to just the fight'; this.sizeBtn.replaceChildren(icon(s ? 'grow' : 'shrink', 20)); }
   closePop() { if (this.popped) { const w = this.win; this.returnHome(); w.close(); } }
   returnHome() {

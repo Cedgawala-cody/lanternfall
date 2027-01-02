@@ -19,7 +19,7 @@ let loading_ = false, worker = null, session = null, calls = {}, n = 0, idle = 0
 const save = () => { try { localStorage.setItem(KEY, mind.choice); } catch { /* only for this visit then */ } };
 const set = (state, words = '') => { mind.state = state; mind.words = words; tell(); };
 
-const BROWSER = /Edg\//.test(navigator.userAgent) ? 'Edge' : /Chrome\//.test(navigator.userAgent) ? 'Chrome' : 'the browser';
+const BROWSER = window.LanternPC ? 'Lanternfall' : /Edg\//.test(navigator.userAgent) ? 'Edge' : /Chrome\//.test(navigator.userAgent) ? 'Chrome' : 'the browser';
 /* After a crash of the graphics driver a browser stops handing out the card until it is restarted. It still draws pictures with it. */
 const realCard = () => { try { const x = document.createElement('canvas').getContext('webgl'), i = x?.getExtension('WEBGL_debug_renderer_info'), n = i ? x.getParameter(i.UNMASKED_RENDERER_WEBGL) : ''; x?.getExtension('WEBGL_lose_context')?.loseContext(); return !!n && !/swiftshader|basic render|llvmpipe|software/i.test(n); } catch { return false; } };
 export const SHUT = `${BROWSER === 'the browser' ? 'The browser' : BROWSER} has switched off AI on the graphics card for now, which happens after a crash. Close every ${BROWSER === 'the browser' ? 'browser' : BROWSER} window, open it again, and it is back.`;

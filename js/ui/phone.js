@@ -48,6 +48,6 @@ export function setupPhone(g) {
   };
 
   /* Keep a copy of the game on the phone, so it opens without internet. Not on localhost, where files change. */
-  if ('serviceWorker' in navigator && location.protocol === 'https:' && !app() && location.hostname !== 'localhost') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && !app() && !window.LanternPC && location.hostname !== 'localhost') navigator.serviceWorker.register('sw.js').catch(() => {});
   navigator.storage?.persist?.().catch(() => {});            // ask the browser not to clear the save when space runs low
 }
