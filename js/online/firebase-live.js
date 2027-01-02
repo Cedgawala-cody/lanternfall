@@ -1,8 +1,9 @@
 /* firebase-live.js - the lines that stay open: chat, who is here, announcements and presents. Firebase Realtime Database. */
-import { getDatabase, ref, onChildAdded, onChildRemoved, onValue, push, update, set, remove, onDisconnect, serverTimestamp, query, limitToLast, limitToFirst, orderByChild, equalTo, endAt, get, increment, goOffline, goOnline } from '../vendor/firebase/firebase-database.js';
+import { getDatabase, ref, onChildAdded, onChildRemoved, onValue, push, update, set, remove, onDisconnect, serverTimestamp, query, limitToLast, limitToFirst, orderByChild, equalTo, endAt, get, increment, goOffline, goOnline, forceWebSockets } from '../vendor/firebase/firebase-database.js';
 
 const DAY = 864e5;
 export function live(app, url) {
+  if (window.LanternPC) forceWebSockets();                  // the other way in needs a real browser, and would be tried after any short session
   const db = getDatabase(app, url), at = (p) => ref(db, p), now = serverTimestamp; let skew = 0;
   const oops = (what) => (e) => console.warn(`${what} cannot be read`, e.code || e);
   onValue(at('.info/serverTimeOffset'), (s) => { skew = s.val() || 0; });
