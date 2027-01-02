@@ -122,7 +122,7 @@ function grow(seed) {
   const boons = [draw(boonPool), draw(boonPool)], banes = [pick(BANES.filter(([k]) => !boons.some(([b]) => b === k)))];
   const skills = [0, 1, 2].map((i) => {
     const shape = draw(shapes), e = i === 0 || r() < 0.55 ? el : pick(ELEMENT_KEYS), base = pick(SHAPES[shape].names);
-    const name = r() < 0.3 ? `${base} ${pick(OF)}` : `${pick(EL_WORD[e])} ${base}`;
+    const of = r() < 0.3, name = of ? `${base} ${/ of /.test(base) ? pick(OF).replace(/^of /, 'and ') : pick(OF)}` : `${pick(EL_WORD[e])} ${base}`;
     return skill(shape, e, name, [4, 7, 11][i] + Math.floor(r() * 4), 0.14 + r() * 0.2);
   });
   const name = `${pick(ADJ)} ${pick(NOUN)}${r() < 0.25 ? ' ' + pick(TAIL) : ''}`;

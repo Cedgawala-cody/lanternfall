@@ -104,6 +104,8 @@ export function createScene(g, root) {
   /* The crowd does not stand about: now and then someone shows off a move. */
   const idle = setInterval(() => { if (!live() || calm() || !Q.crowd) return; const near = [...fans, ...locals, ...party].filter((x) => !x.hidden && x.offsetWidth); const x = near[Math.floor(Math.random() * near.length)]; if (x) x.fig.play(Math.random() < 0.3 ? 'cheer' : x.fig.moves[Math.floor(Math.random() * x.fig.moves.length)]); if (!pup.awake) pup.play(); }, 1100);
   const fx = createFx(root, unit), shout = h('div.shout'), iris = h('div.iris'), mapName = h('div.mapname'); root.append(shout, iris, mapName);
+  /** The name of a skill stays on the screen, also when whoever shouts it stands at the edge. */
+  const keepIn = (x) => { const w = shout.offsetWidth / 2 + 6, W = root.clientWidth; shout.style.left = `${Math.max(w, Math.min(W - w, x))}px`; };
   /** On the big stage the monster is centred with `translate`, which offsetLeft does not know about. */
   const pull = () => (!stage || !(root.classList.contains('in-town') && !root.classList.contains('raiding')) ? foe.offsetWidth / 2 : 0);
   /** Where things stand right now, in design pixels. */
@@ -114,7 +116,7 @@ export function createScene(g, root) {
     return { hx, hy: ground - 13, fx: foe.hidden ? hx + 62 : foe.offsetLeft / u, fy: ground - Math.min(26, tall * 0.5), g: ground };
   }
   function cast(k, tier) {
-    shout.textContent = k.name; shout.style.color = ELEMENTS[k.el].color; shout.style.left = `${hero.offsetLeft + hero.offsetWidth / 2}px`; replay(shout, 'float');
+    shout.textContent = k.name; shout.style.color = ELEMENTS[k.el].color; keepIn(hero.offsetLeft + hero.offsetWidth / 2); replay(shout, 'float');
     if (!calm()) fx.play(k.shape, k.el, spots(), tier);
   }
   const tapFx = [0, 1, 2, 3].map(() => h('span.tapfx')); root.append(...tapFx); let nextTap = 0;
@@ -255,7 +257,7 @@ export function createScene(g, root) {
     }),
     g.bus.on('burst', (b) => {
       const m = mates.find((x) => x.seed === b.id && !x.hidden); if (!live() || !m) return; m.fig.attack(m.fig.magic ? 'cast' : 'whirl');
-      shout.textContent = b.name; shout.style.color = ELEMENTS[b.el].color; shout.style.left = `${m.offsetLeft + m.offsetWidth / 2}px`; replay(shout, 'float');
+      shout.textContent = b.name; shout.style.color = ELEMENTS[b.el].color; keepIn(m.offsetLeft + m.offsetWidth / 2); replay(shout, 'float');
       if (!calm()) { const at = spots(), u = unit(), x = (m.offsetLeft + m.offsetWidth / 2) / u, tier = heroInfo(b.id).stars - 3; if (x < at.fx) fx.play(b.shape, b.el, { ...at, hx: x }, tier); else fx.play(b.shape, b.el, { ...at, hx: at.fx, hy: at.fy, fx: x, fy: at.hy }, tier, null, true); }
     }),
     g.bus.on('trial', () => { if (live()) { fx.stop(); show(foe, false); show(pips, false); } }), g.bus.on('trialEnd', (r) => { if (live()) { show(foe, false); paintBiome(false); dress(); paintPips(); if (r) emote(r.won ? 'star' : 'bolt', r.won); } }),
@@ -297,7 +299,7 @@ export function createScene(g, root) {
       const el = loot[nextLoot++ % loot.length];
       art.item(el.im, item); el.style.setProperty('--c', rarity(item.rar).color); replay(el, 'pop');
     }),
-    g.bus.on('biome', goTo), g.bus.on('floor', () => { if (live() && stage && !g.s.place && !g.sim.raid) paintStages(); }),
+    g.bus.on('leap', (n) => { if (!live() || g.s.place || calm()) return; shout.textContent = `Leap! ${n} floors`; shout.style.color = '#ffe08a'; keepIn(root.clientWidth / 2); replay(shout, 'float'); }), g.bus.on('biome', goTo), g.bus.on('floor', () => { if (live() && stage && !g.s.place && !g.sim.raid) paintStages(); }),
     g.bus.on('gear', dress),
   ];
 

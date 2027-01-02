@@ -468,9 +468,17 @@ export class Sim {
   expireBuffs() { this.s.buffs = this.s.buffs.filter((b) => b.until > this.s.stats.playTime); this.recompute(); }
   addLevels(n) { this.s.level += n; this.s.stats.levels += n; this.recompute(); this.bus.emit('level', this.s.level); }
 
+  /** Floors we know from before, and could win in our sleep, are leapt over: after a boss the hero goes on at a later one, as far as
+      half of what both the attack and the life are good for. Otherwise a stronger hero would walk the old stairs for ever, and a
+      run would end before it gets anywhere new. */
+  leap() {
+    const s = this.s, f = s.floor, room = s.bestFloor - 1 - f; if (room < COMBAT.bossEvery || this.s.grind.hunt) return 0;
+    const over = (mine, c) => (mine.log10() - curve(c, f - 1).log10() - 3) / Math.log10(c.growth), safe = Math.min(over(this.st.dps, CURVE.enemyHp), over(this.st.hp, CURVE.enemyAtk)) / 2;
+    return Math.max(0, Math.floor(Math.min(safe, room, Math.max(50, s.bestFloor * 0.02)) / COMBAT.bossEvery)) * COMBAT.bossEvery;
+  }
   nextFloor() {
     const s = this.s, before = biomeOf(s.floor);
-    s.floor++; s.kills = 0; s.stats.climbed++;
+    const far = isBossFloor(s.floor) ? this.leap() : 0; s.floor += 1 + far; s.kills = 0; s.stats.climbed++; if (far) this.bus.emit('leap', far);
     if (!this.bus.quiet && this.rng() < PARTY.meetChance && s.floor > 3) { const p = meet(s, this.rng); if (p) this.bus.emit('meet', p); }
     if (s.floor > s.runBest) s.runBest = s.floor;
     if (s.floor > s.bestFloor) s.bestFloor = s.floor;

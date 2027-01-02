@@ -12,7 +12,7 @@ import { setNotation } from './core/bignum.js';
 import { Chimes } from './core/audio.js';
 import { Music } from './core/music.js';
 import { biomeOf } from './engine/sim.js';
-import { petInfo } from './features/pets.js';
+import { petInfo, petArt } from './features/pets.js';
 import { raidReport } from './ui/tabs/house.js';
 import { listen, toggle } from './ui/admin.js';
 import { greetClasses } from './ui/codes.js';
@@ -215,7 +215,7 @@ function connectFeedback(g) {
   g.bus.on('raidEnd', (r) => { if (!r) return; if (r.won && Math.random() < FOUND.raidChance) r.title = findTitle(g.s); g.chimes.play(r.won ? 'prestige' : 'fail'); if (g.renderer.fullOn && !document.querySelector('dialog[open]')) raidReport(g, r); else g.toast(`${r.won ? 'Raid won' : 'Raid lost'}: ${r.boss}`, { kind: 'fight', ms: 8000 }); g.changed(true); });
   g.bus.on('trial', () => g.chimes.play('boss'));
   g.bus.on('trialEnd', (r) => { if (!r || r.t) return; g.chimes.play(r.won ? 'legendary' : 'fail'); g.toast(r.kind === 'tower' ? (r.won ? `Tower floor ${r.floor} cleared: +${r.got.gems} gems${r.got.comets ? ', 3 Comet Tickets' : ''}${r.got.egg ? ', an egg' : ''}` : `Tower floor ${r.floor} held. Come back stronger.`) : r.result.won ? `${r.name} is beaten! +${r.result.won.gems} gems, 6 Comet Tickets and an egg` : `You took ${(r.result.dealt * 100).toFixed(1)}% off ${r.name}`, { kind: 'fight', ms: 7000 }); g.changed(true); });
-  g.bus.on('hatch', (p) => { g.chimes.play('rare'); g.toast(`An egg hatched: ${petInfo(p).name}, a ${petInfo(p).kind}`, { kind: 'progress', color: '#8ee08a', pic: art.pet(new Image(), petInfo(p).look) }); g.changed(true); });
+  g.bus.on('hatch', (p) => { g.chimes.play('rare'); g.toast(`An egg hatched: ${petInfo(p).name}, a ${petInfo(p).kind}`, { kind: 'progress', color: '#8ee08a', pic: art.pet(new Image(), petArt(p)) }); g.changed(true); });
   g.bus.on('rarefind', (d) => { g.chimes.play('legendary'); g.toast(`Rare find: ${d.name}! After ${d.tries} bosses.`, { kind: 'progress', color: '#ff9ad8', pic: Object.assign(new Image(), { src: orePic(d.pic, '#ff9ad8') }) }); g.changed(true); });
   g.bus.on('card', (c) => { if (c.boss) { g.chimes.play('legendary'); g.toast(`Boss card found: ${c.name}`, { kind: 'progress', color: 'var(--gold)', pic: art.applyEnemy(new Image(), { name: c.name, art: c.art, color: c.color }) }); } g.changed(); });
   g.bus.on('rival', (r) => { if (g.renderer.visible) g.toast(`You passed your rival: \u201c${r.line}\u201d +${r.gems} gems`, { kind: 'progress', ms: 6000 }); });

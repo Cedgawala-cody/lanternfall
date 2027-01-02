@@ -9,7 +9,7 @@ export function subnav(parts, onPick) {
     el,
     get open() { return now; },
     pick(id) {
-      now = id;
+      now = id; if (ready) { const b = btns[id], x = b.offsetLeft - el.offsetLeft; if (x < el.scrollLeft || x + b.offsetWidth > el.scrollLeft + el.clientWidth) el.scrollTo({ left: x - 24, behavior: 'smooth' }); }
       for (const [k, , els] of parts) { btns[k].setAttribute('aria-selected', String(k === id)); for (const x of els) x.classList.toggle('sub-off', k !== id); }
       if (ready) onPick?.(id);
     },

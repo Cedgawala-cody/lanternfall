@@ -47,7 +47,7 @@ export function transcend(s) {
   const gain = emberGain(s);
   s.embers += gain; s.emberTotal += gain;
   s.transcensions++; s.tierUnlock++;                    // one new rarity tier each time
-  s.gems += gain * TRANSCEND.gemsPerEmber;
+  s.gems += Math.min(100, gain) * TRANSCEND.gemsPerEmber;
   s.shards = D(0); s.constellation = {}; s.ascensions = 0;
   s.relicSlots = s.relicSlots.slice(0, 3); s.companionSlots = s.companionSlots.slice(0, 2);
   resetRun(s);

@@ -9,6 +9,7 @@ export class Bus {
   emit(type, data) {
     if (this.quiet) return;           // offline catch-up runs silently
     const set = this.map.get(type);
-    if (set) for (const fn of set) fn(data);
+    /* One listener that fails must not stop the others, and never the engine that is telling them. */
+    if (set) for (const fn of set) try { fn(data); } catch (e) { console.error(`Event "${type}" failed`, e); }
   }
 }

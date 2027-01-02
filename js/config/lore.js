@@ -579,6 +579,7 @@ export const LORE = [
   [27, "Team bonuses", "4 of one element", "Bonus: +50%"],
   [27, "Team bonuses", "5 of one element", "Bonus: +80%"],
   [27, "Team bonuses", "4 or more different elements", "+25% luck and +15% attack"],
+  [28, "Leaps", "", "After an ascension you need not walk every old stair again. When you beat a boss on a floor you know from before, and you are far stronger than what lives there, you leap ahead. The stronger you are, the further the leap. New floors are climbed one by one."],
   [28, "Chances", "", "From the 74th summon without a 5-star the chance climbs by 6% each time. This safety net is called pity: after 89 summons without one, the 90th is certain."],
   [28, "Chances", "5-star hero", "Each summon: 0.6%. Certain by: 90"],
   [28, "Chances", "4-star hero", "Each summon: 5.1%. Certain by: 10"],

@@ -262,7 +262,7 @@ export const TRANSCEND = {
 /* ---------- Milestones: endless tiers. goal(t) for tier t = 0,1,2... ---------- */
 const steps = (list, grow) => (t) => (t < list.length ? list[t] : Math.round(list[list.length - 1] * grow ** (t - list.length + 1)));
 export const MILESTONES = {
-  floor:     { name: 'Deeper',        text: (g) => `Reach floor ${g}`,              value: (s) => s.bestFloor,             goal: (t) => (t < 4 ? [5, 10, 20, 30][t] : 30 + (t - 3) * 15), gems: (t) => 60 + t * 10 },
+  floor:     { name: 'Deeper',        text: (g) => `Reach floor ${g}`,              value: (s) => s.bestFloor,             goal: (t) => (t < 4 ? [5, 10, 20, 30][t] : 30 + (t - 3) * 15), gems: (t) => Math.min(1500, 60 + t * 10) },
   kills:     { name: 'Pest Control',  text: (g) => `Defeat ${g.toLocaleString()} enemies`, value: (s) => s.stats.kills,     goal: steps([50, 250, 1000, 5000, 20000], 2.5),  gems: (t) => 40 + t * 15 },
   bosses:    { name: 'Giantkiller',   text: (g) => g === 1 ? 'Defeat a boss' : `Defeat ${g.toLocaleString()} bosses`,  value: (s) => s.stats.bosses,    goal: steps([1, 5, 20, 60, 150], 2),             gems: (t) => 50 + t * 15 },
   items:     { name: 'Magpie',        text: (g) => `Find ${g.toLocaleString()} items`,     value: (s) => s.stats.items,     goal: steps([20, 100, 500, 2000, 8000], 2.5),    gems: (t) => 40 + t * 10 },
@@ -274,7 +274,7 @@ export const MILESTONES = {
   fives:     { name: 'Star Catcher',  text: (g) => `Summon ${g} five-star hero${g > 1 ? 'es' : ''}`, value: (s) => s.wish.fives, goal: steps([1, 3, 10, 25, 60], 1.8),      gems: (t) => 200 + t * 50 },
   pets:      { name: 'Full House',    text: (g) => `Hatch ${g} egg${g > 1 ? 's' : ''}`,    value: (s) => s.pets.hatched,    goal: steps([1, 5, 15, 40, 100], 2),             gems: (t) => 60 + t * 20 },
   cards:     { name: 'Card Sharp',    text: (g) => `Find ${g} monster cards`,              value: (s) => s.cards.found,     goal: steps([5, 25, 100, 300], 2.2),             gems: (t) => 60 + t * 20 },
-  tower:     { name: 'Head for Heights', text: (g) => `Clear tower floor ${g}`,            value: (s) => s.tower.best,      goal: (t) => 5 + t * 10,                         gems: (t) => 80 + t * 10 },
+  tower:     { name: 'Head for Heights', text: (g) => `Clear tower floor ${g}`,            value: (s) => s.tower.best,      goal: (t) => 5 + t * 10,                         gems: (t) => Math.min(1500, 80 + t * 10) },
   world:     { name: 'Many Hands',    text: (g) => `Help beat ${g} world boss${g > 1 ? 'es' : ''}`, value: (s) => s.world.slain, goal: steps([1, 3, 7, 15, 30], 1.6),         gems: (t) => 120 + t * 40 },
   arena:     { name: 'Crowd Favourite', text: (g) => `Win ${g} arena duel${g > 1 ? 's' : ''}`, value: (s) => s.arena.wins,  goal: steps([1, 10, 40, 120, 300], 2),           gems: (t) => 60 + t * 20 },
   crafts:    { name: 'Busy Hands',    text: (g) => `Make ${g} things in the workshop`,     value: (s) => s.stats.crafts,    goal: steps([5, 25, 80, 200], 2),                gems: (t) => 60 + t * 15 },

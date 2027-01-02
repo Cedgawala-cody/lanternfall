@@ -39,7 +39,7 @@ export function foresee(st, e, limit) {
   return { dps, kill, die, win: kill <= limit && kill <= die };
 }
 export function clearTower(s) {
-  const t = s.tower.best + 1, got = { gems: TOWER.gems + Math.floor(t / 10) * 2 + (t % 10 ? 0 : 60), comets: t % TOWER.cometEvery ? 0 : 3, egg: t % TOWER.eggEvery === 0 };
+  const t = s.tower.best + 1, got = { gems: TOWER.gems + Math.min(100, Math.floor(t / 10) * 2) + (t % 10 ? 0 : 60), comets: t % TOWER.cometEvery ? 0 : 3, egg: t % TOWER.eggEvery === 0 };
   s.tower.best = t; s.gems += got.gems; s.wish.comets += got.comets; if (got.egg) addEgg(s, 3 + t / 25); got.shoe = mountReward(s, 'tower');
   return got;
 }
