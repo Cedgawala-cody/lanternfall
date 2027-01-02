@@ -4,7 +4,7 @@ on:
     branches: [main]
     paths: ['desktop/**', '.github/workflows/pc-app.yml']
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     if: github.repository == 'playlanternfall/playlanternfall.github.io'
@@ -44,5 +44,13 @@ jobs:
           Start-Process "$env:LOCALAPPDATA/Programs/Lanternfall/Uninstall.exe" -ArgumentList '/S' -Wait; Start-Sleep 6
           Write-Output "left after uninstalling: $(Test-Path "$env:LOCALAPPDATA/Programs/Lanternfall/Lanternfall.exe")"
           Get-Item check/Lanternfall-Setup.exe | Select-Object Name, Length
+      - name: Put it on the download page
+        shell: pwsh
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release view pc-v1.0.0 2>$null | Out-Null
+          if ($LASTEXITCODE) { gh release create pc-v1.0.0 --prerelease --title 'Lanternfall for Windows 1.0.0' --notes 'Download Lanternfall-Setup.exe and open it. For Windows 10 and 11. It uses the same account and the same world as the browser version, and keeps itself up to date.' }
+          gh release upload pc-v1.0.0 check/Lanternfall-Setup.exe check/start.png --clobber
+          exit $LASTEXITCODE
       - uses: actions/upload-artifact@v4
         with: { name: pc-app, path: check }
