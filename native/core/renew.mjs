@@ -1,6 +1,7 @@
 /* renew.mjs - keeps the game files the same as the newest game: compares a list of fingerprints, fetches only what changed,
    checks everything first and only then puts it in place. Without internet the files stay as they are. */
 import fs from 'node:fs'; import path from 'node:path'; import { createHash } from 'node:crypto';
+const fetch = (...a) => (globalThis.netFetch || globalThis.fetch)(...a);
 const print = (b) => createHash('sha256').update(b).digest('hex'), safe = (p) => /^[A-Za-z0-9._\-/]{1,199}$/.test(p) && !p.split('/').some((x) => !x || x === '.' || x === '..');
 const wait = (n) => new Promise((r) => setTimeout(r, n));
 /** Which files are not the newest: { list, old }. */
