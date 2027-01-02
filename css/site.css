@@ -50,3 +50,7 @@ ol.steps { margin: 0; padding: 0; list-style: none; counter-reset: s; display: g
 .playerpage + .acts { margin-top: 16px; } .back { margin-bottom: 12px; }
 @media (max-width: 620px) { .filters select { flex: 1 1 120px; } .pod { padding-inline: 4px; } }
 .playerpage { grid-template-columns: minmax(0, 1fr); } .boards { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0 24px; } .boards h2 { grid-column: 1 / -1; }
+.side a.get { display: inline-flex; align-items: center; gap: 8px; } .get i { width: 15px; height: 17px; background: #ffb52e; clip-path: polygon(34% 0, 66% 0, 66% 36%, 100% 36%, 50% 74%, 0 36%, 34% 36%, 34% 84%, 0 84%, 0 100%, 100% 100%, 100% 84%, 34% 84%); } .side a[aria-current] i { background: currentcolor; }
+@media (max-width: 620px) { .get span { display: none; } .side a.get { padding: 12px 8px; } .get i { width: 18px; height: 20px; } }
+@media (max-width: 620px) { .side, .side.right { padding: 0 2px; } .side.right { justify-content: flex-end; } .side:not(.right) { justify-content: flex-start; } .side a, .menu summary { padding-inline: 5px; } .side a.get { padding-inline: 6px; } .playtab { padding-inline: 18px; font-size: 23px; } }
+@media (max-width: 385px) { .side a, .menu summary { padding-inline: 3px; font-size: 17px; } .menu summary { gap: 2px; } .menu summary::after { width: 7px; height: 5px; } .playtab { padding-inline: 13px; font-size: 21px; } }

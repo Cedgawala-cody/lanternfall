@@ -6,7 +6,7 @@ self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('lanternfall-') && k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  const kept = () => caches.match(e.request, { ignoreSearch: true }).then((r) => r || (e.request.mode === 'navigate' ? caches.match('./') : Response.error()));
+  const kept = () => caches.match(e.request, { ignoreSearch: true }).then(async (r) => r || (e.request.mode === 'navigate' ? (/\/[\w-]+$/.test(u.pathname) && await caches.match(`${u.pathname}.html`)) || caches.match('./') : Response.error()));
   const slow = new Promise((done) => setTimeout(done, 3000)).then(() => caches.match(e.request, { ignoreSearch: true }));      // weak signal: do not wait for ever
   e.respondWith(Promise.race([fetch(e.request, { cache: 'no-cache' }).then((r) => (r.ok ? r : kept()), kept), slow.then((r) => r || new Promise(() => {}))]));
 });
