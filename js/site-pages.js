@@ -15,7 +15,7 @@ if (page === 'help') {
     ['What should I do first?', `Let your hero climb, open Summon and use the tickets you start with. Then look at Quests. From floor ${B.ASCEND.minFloor} you can ascend, which starts the climb over and makes you stronger for good.`]],
   'Account': [
     ['How do I make an account?', 'Press Play now, then Continue with Google. There is no extra password.'],
-    ['Can I play on my phone and my computer?', 'Yes, with the same Google account. Your progress is kept online. Close the game on one device before you go on with the other.'],
+    ['Can I play on my phone and my computer?', 'Yes, with the same Google account. Phones and tablets play in the browser. On a Windows computer you play in the app from the Download page. Close the game on one device before you go on with the other.'],
     ['What can other players see?', 'The name you choose, your hero, gear, titles and guild. Never your Google name or your email.'],
     ['How do I change my name?', 'In the game, open Menu, then Titles. The first name is free, changing it later costs Lumens. Every name belongs to one player.']],
   'Heroes and gear': [

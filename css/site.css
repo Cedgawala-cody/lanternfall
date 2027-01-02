@@ -54,3 +54,4 @@ ol.steps { margin: 0; padding: 0; list-style: none; counter-reset: s; display: g
 @media (max-width: 620px) { .get span { display: none; } .side a.get { padding: 12px 8px; } .get i { width: 18px; height: 20px; } }
 @media (max-width: 620px) { .side, .side.right { padding: 0 2px; } .side.right { justify-content: flex-end; } .side:not(.right) { justify-content: flex-start; } .side a, .menu summary { padding-inline: 5px; } .side a.get { padding-inline: 6px; } .playtab { padding-inline: 18px; font-size: 23px; } }
 @media (max-width: 385px) { .side a, .menu summary { padding-inline: 3px; font-size: 17px; } .menu summary { gap: 2px; } .menu summary::after { width: 7px; height: 5px; } .playtab { padding-inline: 13px; font-size: 21px; } }
+.onlypc { display: none; margin: 14px 0 0; } .pc .onlypc { display: block; } .pc .notpc, .pc .hero .acts a[href*="download"]:not(.go) { display: none; }
